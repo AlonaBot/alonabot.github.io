@@ -37,6 +37,7 @@ Core 的设置都在数据目录下的 `core_config.json` 里。第一次启动�
 | `proxy` | 空 | 访问外网用的代理 |
 | `adapters` | 空 | 平台账号，见下 |
 | `reply` | 见下 | 回复的方式 |
+| `log.message_content` | `true` | 摘要中显示消息文字；`false` 改为显示字数 |
 | `log.level` | `info` | 日志详细程度：`debug`、`info`、`warn`、`error`、`critical` |
 | `log.file.enabled` | `true` | 是否写日志文件 |
 | `log.file.max_age_days` | `30` | 日志文件保留天数 |

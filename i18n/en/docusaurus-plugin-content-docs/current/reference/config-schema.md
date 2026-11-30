@@ -55,6 +55,7 @@ Keys accept letters, numbers, `_`, and `-`.
 | `invisible` | All | Hide from form |
 | `items` | `object`, `list` | Child fields |
 | `templates` | `template`, `template_list` | Available templates |
+| `reload` | All fields | `"hot"` or `"restart"` (default); see [Hot configuration](../tutorial/config.md#apply-changes-without-restarting) |
 | `profile` | Non-secret fields | Allow [session overrides](../advanced/profiles.md) |
 | `example` | All | Preview replies in the form; see [Reply previews](#reply-previews) |
 

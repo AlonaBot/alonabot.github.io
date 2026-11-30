@@ -17,11 +17,11 @@ func New() *sdk.Plugin {
 
 	todo := p.Group("todo")
 	todo.Command("add").Description("Add a to-do item").RawTail().
-		Handle(func(c *sdk.Context, text string) error {
+		Handle(func(c *sdk.CommandContext, text string) error {
 			return c.Reply("Added: " + text)
 		})
 	todo.Command("list").Description("List to-do items").
-		Handle(func(c *sdk.Context) error {
+		Handle(func(c *sdk.CommandContext) error {
 			return c.Reply("Nothing to do.")
 		})
 
@@ -44,7 +44,7 @@ The SDK generates argument declarations from the Handler signature. Core parses 
 
 ### Bind function parameters
 
-The SDK provides the first parameter, `*sdk.Context`, with the current user, session, and reply methods. Subsequent parameters bind command input in order. Their types determine parsing:
+The SDK provides the first parameter, `*sdk.CommandContext`, with the current user, session, and reply methods. Subsequent parameters bind command input in order. Their types determine parsing:
 
 | Go type | Bound input |
 | --- | --- |
@@ -58,7 +58,7 @@ For example, `number int` binds the number after the command to `number`:
 
 ```go
 	todo.Command("done").Description("Mark an item as done").
-		Handle(func(c *sdk.Context, number int) error {
+		Handle(func(c *sdk.CommandContext, number int) error {
 			return c.Reply(fmt.Sprintf("Item %d done.", number))
 		})
 ```
@@ -81,7 +81,7 @@ type ListArgs struct {
 	Page int `arg:"page" default:"1"`
 }
 
-func list(c *sdk.Context, args ListArgs) error {
+func list(c *sdk.CommandContext, args ListArgs) error {
 	return c.Reply(fmt.Sprintf("Page %d", args.Page))
 }
 ```
@@ -102,7 +102,7 @@ Page 3
 | `Page *int` with `arg:"page"` | Optional integer; `nil` when omitted |
 | `Text string` with `arg:"text,raw"` | The last field receives the remaining source text |
 
-Export fields and declare them in input order. Choose a pointer field for an optional value or a `default` tag for a default value. With struct binding, the Handler accepts only this struct after `*sdk.Context`; fields declare names, defaults, and raw behavior.
+Export fields and declare them in input order. Choose a pointer field for an optional value or a `default` tag for a default value. With struct binding, the Handler accepts only this struct after `*sdk.CommandContext`; fields declare names, defaults, and raw behavior.
 
 ## Aliases
 
@@ -147,7 +147,7 @@ The Handler is skipped when the user lacks permission. In terminal chat, you are
 Add `.Menu()` to root commands that should appear in a platform menu:
 
 ```go
-p.Command("ping").Description("Check the bot").Menu().Handle(func(c *sdk.Context) error {
+p.Command("ping").Description("Check the bot").Menu().Handle(func(c *sdk.CommandContext) error {
     return c.Reply("pong")
 })
 ```
@@ -161,7 +161,7 @@ Menus include only single-word root commands marked with `.Menu()`, filtered for
 To give different chats different menus, the owner sets `auto_sync_commands` to `false` on the account, and the plugin writes a whole menu with `sdk/command` after `sdk.CommandMenuReady`:
 
 ```go
-p.On(sdk.CommandMenuReady).Handle(func(c *sdk.Context, ready *message.CommandMenuReadyPayload) error {
+p.On(sdk.CommandMenuReady).Handle(func(c *sdk.EventContext, ready *message.CommandMenuReadyPayload) error {
 	if ready.ChatID == "" {
 		return nil
 	}

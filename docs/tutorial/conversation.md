@@ -12,7 +12,7 @@ description: 发出问题后等待用户的下一条消息。
 ```
 
 ```go
-func clear(c *sdk.Context) error {
+func clear(c *sdk.ContinuationContext) error {
 	if err := c.Reply("Remove all items? Reply yes to confirm."); err != nil {
 		return err
 	}
@@ -68,7 +68,7 @@ All items removed.
 `Wait` 可以调用多次，每次都在上一次的回答上继续等：
 
 ```go
-func ask(c *sdk.Context) error {
+func ask(c *sdk.ContinuationContext) error {
 	if err := c.Reply("What is the item?"); err != nil {
 		return err
 	}
@@ -101,7 +101,7 @@ Added: buy milk (due tomorrow)
 普通 Handler 也可以在中途把后续工作交给延续调用：
 
 ```go
-return c.Continue(func(c *sdk.Context) error {
+return c.Continue(func(c *sdk.ContinuationContext) error {
 	answer, err := c.Wait(time.Minute)
 	if err != nil {
 		return err

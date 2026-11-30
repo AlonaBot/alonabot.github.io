@@ -37,6 +37,7 @@ Restart Core after manual edits.
 | `proxy` | Empty | Proxy for outbound requests |
 | `adapters` | Empty | Platform accounts; see below |
 | `reply` | See below | Reply behavior |
+| `log.message_content` | `true` | Include message text in summaries; `false` shows character counts |
 | `log.level` | `info` | Verbosity: `debug`, `info`, `warn`, `error`, `critical` |
 | `log.file.enabled` | `true` | Write log files |
 | `log.file.max_age_days` | `30` | Log retention in days |

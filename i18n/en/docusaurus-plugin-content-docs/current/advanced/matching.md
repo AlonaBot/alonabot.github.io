@@ -9,7 +9,7 @@ Text matchers trigger Handlers from message content. Event subscriptions handle 
 
 ```go
 	p.FullMatch("hello", "hi").IgnoreCase().
-		Handle(func(c *sdk.Context) error {
+		Handle(func(c *sdk.CommandContext) error {
 			return c.Reply("Hello!")
 		})
 ```
@@ -35,7 +35,7 @@ Add `.IgnoreCase()` for case-insensitive matching. Read text with `c.Text()`.
 
 ```go
 	p.Regex(`^remind me in (\d+) minutes$`).
-		Handle(func(c *sdk.Context) error {
+		Handle(func(c *sdk.CommandContext) error {
 			return c.Reply("OK, in " + c.Match()[1] + " minutes.")
 		})
 ```
@@ -53,7 +53,7 @@ Patterns use Go's standard `regexp` syntax.
 import "github.com/AlonaBot/AlonaBot/sdk/message"
 
 	p.On(sdk.MessageCreated).Rule(sdk.NotCommand()).
-		Handle(func(c *sdk.Context, e *message.CreatedPayload) error {
+		Handle(func(c *sdk.EventContext, e *message.CreatedPayload) error {
 			return c.Reply("You said: " + e.Chain.Text())
 		})
 ```
@@ -63,7 +63,7 @@ import "github.com/AlonaBot/AlonaBot/sdk/message"
 You said: good morning
 ```
 
-`p.On` registers an event Handler; `sdk.MessageCreated` represents new messages. The SDK binds the event payload to the second parameter `e`, whose `e.Chain` is the message chain. A context-only Handler can use `func(c *sdk.Context) error`.
+`p.On` registers an event Handler; `sdk.MessageCreated` represents new messages. The SDK binds the event payload to the second parameter `e`, whose `e.Chain` is the message chain. A context-only Handler can use `func(c *sdk.EventContext) error`.
 
 `sdk.NotCommand()` excludes messages handled as commands, preventing `/todo list` from being echoed.
 
@@ -91,7 +91,7 @@ Welcome a new member:
 
 ```go
 	p.On(sdk.MemberJoined).
-		Handle(func(c *sdk.Context, e *message.MemberPayload) error {
+		Handle(func(c *sdk.EventContext, e *message.MemberPayload) error {
 			return c.Reply("Welcome!", message.Mention(e.MemberExternalUserID))
 		})
 ```
@@ -120,7 +120,7 @@ type Poke struct {
 
 var poke = sdk.AdapterEvent[Poke]("example.poke", 1)
 
-	p.On(poke).Handle(func(c *sdk.Context, e *Poke) error {
+	p.On(poke).Handle(func(c *sdk.EventContext, e *Poke) error {
 		return c.Reply("Don't poke me!")
 	})
 ```

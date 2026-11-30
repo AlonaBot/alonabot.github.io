@@ -25,3 +25,5 @@ alonabot adapter actions main
 ```
 
 操作目录包含输入 Schema，联调步骤见[Adapter](../develop/adapter.md)。
+
+官方 QQ Adapter 见 [AlonaBot/alonabot-adapter-qq](https://github.com/AlonaBot/alonabot-adapter-qq)，账号接入按该仓库 README 配置。

@@ -143,3 +143,28 @@ Secrets and tokens are redacted automatically. Review the archive before sharing
 This command also works when Core is stopped.
 
 See the [CLI reference](../reference/cli.md) for all commands and options.
+
+## Core lifecycle and updates
+
+Use the matching WebUI's Core controls to restart, shut down, or update Core. Management API clients first query `GET /api/v1/core/lifecycle` and follow the returned capabilities:
+
+| Endpoint | Request |
+| --- | --- |
+| `POST /api/v1/core/lifecycle/restart` | Empty body or `{}`; accepted as 202 |
+| `POST /api/v1/core/lifecycle/shutdown` | `{"confirm":true}`; accepted as 202 |
+| `GET /api/v1/core/update/status` | Read update status |
+| `POST /api/v1/core/update/apply` | Optional `target_version` |
+
+Self-update downloads, verifies, and atomically replaces Core, keeping a `.bak` backup. Containers upgrade by pulling the new image and recreating the container with the existing volume; Windows installations replace the release archive on the host. Development builds and development component mode disable self-update. Restart capability depends on the launch entry point.
+
+## Inspect resource usage
+
+`GET /api/v1/core/telemetry?window=5m|15m|30m` returns host information, CPU usage, resident memory, and uptime for Core and component process trees, plus role totals and history. The default window is `30m`; history is held in memory for the latest 30 minutes. Partial sampling failures return available readings and errors together.
+
+## Apply component configuration through the API
+
+When saving, include the `active_generation` and `active_revision` read with the configuration; stale edits return 409. Apply with `POST /api/v1/plugins/{id}/config/apply`, supplying `operation_id`, `base_generation`, and `base_revision`. Read the result at `GET /api/v1/plugins/{id}/config/operations/{operation_id}` and reuse the same operation ID to reconcile a retry. Configuration revisions are independent of program generations. Older SDK components apply changes by restarting when the prepare service is absent.
+
+## Hide message text in logs
+
+`log.message_content` defaults to `true`. Set it to `false` in Core settings, or send `{"message_content":false}` to `PUT /api/v1/logs/message-content` for an immediate change. Summaries then show character counts and media placeholders. Message and startup logs use self-contained summaries; event-handler matches are at DEBUG, and console INFO/DEBUG records omit source locations. Update text-based collection rules accordingly.

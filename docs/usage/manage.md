@@ -143,3 +143,28 @@ alonabot diagnose --data-dir <数据目录> -o diagnose.zip
 Core 没在运行时这个命令也能用。
 
 完整的命令和参数见 [CLI 参考](../reference/cli.md)。
+
+## Core 重启、停机与更新
+
+使用配套 WebUI 的 Core 控件执行重启、停机或更新。管理 API 客户端先查询 `GET /api/v1/core/lifecycle`，按返回的能力提供操作：
+
+| 端点 | 请求 |
+| --- | --- |
+| `POST /api/v1/core/lifecycle/restart` | 空体或 `{}`，接纳后返回 202 |
+| `POST /api/v1/core/lifecycle/shutdown` | `{"confirm":true}`，接纳后返回 202 |
+| `GET /api/v1/core/update/status` | 查询更新状态 |
+| `POST /api/v1/core/update/apply` | 可选 `target_version` |
+
+自更新下载、校验并原子替换 Core，保留 `.bak` 备份。容器通过拉取新镜像并使用原数据卷重建来升级；Windows 在宿主机替换发行归档。开发构建和开发组件模式关闭自更新；重启能力取决于启动入口是否支持接管。
+
+## 查看资源占用
+
+`GET /api/v1/core/telemetry?window=5m|15m|30m` 返回宿主机摘要、Core 和各组件进程树的 CPU、常驻内存与运行时长，以及按角色汇总和历史。默认窗口 `30m`，最近 30 分钟历史保存在内存。部分采样失败时，读数与错误共同返回。
+
+## 通过 API 应用组件配置
+
+保存时携带读取到的 `active_generation` 和 `active_revision`，陈旧编辑返回 409。调用 `POST /api/v1/plugins/{id}/config/apply`，提交 `operation_id`、`base_generation` 和 `base_revision`。通过 `GET /api/v1/plugins/{id}/config/operations/{operation_id}` 查询结果；重试核对沿用同一个操作 ID。配置修订独立于程序代次；旧 SDK 缺少 prepare 服务时通过重启应用。
+
+## 隐藏日志中的消息文字
+
+`log.message_content` 默认为 `true`。在 Core 设置中改为 `false`，或向 `PUT /api/v1/logs/message-content` 提交 `{"message_content":false}` 即时生效；摘要改为显示字数和媒体占位。消息与启动日志提供独立可读的摘要；事件处理命中放在 DEBUG，控制台 INFO、DEBUG 隐去源码位置。依赖旧文字格式的采集规则需同步调整。

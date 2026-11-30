@@ -83,7 +83,7 @@ func New() *sdk.Plugin {
 然后写两个 Handler：
 
 ```go title="plugin.go（续）"
-func add(c *sdk.Context, text string) error {
+func add(c *sdk.CommandContext, text string) error {
 	db, err := sqlitedb.Open(c)
 	if err != nil {
 		return err
@@ -101,7 +101,7 @@ func add(c *sdk.Context, text string) error {
 	return c.Reply("Added: " + text)
 }
 
-func list(c *sdk.Context) error {
+func list(c *sdk.CommandContext) error {
 	db, err := sqlitedb.Open(c)
 	if err != nil {
 		return err

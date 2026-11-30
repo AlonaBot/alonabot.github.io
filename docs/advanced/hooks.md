@@ -23,7 +23,7 @@ func New() *sdk.Plugin {
 		return nil
 	})
 
-	p.Command("fetch").Handle(func(c *sdk.Context) error {
+	p.Command("fetch").Handle(func(c *sdk.CommandContext) error {
 		// 这里可以使用 client
 		return c.Reply("ok")
 	})
@@ -86,7 +86,7 @@ Hook 在消息处理和发送前后执行，用于过滤、统计与改写。
 
 ```go
 	p.PreEvent(sdk.MessageCreated).
-		Handle(func(c *sdk.Context, e *message.CreatedPayload) (*message.CreatedPayload, error) {
+		Handle(func(c *sdk.PreEventContext, e *message.CreatedPayload) (*message.CreatedPayload, error) {
 			if strings.Contains(e.Chain.Text(), "spam") {
 				c.StopPropagation()
 			}
@@ -102,7 +102,7 @@ Hook 在消息处理和发送前后执行，用于过滤、统计与改写。
 
 ```go
 	p.BeforeSend().
-		Handle(func(c *sdk.Context, to string, m message.Chain) (message.Chain, error) {
+		Handle(func(c *sdk.BeforeSendContext, to string, m message.Chain) (message.Chain, error) {
 			return append(m, message.Text("\n— sent by todo bot")), nil
 		})
 ```
@@ -111,7 +111,7 @@ Hook 在消息处理和发送前后执行，用于过滤、统计与改写。
 
 ```go
 	p.AfterSend().
-		Handle(func(c *sdk.Context, to string, res *message.SendResult, sendErr error) error {
+		Handle(func(c *sdk.AfterSendContext, to string, res *message.SendResult, sendErr error) error {
 			if sendErr != nil {
 				c.Logger().Warn("send failed", "to", to, "error", sendErr)
 			}

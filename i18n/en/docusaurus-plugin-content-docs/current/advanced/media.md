@@ -16,7 +16,7 @@ For in-memory content, such as a generated chart, use `sdk/media`:
 ```go
 import "github.com/AlonaBot/AlonaBot/sdk/media"
 
-func export(c *sdk.Context) error {
+func export(c *sdk.CommandContext) error {
 	file, err := media.File(c, []byte("buy milk\ncall mom\n"), "todos.txt", "text/plain")
 	if err != nil {
 		return err
@@ -52,7 +52,7 @@ Use `media.Upload` to stream large files instead of loading them entirely into m
 An image parameter requires the user to attach an image after the command:
 
 ```go
-	p.Command("size").Handle(func(c *sdk.Context, img *message.ImageSegment) error {
+	p.Command("size").Handle(func(c *sdk.CommandContext, img *message.ImageSegment) error {
 		r, err := media.Open(c, img.Source)
 		if err != nil {
 			return err
@@ -72,7 +72,7 @@ An image parameter requires the user to attach an image after the command:
 To handle images in arbitrary messages, iterate over the chain:
 
 ```go
-	p.On(sdk.MessageCreated).Handle(func(c *sdk.Context, e *message.CreatedPayload) error {
+	p.On(sdk.MessageCreated).Handle(func(c *sdk.EventContext, e *message.CreatedPayload) error {
 		for _, seg := range e.Chain {
 			if img, ok := seg.(message.ImageSegment); ok {
 				// Read with media.Open(c, img.Source)
@@ -88,7 +88,7 @@ To handle images in arbitrary messages, iterate over the chain:
 Use the message identifier returned by `c.Send` to edit or delete:
 
 ```go
-func work(c *sdk.Context) error {
+func work(c *sdk.CommandContext) error {
 	sent, err := c.Send(message.Text("Working..."))
 	if err != nil {
 		return err
@@ -120,7 +120,7 @@ Editing and deletion require platform support; unsupported operations return `UN
 Use `c.Stream` for progressively generated content, such as model responses:
 
 ```go
-func story(c *sdk.Context) error {
+func story(c *sdk.CommandContext) error {
 	parts := []string{"Once upon a time, ", "there was a bot. ", "The end."}
 	i := 0
 	_, err := c.Stream(func(ctx context.Context) (string, error) {
@@ -202,3 +202,11 @@ _, err = c.Send(md.PlainText())  // explicitly send plain text
 ```
 
 The syntax is CommonMark with strikethrough. When the platform does not support Markdown, or the content contains images or HTML, `c.Send(md)` returns `UNSUPPORTED`; send `md.PlainText()` instead.
+
+## Query formats and preflight messages
+
+`sdk.DescribeMessage(c, session, sdk.Via(instance))` returns the instance's `Formats`, `Extensions`, and `Combinations`. `sdk.CheckMessage(c, session, content, sdk.Via(instance))` performs a read-only preflight and returns `SupportSupported`, `SupportUnsupported`, or `SupportUnknown`, together with any error. Unknown means the declaration or metadata is incomplete; the actual send still validates the message.
+
+Send and edit receipts retain the caller's original segment indexes, including when Core adds reply decorations. To require this mapping when a BeforeSend Hook may rewrite the chain, pass `sdk.RequireOriginalSegmentIndexes()` to send or edit; Core rejects a rewritten chain before a platform side effect. Keep receipts even when an error is also returned.
+
+Incoming `message.ReferenceSegment.Snapshot` optionally contains the original message as a `ForwardItem`, including content, source, and timestamp. Core checks ownership and grants access to embedded media. Outgoing references omit snapshots.

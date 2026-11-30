@@ -362,7 +362,7 @@ HTTP: []adapter.HTTPRoute{{
 }},
 ```
 
-页面加载 `kit.js`，通过 `AlonaBot.getConfigContext()` 读取创建或编辑模式、账号 ID 与当前配置，通过 `AlonaBot.completeConfig({patch})` 提交配置补丁。二维码可按需加载 `qrcode.js`。
+WebUI 注入公共脚本，页面通过 `AlonaBot.getConfigContext()` 读取创建或编辑模式、账号 ID 与当前配置，通过 `AlonaBot.completeConfig({patch})` 提交配置补丁。
 
 - 每个 Adapter 最多一个账号配置页面，`Title` 必填，`Auth` 保持零值（要求登录）。
 - `getConfigContext()` 返回 `mode`（`create` 或 `edit`）、`instance_id`、当前表单配置（密钥只有脱敏值）和实例配置 Schema。`create` 模式的 `instance_id` 只是草稿名，不要用它保存数据；登录任务用 Adapter 自己生成的随机 ID。
@@ -370,7 +370,7 @@ HTTP: []adapter.HTTPRoute{{
 - 不在账号配置对话框里时，这两个调用都以 `FAILED_PRECONDITION` 拒绝。
 - 运行中需要刷新的凭据由 Adapter 按账号 ID 存在自己的存储里，配置里只放账号标识。查询登录状态用约两秒一次的轮询。
 
-扫码登录时在 `kit.js` 之后加载同目录的 `qrcode.js`，拿到平台的扫码文本后调用：
+扫码登录时，拿到平台的扫码文本后调用 WebUI 注入的 API：
 
 ```js
 AlonaBot.renderQRCode(document.getElementById("login-code"), loginURL, { size: 256 });
@@ -386,3 +386,17 @@ alonabot adapter actions main
 ```
 
 先查询账号提供的操作与输入 Schema，再用 `alonabot adapter call main <操作> --params '{}'` 调用。Go 工具可使用 `sdk/debug` 访问同一管理接口。
+
+## 声明消息格式
+
+通过 `Descriptor.Formats`（`[]message.MessageFormat`）声明标准格式支持情况，通过 `Descriptor.Combinations`（`[]message.CombinationRule`）声明编排规则；扩展片段在 Schema 外同时声明用途。缺少声明的格式查询结果为 `unknown`。
+
+实例可实现 `adapter.MessageChecker`：
+
+```go
+CheckMessage(ctx context.Context, to string, chain message.Chain) (message.SupportStatus, *errcode.Error)
+```
+
+预检只读取消息和 Core 授权的元数据；媒体读取、平台请求、按钮签发及租约创建放在实际发送阶段。缺少决定组合的元数据时返回 `SupportUnknown`，`Send` 阶段也要执行同样的规则。
+
+入站引用可携带 `ReferenceSegment.Snapshot`，来源须属于同一目标，保留原文和时间供插件读取。

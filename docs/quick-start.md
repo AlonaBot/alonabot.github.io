@@ -3,14 +3,14 @@ title: 快速上手
 description: 安装 CLI，创建插件，在终端里和它对话。
 ---
 
-这一页用 0.4.0 创建一个能回复 `/hello` 的插件，在终端里直接和它对话，无需注册平台账号。
+这一页用 0.5.0 创建一个能回复 `/hello` 的插件，在终端里直接和它对话，无需注册平台账号。
 
 ## 1. 安装
 
 需要先装好 [Go](https://go.dev/dl/) 1.27.1 或更高版本，然后安装 `alonabot` 命令：
 
 ```sh
-go install github.com/AlonaBot/AlonaBot/cmd/alonabot@v0.4.0
+go install github.com/AlonaBot/AlonaBot/cmd/alonabot@v0.5.0
 ```
 
 确认装好了：
@@ -39,7 +39,7 @@ import "github.com/AlonaBot/AlonaBot/sdk"
 
 func New() *sdk.Plugin {
 	p := sdk.NewPlugin()
-	p.Command("hello").Description("Show a greeting").Menu().Handle(func(c *sdk.Context) error {
+	p.Command("hello").Description("Show a greeting").Menu().Handle(func(c *sdk.CommandContext) error {
 		return c.Reply("Hello AlonaBot")
 	})
 	return p
@@ -68,7 +68,7 @@ Hello AlonaBot
 保持 `alonabot run --reload` 运行，把 `plugin.go` 里的 Handler 改成：
 
 ```go
-	p.Command("hello").Description("Show a greeting").Handle(func(c *sdk.Context) error {
+	p.Command("hello").Description("Show a greeting").Handle(func(c *sdk.CommandContext) error {
 		return c.Reply("Hello from my first plugin!")
 	})
 ```

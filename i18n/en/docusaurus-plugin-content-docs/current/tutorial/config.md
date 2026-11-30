@@ -27,7 +27,7 @@ Use `c.Config()` inside a Handler:
 
 ```go
 	todo.Command("add").Description("Add a to-do item").RawTail().
-		Handle(func(c *sdk.Context, text string) error {
+		Handle(func(c *sdk.CommandContext, text string) error {
 			limit := c.Config().Int("limit")
 			return c.Reply(fmt.Sprintf("Added: %s (limit %d)", text, limit))
 		})
@@ -113,3 +113,22 @@ Outside a Handler, use `p.Config()`, for example to establish a connection durin
 ```
 
 Next: [Storing data](storage.md).
+
+## Apply changes without restarting
+
+For fields read directly by handlers, declare `"reload":"hot"` and register `OnConfigChanged` in `New`. This example adds to the existing plugin `p` and imports `sdk/config`:
+
+```json title="plugin_config_schema.json"
+{ "limit": { "type": "int", "default": 20, "reload": "hot" } }
+```
+
+```go
+p.OnConfigChanged(func(ctx context.Context, change config.Change) error {
+    // Handlers read the new snapshot through c.Config().
+    return nil
+})
+```
+
+`config.Change` includes `Old`, `New`, `ChangedPaths`, `PreviousRevision`, and `Revision`. Update any runtime resources from `change.New`; on error keep the old runtime state. SDK publishes the new snapshot after success. In-flight handlers keep their frozen configuration.
+
+The default policy is `restart`. All changed fields must be hot for a single hot callback; mixed changes take effect together through a restart. WebUI saves Pending values and applies them separately. Explicit `alonabot reload` still uses a candidate generation.

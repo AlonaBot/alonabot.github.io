@@ -55,6 +55,7 @@ description: plugin_config_schema.json 里可以写的全部类型和属性。
 | `invisible` | 全部 | 为 `true` 时不在表单里显示 |
 | `items` | `object`、`list` | 子配置项 |
 | `templates` | `template`、`template_list` | 各个模板 |
+| `reload` | 全部 | `"hot"` 或 `"restart"`（缺省），见[热更新配置](../tutorial/config.md#热更新配置) |
 | `profile` | 非密钥项 | 为 `true` 时可以[按会话设置不同的值](../advanced/profiles.md) |
 | `example` | 全部 | 在表单里预览「这样设置机器人会怎么回复」，见[回复预览](#回复预览) |
 

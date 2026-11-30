@@ -9,7 +9,7 @@ description: 不用命令前缀，按消息内容触发；处理进群、撤回�
 
 ```go
 	p.FullMatch("hello", "hi").IgnoreCase().
-		Handle(func(c *sdk.Context) error {
+		Handle(func(c *sdk.CommandContext) error {
 			return c.Reply("Hello!")
 		})
 ```
@@ -35,7 +35,7 @@ Hello!
 
 ```go
 	p.Regex(`^remind me in (\d+) minutes$`).
-		Handle(func(c *sdk.Context) error {
+		Handle(func(c *sdk.CommandContext) error {
 			return c.Reply("OK, in " + c.Match()[1] + " minutes.")
 		})
 ```
@@ -53,7 +53,7 @@ OK, in 10 minutes.
 import "github.com/AlonaBot/AlonaBot/sdk/message"
 
 	p.On(sdk.MessageCreated).Rule(sdk.NotCommand()).
-		Handle(func(c *sdk.Context, e *message.CreatedPayload) error {
+		Handle(func(c *sdk.EventContext, e *message.CreatedPayload) error {
 			return c.Reply("You said: " + e.Chain.Text())
 		})
 ```
@@ -63,7 +63,7 @@ import "github.com/AlonaBot/AlonaBot/sdk/message"
 You said: good morning
 ```
 
-`p.On` 注册事件处理函数，`sdk.MessageCreated` 对应新消息事件。SDK 将事件载荷绑定到 Handler 的第二个参数 `e`，`e.Chain` 是消息链。只使用调用上下文时，签名可写为 `func(c *sdk.Context) error`。
+`p.On` 注册事件处理函数，`sdk.MessageCreated` 对应新消息事件。SDK 将事件载荷绑定到 Handler 的第二个参数 `e`，`e.Chain` 是消息链。只使用调用上下文时，签名可写为 `func(c *sdk.EventContext) error`。
 
 `sdk.NotCommand()` 让命令不触发它，否则 `/todo list` 也会被复述一遍。
 
@@ -91,7 +91,7 @@ p.On(sdk.MessageCreated).Rule(sdk.ToMe(), sdk.NotCommand()).Handle(chat)
 
 ```go
 	p.On(sdk.MemberJoined).
-		Handle(func(c *sdk.Context, e *message.MemberPayload) error {
+		Handle(func(c *sdk.EventContext, e *message.MemberPayload) error {
 			return c.Reply("Welcome!", message.Mention(e.MemberExternalUserID))
 		})
 ```
@@ -120,7 +120,7 @@ type Poke struct {
 
 var poke = sdk.AdapterEvent[Poke]("example.poke", 1)
 
-	p.On(poke).Handle(func(c *sdk.Context, e *Poke) error {
+	p.On(poke).Handle(func(c *sdk.EventContext, e *Poke) error {
 		return c.Reply("Don't poke me!")
 	})
 ```

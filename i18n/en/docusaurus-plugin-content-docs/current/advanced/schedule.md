@@ -10,7 +10,7 @@ Scheduled tasks can be fixed in code or created at runtime by users, such as rem
 ```go
 import "time"
 
-	p.Every("cleanup", time.Hour).Handle(func(c *sdk.Context) error {
+	p.Every("cleanup", time.Hour).Handle(func(c *sdk.TaskContext) error {
 		db, err := sqlitedb.Open(c)
 		if err != nil {
 			return err
@@ -35,7 +35,7 @@ This runs at 9 AM daily. The timezone defaults to UTC.
 Scheduled tasks have no current message session. Use `c.SendTo` to specify the destination:
 
 ```go
-func morning(c *sdk.Context) error {
+func morning(c *sdk.TaskContext) error {
 	session := c.Config().String("notify_session")
 	_, err := c.SendTo(session, message.Text("Good morning!"))
 	return err
@@ -69,13 +69,13 @@ func New() *sdk.Plugin {
 	p := sdk.NewPlugin()
 
 	// Run when due
-	task.On(p, remind).Handle(func(c *sdk.Context, r Reminder) error {
+	task.On(p, remind).Handle(func(c *sdk.TaskContext, r Reminder) error {
 		_, err := c.SendTo(r.Session, message.Text("Reminder: "+r.Text), sdk.Via(r.Instance))
 		return err
 	})
 
 	// Let the user create a reminder
-	p.Command("remind").RawTail().Handle(func(c *sdk.Context, text string) error {
+	p.Command("remind").RawTail().Handle(func(c *sdk.CommandContext, text string) error {
 		_, err := remind.At(c, time.Now().Add(10*time.Minute), Reminder{
 			Session:  c.Session(),
 			Instance: c.Instance(),

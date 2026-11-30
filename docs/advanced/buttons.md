@@ -27,7 +27,7 @@ func New() *sdk.Plugin {
 	p := sdk.NewPlugin()
 
 	// 发出带按钮的消息
-	p.Command("poll").Handle(func(c *sdk.Context) error {
+	p.Command("poll").Handle(func(c *sdk.CommandContext) error {
 		return c.Reply("Tea or coffee?", message.Buttons([]message.Button{
 			vote.Button("Tea", Vote{Choice: "tea"}),
 			vote.Button("Coffee", Vote{Choice: "coffee"}),
@@ -35,7 +35,7 @@ func New() *sdk.Plugin {
 	})
 
 	// 处理点击
-	button.On(p, vote).Handle(func(c *sdk.Context, v Vote) error {
+	button.On(p, vote).Handle(func(c *sdk.EventContext, v Vote) error {
 		return c.Reply("You chose " + v.Choice + ".")
 	})
 
@@ -90,7 +90,7 @@ type Confirm struct {
 
 var confirm = button.Define[Confirm]("confirm")
 
-	button.On(p, confirm).Handle(func(c *sdk.Context, v Confirm) error {
+	button.On(p, confirm).Handle(func(c *sdk.EventContext, v Confirm) error {
 		if c.User() != v.Owner {
 			return nil
 		}
@@ -109,7 +109,7 @@ button.On(p, confirm).Permission(sdk.Admin).Handle(onConfirm)
 把原来那条消息改掉，比再发一条更清楚：
 
 ```go
-	button.On(p, vote).Handle(func(c *sdk.Context, v Vote) error {
+	button.On(p, vote).Handle(func(c *sdk.EventContext, v Vote) error {
 		_, err := c.Edit(c.Event().Ref(), message.Text("You chose "+v.Choice+"."))
 		return err
 	})

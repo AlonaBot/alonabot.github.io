@@ -27,7 +27,7 @@ Handler 里用 `c.Config()`：
 
 ```go
 	todo.Command("add").Description("Add a to-do item").RawTail().
-		Handle(func(c *sdk.Context, text string) error {
+		Handle(func(c *sdk.CommandContext, text string) error {
 			limit := c.Config().Int("limit")
 			return c.Reply(fmt.Sprintf("Added: %s (limit %d)", text, limit))
 		})
@@ -111,5 +111,24 @@ Handler 之外（比如启动时要用配置建立连接），用 `p.Config()`�
   }
 }
 ```
+
+## 热更新配置
+
+Handler 直接读取的字段可以声明 `"reload":"hot"`，并在 `New` 中登记 `OnConfigChanged`。以下沿用已创建的插件 `p`，Go 代码导入 `sdk/config`：
+
+```json title="plugin_config_schema.json"
+{ "limit": { "type": "int", "default": 20, "reload": "hot" } }
+```
+
+```go
+p.OnConfigChanged(func(ctx context.Context, change config.Change) error {
+    // Handler 通过 c.Config() 读取更新后的快照。
+    return nil
+})
+```
+
+`config.Change` 包含 `Old`、`New`、`ChangedPaths`、`PreviousRevision` 和 `Revision`。需要更新运行资源时从 `change.New` 读取；回调报错时保留旧运行态，成功后 SDK 发布新快照。在途 Handler 沿用冻结的配置。
+
+字段默认策略为 `restart`。所有变化字段均为 hot 时执行一次热更新回调；混合变化通过重启共同生效。WebUI 先保存待应用值，再执行应用；显式 `alonabot reload` 仍走候选代次流程。
 
 下一页：[存储数据](storage.md)。

@@ -67,7 +67,7 @@ import "github.com/AlonaBot/AlonaBot/sdk"
 
 func New() *sdk.Plugin {
 	p := sdk.NewPlugin()
-	p.Command("todo").Description("Show how to use the to-do list").Handle(func(c *sdk.Context) error {
+	p.Command("todo").Description("Show how to use the to-do list").Handle(func(c *sdk.CommandContext) error {
 		return c.Reply("Try /todo add <text> or /todo list")
 	})
 	return p

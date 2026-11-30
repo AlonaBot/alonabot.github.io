@@ -43,7 +43,7 @@ For platform permissions, see [Telegram SDK](../platforms/telegram-sdk.md) and [
 Use `c.Has` when a command behaves differently by identity:
 
 ```go
-func list(c *sdk.Context) error {
+func list(c *sdk.CommandContext) error {
 	if c.Has(sdk.Admin) {
 		return c.Reply("All users' items: ...")
 	}
@@ -61,7 +61,7 @@ Rules return whether to handle a call and run before the Handler:
 
 ```go
 	p.On(sdk.MessageCreated).Rule(sdk.ToMe()).
-		Handle(func(c *sdk.Context) error {
+		Handle(func(c *sdk.EventContext) error {
 			return c.Reply("You called?")
 		})
 ```
@@ -80,10 +80,10 @@ All rules must pass when several are supplied:
 
 ### Custom rules
 
-A rule has type `func(*sdk.Context) (bool, error)`:
+A rule has type `func(*sdk.RuleContext) (bool, error)`:
 
 ```go
-func onlyGroups(c *sdk.Context) (bool, error) {
+func onlyGroups(c *sdk.RuleContext) (bool, error) {
 	return c.IsGroup(), nil
 }
 
@@ -103,7 +103,7 @@ A message can match several Handlers. Lower priorities run first; the default is
 An earlier Handler can stop subsequent processing:
 
 ```go
-func first(c *sdk.Context) error {
+func first(c *sdk.EventContext) error {
 	c.StopPropagation()
 	return nil
 }
