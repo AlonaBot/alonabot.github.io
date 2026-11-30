@@ -3,7 +3,7 @@ title: 回复消息
 description: 回复文字和图片，读取用户、会话与消息信息。
 ---
 
-Handler 的第一个参数 `c` 是调用上下文（`*sdk.Context`），用于读取用户、会话和事件信息，以及回复消息。
+Handler 的第一个参数 `c` 是调用上下文（`*sdk.CommandContext`），用于读取用户、会话和事件信息，以及回复消息。
 
 ## 回复
 
@@ -40,7 +40,7 @@ sent, err := c.Send(message.Chain{
 一次调用里可以回复多次：
 
 ```go
-func add(c *sdk.Context, text string) error {
+func add(c *sdk.CommandContext, text string) error {
 	if err := c.Reply("Saving..."); err != nil {
 		return err
 	}
@@ -55,7 +55,7 @@ func add(c *sdk.Context, text string) error {
 Handler 返回 `(message.Content, error)` 时，框架自动发送返回的内容：
 
 ```go
-	p.Command("ping").Handle(func(c *sdk.Context) (message.Content, error) {
+	p.Command("ping").Handle(func(c *sdk.CommandContext) (message.Content, error) {
 		return message.Text("pong"), nil
 	})
 ```
@@ -78,7 +78,7 @@ Handler 返回 `(message.Content, error)` 时，框架自动发送返回的内�
 
 ```go
 	todo.Command("add").Description("Add a to-do item").RawTail().
-		Handle(func(c *sdk.Context, text string) error {
+		Handle(func(c *sdk.CommandContext, text string) error {
 			return c.Reply(fmt.Sprintf("Added for %s: %s", c.User(), text))
 		})
 ```
@@ -90,12 +90,29 @@ Added for console:local: buy milk
 
 终端对话里的用户固定是 `console:local`。
 
+## 按回调选择 Context
+
+命令与文本匹配接收 `*sdk.CommandContext`。各类回调使用对应类型，均实现 `context.Context`，可直接传给 SDK 分类客户端：
+
+| 回调 | Context |
+| --- | --- |
+| 平台事件与按钮 | `EventContext` |
+| 规则 | `RuleContext` |
+| 服务与流式服务 | `ServiceContext` |
+| 静态与动态任务 | `TaskContext` |
+| PubSub 订阅 | `SubscriptionContext` |
+| 入站 Hook | `PreEventContext` |
+| 出站 Hook | `BeforeSendContext`、`AfterSendContext` |
+| 延续 | `ContinuationContext` |
+
+任务和订阅用 `SendTo` 等显式目标操作发送消息；等待消息放在延续中调用 `Wait`。回调返回后，Context 及其绑定的客户端共同失效。
+
 ## 出错时
 
 Handler 返回的 `error` 会记到日志里，不会发给用户。要告诉用户出了什么问题，自己回复一句：
 
 ```go
-func done(c *sdk.Context, number int) error {
+func done(c *sdk.CommandContext, number int) error {
 	if number < 1 {
 		return c.Reply("The number starts from 1.")
 	}

@@ -24,7 +24,7 @@ import (
 func New() *sdk.Plugin {
     p := sdk.NewPlugin()
     p.Command("owner").Permission(sdk.PermissionName(perm.ChatOwner)).
-        Handle(func(c *sdk.Context) error { return c.Reply("You own this chat.") })
+        Handle(func(c *sdk.CommandContext) error { return c.Reply("You own this chat.") })
     return p
 }
 ```
@@ -39,7 +39,7 @@ import (
     tg "github.com/AlonaBot/alonabot-adapter-telegram/action"
 )
 
-func chatInfo(c *sdk.Context) error {
+func chatInfo(c *sdk.CommandContext) error {
     chat, err := tg.GetChat(c, c.Session())
     if err != nil {
         return err

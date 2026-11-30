@@ -12,7 +12,7 @@ Some commands need several exchanges. Add `/todo clear`, which asks for confirma
 ```
 
 ```go
-func clear(c *sdk.Context) error {
+func clear(c *sdk.ContinuationContext) error {
 	if err := c.Reply("Remove all items? Reply yes to confirm."); err != nil {
 		return err
 	}
@@ -68,7 +68,7 @@ All items removed.
 Call `Wait` multiple times, continuing from each answer's context:
 
 ```go
-func ask(c *sdk.Context) error {
+func ask(c *sdk.ContinuationContext) error {
 	if err := c.Reply("What is the item?"); err != nil {
 		return err
 	}
@@ -101,7 +101,7 @@ Added: buy milk (due tomorrow)
 An ordinary Handler can also hand the rest of its work to a continuation:
 
 ```go
-return c.Continue(func(c *sdk.Context) error {
+return c.Continue(func(c *sdk.ContinuationContext) error {
 	answer, err := c.Wait(time.Minute)
 	if err != nil {
 		return err

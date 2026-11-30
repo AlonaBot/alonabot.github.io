@@ -25,3 +25,5 @@ alonabot adapter actions main
 ```
 
 Catalogs include input schemas. See [Adapter development](../develop/adapter.md) for testing steps.
+
+The official QQ Adapter is available at [AlonaBot/alonabot-adapter-qq](https://github.com/AlonaBot/alonabot-adapter-qq); follow its README for account setup.

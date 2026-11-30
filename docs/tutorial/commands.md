@@ -17,11 +17,11 @@ func New() *sdk.Plugin {
 
 	todo := p.Group("todo")
 	todo.Command("add").Description("Add a to-do item").RawTail().
-		Handle(func(c *sdk.Context, text string) error {
+		Handle(func(c *sdk.CommandContext, text string) error {
 			return c.Reply("Added: " + text)
 		})
 	todo.Command("list").Description("List to-do items").
-		Handle(func(c *sdk.Context) error {
+		Handle(func(c *sdk.CommandContext) error {
 			return c.Reply("Nothing to do.")
 		})
 
@@ -44,7 +44,7 @@ SDK 根据 Handler 的函数签名生成参数声明。Core 按声明解析命�
 
 ### 按函数参数绑定
 
-第一个参数 `*sdk.Context` 由 SDK 提供，包含当前调用的用户、会话和回复方法。后续参数按顺序绑定命令输入，类型决定解析方式：
+第一个参数 `*sdk.CommandContext` 由 SDK 提供，包含当前调用的用户、会话和回复方法。后续参数按顺序绑定命令输入，类型决定解析方式：
 
 | Go 类型 | 绑定内容 |
 | --- | --- |
@@ -58,7 +58,7 @@ SDK 根据 Handler 的函数签名生成参数声明。Core 按声明解析命�
 
 ```go
 	todo.Command("done").Description("Mark an item as done").
-		Handle(func(c *sdk.Context, number int) error {
+		Handle(func(c *sdk.CommandContext, number int) error {
 			return c.Reply(fmt.Sprintf("Item %d done.", number))
 		})
 ```
@@ -81,7 +81,7 @@ type ListArgs struct {
 	Page int `arg:"page" default:"1"`
 }
 
-func list(c *sdk.Context, args ListArgs) error {
+func list(c *sdk.CommandContext, args ListArgs) error {
 	return c.Reply(fmt.Sprintf("Page %d", args.Page))
 }
 ```
@@ -102,7 +102,7 @@ Page 3
 | `Page *int` 带 `arg:"page"` | 可选整数；省略时为 `nil` |
 | `Text string` 带 `arg:"text,raw"` | 末位字段接收剩余原文 |
 
-字段需导出，并按输入顺序声明；指针字段与 `default` 标签分别表达可选值和默认值，选择一种即可。使用结构体时，Handler 在 `*sdk.Context` 之后只接收这一个结构体，名称、默认值和 raw 行为统一由字段声明。
+字段需导出，并按输入顺序声明；指针字段与 `default` 标签分别表达可选值和默认值，选择一种即可。使用结构体时，Handler 在 `*sdk.CommandContext` 之后只接收这一个结构体，名称、默认值和 raw 行为统一由字段声明。
 
 ## 别名
 
@@ -147,7 +147,7 @@ Page 3
 给需要出现在聊天平台菜单中的根命令添加 `.Menu()`：
 
 ```go
-p.Command("ping").Description("Check the bot").Menu().Handle(func(c *sdk.Context) error {
+p.Command("ping").Description("Check the bot").Menu().Handle(func(c *sdk.CommandContext) error {
     return c.Reply("pong")
 })
 ```
@@ -161,7 +161,7 @@ Core 根据账号配置同步菜单，菜单说明跟随语言文件翻译。
 想给不同聊天不同的菜单时，机器人主人把账号的 `auto_sync_commands` 设为 `false`，插件在收到 `sdk.CommandMenuReady` 后用 `sdk/command` 写入整份菜单：
 
 ```go
-p.On(sdk.CommandMenuReady).Handle(func(c *sdk.Context, ready *message.CommandMenuReadyPayload) error {
+p.On(sdk.CommandMenuReady).Handle(func(c *sdk.EventContext, ready *message.CommandMenuReadyPayload) error {
 	if ready.ChatID == "" {
 		return nil
 	}

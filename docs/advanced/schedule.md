@@ -10,7 +10,7 @@ description: 按固定间隔或 cron 表达式运行，以及由用户创建的�
 ```go
 import "time"
 
-	p.Every("cleanup", time.Hour).Handle(func(c *sdk.Context) error {
+	p.Every("cleanup", time.Hour).Handle(func(c *sdk.TaskContext) error {
 		db, err := sqlitedb.Open(c)
 		if err != nil {
 			return err
@@ -35,7 +35,7 @@ import "time"
 定时任务不是由某条消息触发的，所以没有「当前会话」，`c.Reply` 用不了。要用 `c.SendTo` 指明发到哪里：
 
 ```go
-func morning(c *sdk.Context) error {
+func morning(c *sdk.TaskContext) error {
 	session := c.Config().String("notify_session")
 	_, err := c.SendTo(session, message.Text("Good morning!"))
 	return err
@@ -69,13 +69,13 @@ func New() *sdk.Plugin {
 	p := sdk.NewPlugin()
 
 	// 到时间后执行
-	task.On(p, remind).Handle(func(c *sdk.Context, r Reminder) error {
+	task.On(p, remind).Handle(func(c *sdk.TaskContext, r Reminder) error {
 		_, err := c.SendTo(r.Session, message.Text("Reminder: "+r.Text), sdk.Via(r.Instance))
 		return err
 	})
 
 	// 用户创建提醒
-	p.Command("remind").RawTail().Handle(func(c *sdk.Context, text string) error {
+	p.Command("remind").RawTail().Handle(func(c *sdk.CommandContext, text string) error {
 		_, err := remind.At(c, time.Now().Add(10*time.Minute), Reminder{
 			Session:  c.Session(),
 			Instance: c.Instance(),

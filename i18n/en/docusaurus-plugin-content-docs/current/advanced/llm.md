@@ -10,7 +10,7 @@ Bot owners configure models and credentials in [Agent](../usage/agent.md). Plugi
 ```go
 import "github.com/AlonaBot/AlonaBot/sdk/llm"
 
-	p.Command("ask").RawTail().Handle(func(c *sdk.Context, question string) error {
+	p.Command("ask").RawTail().Handle(func(c *sdk.CommandContext, question string) error {
 		resp, err := llm.Generate(c, llm.Request{Messages: []llm.Message{{Role: "user", Text: question}}})
 		if err != nil {
 			return err
@@ -80,7 +80,7 @@ import (
 	"github.com/AlonaBot/AlonaBot/sdk/llm"
 )
 
-func chat(c *sdk.Context, text string) error {
+func chat(c *sdk.CommandContext, text string) error {
 	key := c.Session() + "|" + c.User()
 
 	// Load history

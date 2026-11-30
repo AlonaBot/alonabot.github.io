@@ -16,7 +16,7 @@ return c.Reply("Here it is", message.ImageURL("https://example.com/chart.png"))
 ```go
 import "github.com/AlonaBot/AlonaBot/sdk/media"
 
-func export(c *sdk.Context) error {
+func export(c *sdk.CommandContext) error {
 	file, err := media.File(c, []byte("buy milk\ncall mom\n"), "todos.txt", "text/plain")
 	if err != nil {
 		return err
@@ -52,7 +52,7 @@ func export(c *sdk.Context) error {
 把 Handler 的参数写成图片类型，用户就要在命令后面带一张图：
 
 ```go
-	p.Command("size").Handle(func(c *sdk.Context, img *message.ImageSegment) error {
+	p.Command("size").Handle(func(c *sdk.CommandContext, img *message.ImageSegment) error {
 		r, err := media.Open(c, img.Source)
 		if err != nil {
 			return err
@@ -72,7 +72,7 @@ func export(c *sdk.Context) error {
 处理任意消息里的图片时，遍历消息内容：
 
 ```go
-	p.On(sdk.MessageCreated).Handle(func(c *sdk.Context, e *message.CreatedPayload) error {
+	p.On(sdk.MessageCreated).Handle(func(c *sdk.EventContext, e *message.CreatedPayload) error {
 		for _, seg := range e.Chain {
 			if img, ok := seg.(message.ImageSegment); ok {
 				// 用 media.Open(c, img.Source) 读取
@@ -88,7 +88,7 @@ func export(c *sdk.Context) error {
 `c.Send` 返回的结果里有消息的标识，用它编辑或撤回：
 
 ```go
-func work(c *sdk.Context) error {
+func work(c *sdk.CommandContext) error {
 	sent, err := c.Send(message.Text("Working..."))
 	if err != nil {
 		return err
@@ -120,7 +120,7 @@ return c.Reply("Got it", message.Quote(c.Event().Ref()))
 内容是一点一点产生的（比如大模型的回答），用 `c.Stream` 让用户看到逐步出现的文字，而不是等到最后：
 
 ```go
-func story(c *sdk.Context) error {
+func story(c *sdk.CommandContext) error {
 	parts := []string{"Once upon a time, ", "there was a bot. ", "The end."}
 	i := 0
 	_, err := c.Stream(func(ctx context.Context) (string, error) {
@@ -202,3 +202,11 @@ _, err = c.Send(md.PlainText())  // 明确发送纯文本
 ```
 
 写法是 CommonMark 加删除线。平台不支持 Markdown，或者内容里有图片、HTML 时，`c.Send(md)` 返回 `UNSUPPORTED`，这时改发 `md.PlainText()`。
+
+## 查询格式与预检消息
+
+`sdk.DescribeMessage(c, session, sdk.Via(instance))` 返回目标实例的 `Formats`、`Extensions` 和 `Combinations`。`sdk.CheckMessage(c, session, content, sdk.Via(instance))` 只读预检消息，返回 `SupportSupported`、`SupportUnsupported` 或 `SupportUnknown`，同时保留错误。Unknown 表示声明或元数据不足；实际发送仍会校验消息。
+
+发送和编辑回执保留调用方原始片段下标，包括 Core 自动添加回复装饰的情况。存在 BeforeSend Hook 改写消息链时，需要严格映射可在发送或编辑时传入 `sdk.RequireOriginalSegmentIndexes()`；消息链被改写后，Core 在平台副作用发生前拒绝此次操作。返回错误时仍保留已有回执。
+
+入站 `message.ReferenceSegment.Snapshot` 可选携带 `ForwardItem`，提供原消息内容、来源和时间。Core 校验快照归属并授权其中媒体；出站引用省略快照。

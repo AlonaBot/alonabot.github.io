@@ -43,7 +43,7 @@ todo.Command("purge").Permission(sdk.Admin).Handle(purge)
 同一个命令对不同身份做不同的事时，用 `c.Has`：
 
 ```go
-func list(c *sdk.Context) error {
+func list(c *sdk.CommandContext) error {
 	if c.Has(sdk.Admin) {
 		return c.Reply("All users' items: ...")
 	}
@@ -61,7 +61,7 @@ func list(c *sdk.Context) error {
 
 ```go
 	p.On(sdk.MessageCreated).Rule(sdk.ToMe()).
-		Handle(func(c *sdk.Context) error {
+		Handle(func(c *sdk.EventContext) error {
 			return c.Reply("You called?")
 		})
 ```
@@ -80,10 +80,10 @@ func list(c *sdk.Context) error {
 
 ### 自己写规则
 
-规则的类型是 `func(*sdk.Context) (bool, error)`：
+规则的类型是 `func(*sdk.RuleContext) (bool, error)`：
 
 ```go
-func onlyGroups(c *sdk.Context) (bool, error) {
+func onlyGroups(c *sdk.RuleContext) (bool, error) {
 	return c.IsGroup(), nil
 }
 
@@ -103,7 +103,7 @@ func onlyGroups(c *sdk.Context) (bool, error) {
 先执行的 Handler 可以让后面的不再执行：
 
 ```go
-func first(c *sdk.Context) error {
+func first(c *sdk.EventContext) error {
 	c.StopPropagation()
 	return nil
 }

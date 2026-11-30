@@ -22,8 +22,6 @@ const pageHTML = `<!doctype html>
 <html>
 <head>
   <meta charset="utf-8">
-  <link rel="stylesheet" href="kit.css">
-  <script src="kit.js"></script>
 </head>
 <body>
   <div class="ab-card">
@@ -65,11 +63,11 @@ func New() *sdk.Plugin {
 
 `.Page("To-do")` 把这个地址注册为插件页面，它会出现在 WebUI 的插件详情里，标题是 `To-do`。
 
-页面里引用的 `kit.css` 和 `kit.js` 是框架提供的页面套件，写了 `.Page` 就自动可用，不用自己提供这两个文件。
+WebUI 装配扩展页 HTML，在业务脚本之前注入公共样式和脚本。页面只引用自己的业务资源，通过 `window.AlonaBot` 调用公共 API。使用整合发行随附或版本配套的独立 WebUI。
 
 ### 页面套件
 
-`kit.css` 让页面的样子和 WebUI 一致，并且跟随明暗主题切换。常用的样式类：
+WebUI 提供跟随明暗主题切换的公共样式。常用的样式类：
 
 | 元素 | 类名 |
 | --- | --- |
@@ -79,7 +77,7 @@ func New() *sdk.Plugin {
 | 表格 | `ab-table` |
 | 标签 | `ab-badge` |
 
-`kit.js` 提供 `window.AlonaBot`：
+WebUI 提供 `window.AlonaBot`：
 
 | 方法 | 作用 |
 | --- | --- |
@@ -95,9 +93,9 @@ func New() *sdk.Plugin {
 - `AlonaBot.request` 返回的对象还有 `headers`、`body`（文本）和 `body_base64`，以及 `text()`、`json()` 方法；网络错误时 Promise 被拒绝，HTTP 错误状态从返回对象里读。
 - `onTheme(fn)`、`onLocale(fn)` 注册时立即交付当前状态，返回取消订阅的函数；在 `onLocale` 回调里重新 `await AlonaBot.t(...)` 渲染文字。
 - 页面里按 ⌘K / Ctrl+K 会转给 WebUI，打开全局搜索。
-- 直接在浏览器里打开页面（不在 WebUI 里）时，样式用浅色缺省值，`request` 会失败，`t` 返回键名。
+- 在 WebUI 内打开扩展页以使用公共资源和桥接 API；页面相对路径通过 `document.baseURI` 解析。
 
-页面运行在沙箱里，加载图片、脚本这些资源时不带登录状态。页面自己的静态资源要用 `.Public(sdk.AuthStatic)` 注册（只允许 GET 和 HEAD），否则浏览器会拿到 401；页面本身和数据接口保持缺省的登录要求，数据通过 `AlonaBot.request` 获取。需要自己挂载套件时用 `page.Handler()`。
+页面运行在沙箱里，加载图片、脚本这些资源时不带登录状态。页面自己的静态资源要用 `.Public(sdk.AuthStatic)` 注册（只允许 GET 和 HEAD），否则浏览器会拿到 401；页面本身和数据接口保持缺省的登录要求，数据通过 `AlonaBot.request` 获取。
 
 ### 标题翻译
 

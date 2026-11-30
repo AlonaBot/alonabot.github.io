@@ -28,8 +28,8 @@ func Register(s *sdk.SubPlugin) {
 	todo.Command("list").Handle(list)
 }
 
-func add(c *sdk.Context, text string) error { return c.Reply("Added: " + text) }
-func list(c *sdk.Context) error             { return c.Reply("Nothing to do.") }
+func add(c *sdk.CommandContext, text string) error { return c.Reply("Added: " + text) }
+func list(c *sdk.CommandContext) error             { return c.Reply("Nothing to do.") }
 ```
 
 在 `New` 里把它们接上：
@@ -77,7 +77,7 @@ func New() *sdk.Plugin {
 
 ```go title="items/items.go"
 func Register(s *sdk.SubPlugin) {
-	s.Command("limit").Handle(func(c *sdk.Context) error {
+	s.Command("limit").Handle(func(c *sdk.CommandContext) error {
 		return c.Reply(fmt.Sprint(s.Config().Int("limit")))
 	})
 }

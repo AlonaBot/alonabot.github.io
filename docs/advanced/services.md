@@ -55,7 +55,7 @@ import (
 func New() *sdk.Plugin {
 	p := sdk.NewPlugin()
 	service.Serve(p, api.Query).Access(service.AccessPublic).
-		Handle(func(c *sdk.Context, in api.QueryIn) (api.QueryOut, error) {
+		Handle(func(c *sdk.ServiceContext, in api.QueryIn) (api.QueryOut, error) {
 			return api.QueryOut{Summary: "Sunny in " + in.City}, nil
 		})
 	return p
@@ -67,7 +67,7 @@ func New() *sdk.Plugin {
 ```go title="alonabot-plugin-todo/plugin.go"
 import "example.com/alonabot-plugin-weather/api"
 
-	p.Command("weather").Handle(func(c *sdk.Context, city string) error {
+	p.Command("weather").Handle(func(c *sdk.CommandContext, city string) error {
 		out, err := api.Query.Call(c, api.QueryIn{City: city})
 		if err != nil {
 			return err
@@ -111,14 +111,14 @@ Sunny in Tokyo
 ```go title="alonabot-plugin-todo/api/api.go"
 package api
 
-import "github.com/AlonaBot/AlonaBot/sdk/bus"
+import "github.com/AlonaBot/AlonaBot/sdk/pubsub"
 
 type ItemDone struct {
 	User string `json:"user"`
 	Text string `json:"text"`
 }
 
-var Done = bus.Define[ItemDone]("alonabot-plugin-todo/done")
+var Done = pubsub.Define[ItemDone]("alonabot-plugin-todo/done")
 ```
 
 ```go title="alonabot-plugin-todo/plugin.go"
@@ -135,10 +135,10 @@ var Done = bus.Define[ItemDone]("alonabot-plugin-todo/done")
 import (
 	"example.com/alonabot-plugin-todo/api"
 
-	"github.com/AlonaBot/AlonaBot/sdk/bus"
+	"github.com/AlonaBot/AlonaBot/sdk/pubsub"
 )
 
-	bus.Subscribe(p, api.Done).Handle(func(c *sdk.Context, e api.ItemDone) error {
+	pubsub.Subscribe(p, api.Done).Handle(func(c *sdk.SubscriptionContext, e api.ItemDone) error {
 		c.Logger().Info("item done", "user", e.User)
 		return nil
 	})
@@ -192,6 +192,10 @@ if err := tool.Confirm(c, "todo.clear", "Clear completed to-do items", tool.Dest
 return clearCompleted(c)
 ```
 
+### 每次操作都请求确认
+
+需要每次取得可信交互用户确认时，使用 `tool.ConfirmRequired(c, operation, summary, effect)`，即使策略为 `allow` 也展示确认。策略为 `deny` 时仍拒绝操作。确认成功后再执行副作用。
+
 ## 由管理员管理组件
 
 使用 `sdk/packages` 在活跃 Handler 中管理组件。Core 根据触发原始消息的 Actor 检查管理员身份。
@@ -204,7 +208,7 @@ return clearCompleted(c)
 例如，在 `New` 中注册 `/components`，供 Core 管理员查看组件 ID 与版本。示例使用 `sdk/packages` 和 Go 标准库的 `strings`。
 
 ```go
-p.Command("components").Permission(sdk.Admin).Handle(func(c *sdk.Context) error {
+p.Command("components").Permission(sdk.Admin).Handle(func(c *sdk.CommandContext) error {
     installed, err := packages.List(c)
     if err != nil {
         return err

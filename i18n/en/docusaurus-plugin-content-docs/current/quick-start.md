@@ -3,14 +3,14 @@ title: Quick start
 description: Install the CLI, create a plugin, and chat with it in the terminal.
 ---
 
-Create a plugin that responds to `/hello` with 0.4.0, then try it in the terminal without registering a platform account.
+Create a plugin that responds to `/hello` with 0.5.0, then try it in the terminal without registering a platform account.
 
 ## 1. Install
 
 Install [Go](https://go.dev/dl/) 1.27.1 or later, then install the `alonabot` command:
 
 ```sh
-go install github.com/AlonaBot/AlonaBot/cmd/alonabot@v0.4.0
+go install github.com/AlonaBot/AlonaBot/cmd/alonabot@v0.5.0
 ```
 
 Check the installation:
@@ -39,7 +39,7 @@ import "github.com/AlonaBot/AlonaBot/sdk"
 
 func New() *sdk.Plugin {
 	p := sdk.NewPlugin()
-	p.Command("hello").Description("Show a greeting").Menu().Handle(func(c *sdk.Context) error {
+	p.Command("hello").Description("Show a greeting").Menu().Handle(func(c *sdk.CommandContext) error {
 		return c.Reply("Hello AlonaBot")
 	})
 	return p
@@ -68,7 +68,7 @@ The reply comes from your plugin. Keep the process running while you edit; press
 Keep `alonabot run --reload` running and change the Handler in `plugin.go` to:
 
 ```go
-	p.Command("hello").Description("Show a greeting").Handle(func(c *sdk.Context) error {
+	p.Command("hello").Description("Show a greeting").Handle(func(c *sdk.CommandContext) error {
 		return c.Reply("Hello from my first plugin!")
 	})
 ```

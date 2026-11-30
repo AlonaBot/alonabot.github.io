@@ -25,7 +25,7 @@ import (
 func New() *sdk.Plugin {
     p := sdk.NewPlugin()
     p.Command("owner").Permission(sdk.PermissionName(perm.GroupOwner)).
-        Handle(func(c *sdk.Context) error { return c.Reply("You own this group.") })
+        Handle(func(c *sdk.CommandContext) error { return c.Reply("You own this group.") })
     return p
 }
 ```
@@ -46,7 +46,7 @@ import (
     "github.com/AlonaBot/alonabot-adapter-onebot11/client"
 )
 
-func friendList(c *sdk.Context) (json.RawMessage, error) {
+func friendList(c *sdk.CommandContext) (json.RawMessage, error) {
     platform, err := client.From(c)
     if err != nil {
         return nil, err

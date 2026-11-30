@@ -362,7 +362,7 @@ HTTP: []adapter.HTTPRoute{{
 }},
 ```
 
-Load `kit.js`. `AlonaBot.getConfigContext()` returns creation or editing mode, account ID, and current configuration. Submit a patch with `AlonaBot.completeConfig({patch})`. Load `qrcode.js` when needed.
+WebUI injects the shared scripts. `AlonaBot.getConfigContext()` returns creation or editing mode, account ID, and current configuration. Submit a patch with `AlonaBot.completeConfig({patch})`.
 
 - Each Adapter has at most one account configuration page; `Title` is required and `Auth` stays zero (login required).
 - `getConfigContext()` returns `mode` (`create` or `edit`), `instance_id`, the current form configuration (secrets masked) and the instance configuration Schema. In `create` mode `instance_id` is only a draft name, so never persist data under it; login tasks use a random ID the Adapter generates.
@@ -370,7 +370,7 @@ Load `kit.js`. `AlonaBot.getConfigContext()` returns creation or editing mode, a
 - Outside the account configuration dialog, both calls reject with `FAILED_PRECONDITION`.
 - Credentials that need refreshing at run time are stored by the Adapter in its own storage keyed by account ID; the configuration holds only the account identity. Poll login status about every two seconds.
 
-For QR login, load `qrcode.js` from the same directory after `kit.js`, then call with the platform's login text:
+For QR login, call the API injected by WebUI with the platform's login text:
 
 ```js
 AlonaBot.renderQRCode(document.getElementById("login-code"), loginURL, { size: 256 });
@@ -386,3 +386,17 @@ alonabot adapter actions main
 ```
 
 Query account operations and input schemas, then invoke `alonabot adapter call main <operation> --params '{}'`. Go tools can access the same management API through `sdk/debug`.
+
+## Declare message formats
+
+Use `Descriptor.Formats` (`[]message.MessageFormat`) for standard format support and `Descriptor.Combinations` (`[]message.CombinationRule`) for composition rules. Declare extension purposes alongside extension schemas. Missing format declarations are reported as `unknown`.
+
+Instances may implement `adapter.MessageChecker`:
+
+```go
+CheckMessage(ctx context.Context, to string, chain message.Chain) (message.SupportStatus, *errcode.Error)
+```
+
+Preflight reads only the message and Core-authorized metadata. Keep media reads, platform requests, button signing, and lease creation in the actual send path. Return `SupportUnknown` when the deciding metadata is unavailable, and enforce the same rules during `Send`.
+
+Incoming references may include `ReferenceSegment.Snapshot`; its source must belong to the same target. Preserve the original content and timestamp for plugin consumers.

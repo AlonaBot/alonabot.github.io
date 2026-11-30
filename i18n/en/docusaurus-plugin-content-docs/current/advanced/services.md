@@ -55,7 +55,7 @@ import (
 func New() *sdk.Plugin {
 	p := sdk.NewPlugin()
 	service.Serve(p, api.Query).Access(service.AccessPublic).
-		Handle(func(c *sdk.Context, in api.QueryIn) (api.QueryOut, error) {
+		Handle(func(c *sdk.ServiceContext, in api.QueryIn) (api.QueryOut, error) {
 			return api.QueryOut{Summary: "Sunny in " + in.City}, nil
 		})
 	return p
@@ -67,7 +67,7 @@ func New() *sdk.Plugin {
 ```go title="alonabot-plugin-todo/plugin.go"
 import "example.com/alonabot-plugin-weather/api"
 
-	p.Command("weather").Handle(func(c *sdk.Context, city string) error {
+	p.Command("weather").Handle(func(c *sdk.CommandContext, city string) error {
 		out, err := api.Query.Call(c, api.QueryIn{City: city})
 		if err != nil {
 			return err
@@ -111,14 +111,14 @@ In the provider Handler, `c.User()` remains the original sender, so `.Permission
 ```go title="alonabot-plugin-todo/api/api.go"
 package api
 
-import "github.com/AlonaBot/AlonaBot/sdk/bus"
+import "github.com/AlonaBot/AlonaBot/sdk/pubsub"
 
 type ItemDone struct {
 	User string `json:"user"`
 	Text string `json:"text"`
 }
 
-var Done = bus.Define[ItemDone]("alonabot-plugin-todo/done")
+var Done = pubsub.Define[ItemDone]("alonabot-plugin-todo/done")
 ```
 
 ```go title="alonabot-plugin-todo/plugin.go"
@@ -135,10 +135,10 @@ In another plugin:
 import (
 	"example.com/alonabot-plugin-todo/api"
 
-	"github.com/AlonaBot/AlonaBot/sdk/bus"
+	"github.com/AlonaBot/AlonaBot/sdk/pubsub"
 )
 
-	bus.Subscribe(p, api.Done).Handle(func(c *sdk.Context, e api.ItemDone) error {
+	pubsub.Subscribe(p, api.Done).Handle(func(c *sdk.SubscriptionContext, e api.ItemDone) error {
 		c.Logger().Info("item done", "user", e.User)
 		return nil
 	})
@@ -192,6 +192,10 @@ if err := tool.Confirm(c, "todo.clear", "Clear completed to-do items", tool.Dest
 return clearCompleted(c)
 ```
 
+### Require interactive confirmation
+
+Use `tool.ConfirmRequired(c, operation, summary, effect)` when every execution needs a trusted interactive user's confirmation, including when policy is `allow`. Policy `deny` still rejects the operation. Run the side effect only after confirmation succeeds.
+
 ## Manage components as an administrator
 
 Call `sdk/packages` from an active Handler. Core checks whether the actor who sent the original message is a Core administrator.
@@ -204,7 +208,7 @@ The install request counts as the administrator’s consent to trust the source 
 For example, register `/components` in `New` so Core administrators can view component IDs and versions. This uses `sdk/packages` and Go’s standard `strings` package.
 
 ```go
-p.Command("components").Permission(sdk.Admin).Handle(func(c *sdk.Context) error {
+p.Command("components").Permission(sdk.Admin).Handle(func(c *sdk.CommandContext) error {
     installed, err := packages.List(c)
     if err != nil {
         return err

@@ -3,7 +3,7 @@ title: Replying to messages
 description: Reply with text and images, and read user, session, and message information.
 ---
 
-The first Handler parameter, `c`, is the call context (`*sdk.Context`). Use it to read user, session, and event information and reply to messages.
+The first Handler parameter, `c`, is the call context (`*sdk.CommandContext`). Use it to read user, session, and event information and reply to messages.
 
 ## Reply
 
@@ -40,7 +40,7 @@ sent, err := c.Send(message.Chain{
 A Handler can reply multiple times:
 
 ```go
-func add(c *sdk.Context, text string) error {
+func add(c *sdk.CommandContext, text string) error {
 	if err := c.Reply("Saving..."); err != nil {
 		return err
 	}
@@ -55,7 +55,7 @@ When replying in a group, the framework adds a mention, quote or text prefix to 
 When a Handler returns `(message.Content, error)`, the framework sends the returned content automatically:
 
 ```go
-	p.Command("ping").Handle(func(c *sdk.Context) (message.Content, error) {
+	p.Command("ping").Handle(func(c *sdk.CommandContext) (message.Content, error) {
 		return message.Text("pong"), nil
 	})
 ```
@@ -78,7 +78,7 @@ Track who owns each todo:
 
 ```go
 	todo.Command("add").Description("Add a to-do item").RawTail().
-		Handle(func(c *sdk.Context, text string) error {
+		Handle(func(c *sdk.CommandContext, text string) error {
 			return c.Reply(fmt.Sprintf("Added for %s: %s", c.User(), text))
 		})
 ```
@@ -90,12 +90,29 @@ Added for console:local: buy milk
 
 The terminal chat user is always `console:local`.
 
+## Context by callback
+
+Commands and text matchers receive `*sdk.CommandContext`. Each callback has its own type; all implement `context.Context` and can be passed to SDK clients:
+
+| Callback | Context |
+| --- | --- |
+| Platform events and buttons | `EventContext` |
+| Rules | `RuleContext` |
+| Services and streaming services | `ServiceContext` |
+| Static and dynamic tasks | `TaskContext` |
+| PubSub subscriptions | `SubscriptionContext` |
+| Incoming Hook | `PreEventContext` |
+| Outgoing Hooks | `BeforeSendContext`, `AfterSendContext` |
+| Continuations | `ContinuationContext` |
+
+Tasks and subscriptions send with explicit targets such as `SendTo`. Use `Wait` inside a continuation. The Context and its bound clients expire when the callback returns.
+
 ## Errors
 
 An `error` returned by a Handler is logged. To explain the problem to the user, send a reply:
 
 ```go
-func done(c *sdk.Context, number int) error {
+func done(c *sdk.CommandContext, number int) error {
 	if number < 1 {
 		return c.Reply("The number starts from 1.")
 	}

@@ -22,8 +22,6 @@ const pageHTML = `<!doctype html>
 <html>
 <head>
   <meta charset="utf-8">
-  <link rel="stylesheet" href="kit.css">
-  <script src="kit.js"></script>
 </head>
 <body>
   <div class="ab-card">
@@ -65,11 +63,11 @@ func New() *sdk.Plugin {
 
 `.Page("To-do")` registers the route as a plugin page, shown in WebUI plugin details with the title `To-do`.
 
-The framework supplies `kit.css` and `kit.js` automatically for routes with `.Page`.
+WebUI assembles extension HTML and injects shared styles and scripts before business scripts. Keep only business assets in the page and access the shared API through `window.AlonaBot`. Use the WebUI shipped with the integrated distribution or a matching standalone WebUI.
 
 ### Page kit
 
-`kit.css` matches WebUI styles and follows light and dark themes. Common classes:
+WebUI supplies styles that follow light and dark themes. Common classes:
 
 | Element | Classes |
 | --- | --- |
@@ -79,7 +77,7 @@ The framework supplies `kit.css` and `kit.js` automatically for routes with `.Pa
 | Table | `ab-table` |
 | Badge | `ab-badge` |
 
-`kit.js` exposes `window.AlonaBot`:
+WebUI exposes `window.AlonaBot`:
 
 | Method | Purpose |
 | --- | --- |
@@ -95,9 +93,9 @@ WebUI supplies the plugin name and search field above the page.
 - The object `AlonaBot.request` returns also has `headers`, `body` (text) and `body_base64`, plus `text()` and `json()` methods; network failures reject the Promise, while HTTP error statuses are read from the result.
 - `onTheme(fn)` and `onLocale(fn)` deliver the current state immediately and return an unsubscribe function; re-render text with `await AlonaBot.t(...)` inside the `onLocale` callback.
 - ⌘K / Ctrl+K inside the page is forwarded to the WebUI to open global search.
-- When the page is opened directly in a browser (outside the WebUI), styles use light defaults, `request` fails and `t` returns the key.
+- Open extension pages inside WebUI so the shared resources and bridge are available. Resolve page-relative paths against `document.baseURI`.
 
-Pages run in a sandbox, so images, scripts and other resources load without the login state. Register the page's own static assets with `.Public(sdk.AuthStatic)` (GET and HEAD only), or the browser gets 401; keep the default login requirement on the page and its data routes and fetch data through `AlonaBot.request`. Use `page.Handler()` to mount the kit yourself.
+Pages run in a sandbox, so images, scripts and other resources load without the login state. Register the page's own static assets with `.Public(sdk.AuthStatic)` (GET and HEAD only), or the browser gets 401; keep the default login requirement on the page and its data routes and fetch data through `AlonaBot.request`.
 
 ### Translate page titles
 
