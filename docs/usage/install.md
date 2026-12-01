@@ -1,11 +1,11 @@
 ---
 title: 安装
-description: 安装 AlonaBot 0.5.0，配置管理界面并长期运行。
+description: 安装 AlonaBot，配置管理界面并长期运行。
 ---
 
 想直接部署机器人，建议使用 **Docker Compose**：首次启动预装并启用 WebUI、Agent 与 Builtin，打开管理界面后配置机器人账号，重启 Core 即可自动安装并启用对应的官方 Adapter。想开发插件，可以从[快速上手](../quick-start.md)开始。
 
-0.5.0 的平台归档和安装脚本提供 Core，其他组件按需安装。
+平台归档和安装脚本提供 Core，其他组件按需安装。
 
 | 方式 | 适合 | 包含内容 |
 | --- | --- | --- |
@@ -15,29 +15,17 @@ description: 安装 AlonaBot 0.5.0，配置管理界面并长期运行。
 
 ## Docker
 
-创建 `docker-compose.yml`，指定 0.5.0 镜像：
-
-```yaml title="docker-compose.yml"
-services:
-  alonabot:
-    image: ghcr.io/alonabot/alonabot:0.5.0
-    init: true
-    volumes:
-      - alonabot-data:/data
-    ports:
-      - "127.0.0.1:7650:7650"
-volumes:
-  alonabot-data:
-```
+在新的部署目录下载[官方 Compose 文件](https://github.com/AlonaBot/AlonaBot/blob/main/docker-compose.yml)。如果已有配置，请保留它，不要直接覆盖。
 
 ```sh
+curl --fail --location -o docker-compose.yml https://raw.githubusercontent.com/AlonaBot/AlonaBot/main/docker-compose.yml
 docker compose up -d
 docker compose exec alonabot alonabot admin-token show --data-dir /data
 ```
 
 打开 `http://127.0.0.1:7650`，复制界面显示的 token 并确认保存，即可登录。第二条命令也可读取 token。
 
-Compose 使用 `ghcr.io/alonabot/alonabot:0.5.0`，支持 Linux amd64 和 arm64，以 UID/GID `10001:10001` 运行。数据保存在命名卷中；更新容器时保留同一个卷。
+Compose 使用 `ghcr.io/alonabot/alonabot:latest`，支持 Linux amd64 和 arm64，以 UID/GID `10001:10001` 运行。数据保存在命名卷中；更新容器时保留同一个卷。
 
 端口只发布到本机 `127.0.0.1`。在本机领取并确认管理 token 之前，不要改成 `0.0.0.0` 或其他对外地址：确认前，能访问这个端口的人都能领取 token 并取得完整管理权限。
 
@@ -53,13 +41,13 @@ WebUI、Agent 与 Builtin 已启用，使用 Agent 前先配置 Provider 和模�
 curl --fail --location -o install.sh https://raw.githubusercontent.com/AlonaBot/AlonaBot/main/deploy/install.sh
 
 # Linux
-sudo sh install.sh --version 0.5.0
+sudo sh install.sh
 
 # macOS
-sh install.sh --version 0.5.0
+sh install.sh
 ```
 
-脚本下载安装包、校验完整性、注册服务并启动。首次启动会保存管理凭据。按下表命令读取。
+脚本默认下载最新正式版，校验安装包完整性、注册服务并启动。首次启动会保存管理凭据。按下表命令读取。
 
 | | Linux | macOS |
 | --- | --- | --- |
@@ -75,7 +63,7 @@ Core 启动后，在另一终端[安装官方组件](#安装官方组件)。
 
 ## 手动
 
-从 [0.5.0 Release](https://github.com/AlonaBot/AlonaBot/releases/tag/v0.5.0) 下载对应系统和架构的归档：
+从 [最新正式 Release](https://github.com/AlonaBot/AlonaBot/releases/latest) 下载对应系统和架构的归档：
 
 | 系统 | 架构 | 格式 |
 | --- | --- | --- |
@@ -92,6 +80,12 @@ Core 启动后，在另一终端[安装官方组件](#安装官方组件)。
 首次启动后，终端显示管理地址和凭据文件位置。保持 Core 运行，在另一终端[安装所需组件](#安装官方组件)。后文假定 `alonabot` 已加入 `PATH`；在解压目录中执行时使用 `./alonabot`，Windows 使用 `alonabot.exe`。
 
 要长期运行，可以用系统的服务管理工具管理进程。
+
+## 固定版本
+
+- Docker：把 `docker-compose.yml` 中的镜像标签 `latest` 改为目标版本号。镜像标签不带 `v`。
+- 安装脚本：在安装命令后加 `--version <版本号>`。
+- 手动：从[发行列表](https://github.com/AlonaBot/AlonaBot/releases)选择指定版本的归档。
 
 ## 安装官方组件
 
