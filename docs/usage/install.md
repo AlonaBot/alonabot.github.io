@@ -3,6 +3,8 @@ title: 安装
 description: 安装 AlonaBot，配置管理界面并长期运行。
 ---
 
+本页用于部署 稳定版。开发版 SDK 与配套 CLI 见[快速上手](../quick-start.md)。
+
 想直接部署机器人，建议使用 **Docker Compose**：首次启动预装并启用 WebUI、Agent 与 Builtin，打开管理界面后配置机器人账号，重启 Core 即可自动安装并启用对应的官方 Adapter。想开发插件，可以从[快速上手](../quick-start.md)开始。
 
 平台归档和安装脚本提供 Core，其他组件按需安装。

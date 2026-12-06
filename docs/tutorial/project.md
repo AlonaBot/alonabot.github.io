@@ -13,11 +13,17 @@ description: 插件工程里每个文件的作用，以及 New 函数怎么写�
 
 1. 点击模板仓库的 [Use this template](https://github.com/new?template_owner=AlonaBot&template_name=alonabot-plugin-template)，创建并克隆自己的仓库。
 2. 将 `go.mod` 的 module 改为自己的仓库路径，修改 `plugin.yaml` 中的插件身份与 `source`，替换 `.github/` 中的 `owner` 占位。
-3. 按[模板 README](https://github.com/AlonaBot/alonabot-plugin-template/blob/main/README.zh-CN.md) 准备 SDK 与 CLI，再继续本页的 `New` 函数与运行步骤。将示例改为 todo 命令时，同步调整 `plugin_test.go` 的命令与预期回复。
+3. 按[模板 README](https://github.com/AlonaBot/alonabot-plugin-template/blob/main/README.zh-CN.md)整理模板，按[快速上手](../quick-start.md)安装 CLI，再用下列命令固定 SDK。将示例改为 todo 命令时，同步调整 `plugin_test.go` 的命令与预期回复。
+
+```sh
+core_module=github.com/AlonaBot/AlonaBot
+go get "$core_module@v0.6.0-dev.0"
+go mod tidy
+```
 
 ### 使用 CLI 创建
 
-只需基础工程时，运行：
+沿用[快速上手](../quick-start.md)中的开发版 CLI，在已有 Go module 之外创建工程：
 
 ```sh
 alonabot init alonabot-plugin-todo

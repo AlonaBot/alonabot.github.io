@@ -11,7 +11,7 @@ description: 按用途查找 AlonaBot 功能。
 | 消息、媒体与按钮 | [回复消息](../tutorial/messages.md)、[媒体](../advanced/media.md)、[按钮](../advanced/buttons.md) |
 | 配置与数据库 | [配置](../tutorial/config.md)、[存储](../tutorial/storage.md) |
 | 多轮交互与定时任务 | [多轮对话](../tutorial/conversation.md)、[定时任务](../advanced/schedule.md) |
-| Service 与广播 | [插件协作](../advanced/services.md) |
+| RPC 与广播 | [插件协作](../advanced/services.md) |
 | AI 生成 | [调用大模型](../advanced/llm.md) |
 | HTTP 与管理页面 | [网页与 HTTP](../advanced/http.md) |
 | 调试与测试 | [测试](../tutorial/testing.md)、[Adapter](../develop/adapter.md) |

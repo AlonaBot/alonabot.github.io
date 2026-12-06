@@ -22,7 +22,7 @@ alonabot init [目录]
 | `--adapter-id` | 组件 ID | 平台标识，只用于 Adapter |
 | `--module` | 目录名 | Go module 路径。在已有的 Go module 里创建时不新建 |
 
-在已有的 Go module 里创建时沿用它的 `go.mod`。正式版 CLI 会写入自己的版本作为 SDK 依赖并运行 `go mod tidy`；从源码构建的开发版 CLI 会提示你用 `go get github.com/AlonaBot/AlonaBot@<版本>` 自己选版本。
+在已有的 Go module 里创建时，CLI 沿用其 `go.mod`。创建新模块时，通过标签安装的 CLI 会写入自身版本作为 SDK 依赖，并运行 `go mod tidy`。从未打标签的源码构建的 CLI 会提示你选择 SDK 版本。按标签安装 CLI 的命令见[快速上手](../quick-start.md)。
 
 ### alonabot run
 
@@ -71,7 +71,7 @@ alonabot check [目录]
 alonabot build [目录]
 ```
 
-编译组件，输出到工程的 `bin/`。
+从源码生成组件入口、类型 Schema、配置与翻译资源，再编译到工程的 `bin/`。使用与项目 SDK 配套的 CLI。
 
 | 参数 | 含义 |
 | --- | --- |

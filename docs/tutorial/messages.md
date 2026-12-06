@@ -98,7 +98,7 @@ Added for console:local: buy milk
 | --- | --- |
 | 平台事件与按钮 | `EventContext` |
 | 规则 | `RuleContext` |
-| 服务与流式服务 | `ServiceContext` |
+| 普通与流式 RPC | `RPCContext` |
 | 静态与动态任务 | `TaskContext` |
 | PubSub 订阅 | `SubscriptionContext` |
 | 入站 Hook | `PreEventContext` |

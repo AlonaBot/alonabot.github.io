@@ -164,7 +164,7 @@ Owners can restrict accounts available for proactive sends. Replies to the curre
 
 Only the plugin that uploaded a media object can read it. To hand it to another plugin, issue a new token with `media.Grant(c, token, otherPluginID, sessions...)`; the new token can only be equal or narrower, never wider in sessions or lifetime.
 
-For example, grant `alonabot-plugin-preview` access in the current session, then pass `sharedToken` to it through an existing Service. Return the error if the grant fails.
+For example, grant `alonabot-plugin-preview` access in the current session, then pass `sharedToken` to it through an existing RPC. Return the error if the grant fails.
 
 ```go
 sharedToken, err := media.Grant(c, token, "alonabot-plugin-preview", c.Session())

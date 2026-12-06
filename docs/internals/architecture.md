@@ -59,29 +59,33 @@ import MessageJourney from "@site/src/components/MessageJourney";
 你也可以在自己的 `main.go` 里这样做，把机器人嵌入别的程序：
 
 ```go
+package main
+
 import (
-	"github.com/AlonaBot/AlonaBot"
+	"log"
+
+	"github.com/AlonaBot/AlonaBot/embedded"
 	todo "example.com/alonabot-plugin-todo"
 )
 
 func main() {
-	if err := alonabot.Run(
-		alonabot.DataDir("./data"),
-		alonabot.Plugin(todo.New()),
+	if err := embedded.Run(
+		embedded.DataDir("./data"),
+		embedded.Plugin(todo.New()),
 	); err != nil {
 		log.Fatal(err)
 	}
 }
 ```
 
-这样的程序要用 `alonabot build` 编译，直接 `go build` 出来的缺少配置声明和语言文件，启动时会提示。
+用配套的 `alonabot build` 生成并绑定组件资源，再编译程序。CLI 根据入口中的 `embedded` 导入识别库模式，并从组件源码收集 Schema、配置声明和语言文件。
 
 同进程模式下一个插件崩溃会带着整个程序退出，也没有自动重新加载，所以只适合测试、调试和嵌入。
 
-需要在启动后继续做别的事时，用 `alonabot.Start` 取得 `*Core`，再调用 `Wait`；传入的 `ctx` 取消（比如收到 SIGTERM）后，所有组件在停止预算（缺省 10 秒）内停止：
+需要在启动后继续做别的事时，用 `embedded.Start` 取得 `*embedded.Core`，再调用 `Wait`；传入的 `ctx` 取消（比如收到 SIGTERM）后，所有组件在停止预算（缺省 10 秒）内停止：
 
 ```go
-core, err := alonabot.Start(ctx, alonabot.DataDir(dir), alonabot.Plugin(todo.New()))
+core, err := embedded.Start(ctx, embedded.DataDir(dir), embedded.Plugin(todo.New()))
 if err != nil {
 	return err
 }

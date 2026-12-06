@@ -7,10 +7,10 @@ Plugins run as separate programs. Two APIs connect them:
 
 | API | Suitable for | Behavior |
 | --- | --- | --- |
-| Service | Calls that need a result | Request-response; fails when the provider is not running |
+| Typed RPC | Calls that need a result | Request-response; fails when the provider is not running |
 | Broadcast | Notifications that something happened | Fire-and-forget; no error if nobody receives it |
 
-## Services
+## Typed RPC
 
 For example, a weather plugin provides a lookup that a todo plugin calls.
 
@@ -21,7 +21,7 @@ Place the service declaration in a shared package imported by both plugins:
 ```go title="alonabot-plugin-weather/api/api.go"
 package api
 
-import "github.com/AlonaBot/AlonaBot/sdk/service"
+import "github.com/AlonaBot/AlonaBot/sdk/rpc"
 
 type QueryIn struct {
 	City string `json:"city"`
@@ -31,14 +31,14 @@ type QueryOut struct {
 	Summary string `json:"summary"`
 }
 
-var Query = service.JSON[QueryIn, QueryOut]("alonabot-plugin-weather/query")
+var Query = rpc.JSON[QueryIn, QueryOut]("alonabot-plugin-weather/query")
 ```
 
 Service names use `provider-plugin-ID/service-name` format.
 
 - Input and output types must be package-level named, non-generic types; `alonabot build` checks this and reports the location.
 - Run `alonabot build` after changing fields. For incompatible changes, add a `SchemaVersion() uint32` method and raise the version; without it the version is 1.
-- If you already have Protobuf definitions, declare with `service.Proto` and use `proto.Message` input and output.
+- If you already have Protobuf definitions, declare with `rpc.Proto` and use `proto.Message` input and output.
 
 ### Provide
 
@@ -49,13 +49,13 @@ import (
 	"example.com/alonabot-plugin-weather/api"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
-	"github.com/AlonaBot/AlonaBot/sdk/service"
+	"github.com/AlonaBot/AlonaBot/sdk/rpc"
 )
 
 func New() *sdk.Plugin {
 	p := sdk.NewPlugin()
-	service.Serve(p, api.Query).Access(service.AccessPublic).
-		Handle(func(c *sdk.ServiceContext, in api.QueryIn) (api.QueryOut, error) {
+	rpc.Register(p, api.Query).Access(rpc.AccessPublic).
+		Handle(func(c *sdk.RPCContext, in api.QueryIn) (api.QueryOut, error) {
 			return api.QueryOut{Summary: "Sunny in " + in.City}, nil
 		})
 	return p
@@ -65,8 +65,16 @@ func New() *sdk.Plugin {
 ### Call
 
 ```go title="alonabot-plugin-todo/plugin.go"
-import "example.com/alonabot-plugin-weather/api"
+package plugin
 
+import (
+	"example.com/alonabot-plugin-weather/api"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+)
+
+func New() *sdk.Plugin {
+	p := sdk.NewPlugin()
 	p.Command("weather").Handle(func(c *sdk.CommandContext, city string) error {
 		out, err := api.Query.Call(c, api.QueryIn{City: city})
 		if err != nil {
@@ -74,6 +82,8 @@ import "example.com/alonabot-plugin-weather/api"
 		}
 		return c.Reply(out.Summary)
 	})
+	return p
+}
 ```
 
 ```text
@@ -85,11 +95,13 @@ When the input does not match the declaration, the provider's Handler does not r
 
 ### Access control
 
+These rules apply to plugin callers.
+
 | `Access(...)` | Callers |
 | --- | --- |
-| `service.AccessPrivate` | This plugin only (default) |
-| `service.AccessAllowlist, "plugin-ID", ...` | Listed plugins |
-| `service.AccessPublic` | All plugins |
+| `rpc.AccessPrivate` | This plugin only (default) |
+| `rpc.AccessAllowlist, "plugin-ID", ...` | This plugin and listed plugins |
+| `rpc.AccessPublic` | Activated plugins |
 
 In the provider Handler, `c.User()` remains the original sender, so `.Permission(...)` applies normally. `c.Session()` and `c.ChatType()` preserve the original message’s session and chat type. Without an inbound event, `c.ChatType()` returns `message.ChatUnspecified`. `c.Caller()` identifies the calling plugin.
 
@@ -103,6 +115,10 @@ In the provider Handler, `c.User()` remains the original sender, so `.Permission
 		return c.Reply("Weather is not available.")
 	}
 ```
+
+### Streaming RPC and discovery
+
+Declare incremental output with `rpc.StreamJSON[In, Delta, Out]` and register it with `rpc.RegisterStream`. The handler receives `*sdk.RPCContext`, the input, and a `func(Delta) error` callback. Return callback errors to stop streaming. The caller passes a callback to `Call` and receives the final result and error after the stream. Use `rpc.Discover(c, rpc.Filter{...})` to find RPCs visible to the caller by Schema ID and version without waking providers.
 
 ## Broadcasts
 
@@ -148,35 +164,39 @@ Subscription callbacks run one at a time; keep them fast, because a backlog uses
 
 ### Delivery behavior
 
-Broadcasts are dropped if a subscriber is stopped or cannot keep up. The publisher receives no delivery result. **Use services when delivery matters.**
+Broadcasts are dropped if a subscriber is stopped or cannot keep up. The publisher receives no delivery result. **Use RPC when you need a result.**
 
 Subscription Handlers have no current message session. Use `c.SendTo` to send messages.
 
-## Expose a service to AI
+## Register an AI tool
 
-Add a tool description so [Agent](../usage/agent.md) can call the service in conversations:
+Register a tool in the weather plugin’s `New` function so [Agent](../usage/agent.md) can look up the weather in a conversation. Keep a separate `rpc.Register` call if other plugins need the typed RPC. Both handlers can share the same lookup function.
 
 ```go
 import "github.com/AlonaBot/AlonaBot/sdk/tool"
 
-	service.Serve(p, api.Query).Access(service.AccessPublic).
-		Tool("Query the weather of a city", tool.DefaultAllow).Effect(tool.ReadOnly).
-		Handle(query)
+tool.Register(p, tool.Tool[api.QueryIn, api.QueryOut]{
+	Descriptor: tool.Descriptor{
+		Name:          "query",
+		Description:   "Query the weather of a city",
+		DefaultPolicy: tool.DefaultAllow,
+		Effect:        tool.ReadOnly,
+		Access:        tool.AccessPublic,
+	},
+	Handler: func(_ *sdk.ToolContext, in api.QueryIn) (api.QueryOut, error) {
+		return api.QueryOut{Summary: "Sunny in " + in.City}, nil
+	},
+})
 ```
 
-- Description — Explain the tool's purpose to the model in English
-- `tool.DefaultAllow` — Allow direct model calls
-- `tool.DefaultConfirm` — Ask the user to confirm before execution
-- `.Effect(tool.ReadOnly)` — Read-only; alternatives are `tool.Write` for changes and `tool.Destructive` for deletion
-
-Use `DefaultConfirm` for tools that modify or delete data. Owners can change these defaults in management.
+The tool’s full name is `alonabot-plugin-weather/query` (`plugin_id/name`). `DefaultAllow` permits direct calls. Use `DefaultConfirm` for tools that write (`tool.Write`) or delete (`tool.Destructive`) data. Owners can override the default in WebUI.
 
 ### Call tools from a plugin
 
 Plugins can also call tools under the policy the owner set:
 
 - `tool.List(c)` — Tools available in the current session; `Effect` is the declared category
-- `tool.Invoke(c, "pluginID/service", args)` — Call a tool. A deny policy returns `PERMISSION_DENIED`; when confirmation is required, the framework first posts a confirmation with Allow and Deny buttons in the current session, and a denial returns `PERMISSION_DENIED` while a timeout returns `DEADLINE_EXCEEDED`
+- `tool.Invoke(c, "pluginID/tool-name", args)` — Call a tool. A deny policy returns `PERMISSION_DENIED`; when confirmation is required, the framework first posts a confirmation with Allow and Deny buttons in the current session, and a denial returns `PERMISSION_DENIED` while a timeout returns `DEADLINE_EXCEEDED`
 - `tool.Confirm(c, operation, summary, effect)` — Check the policy for a plugin operation. The default is `allow`. `confirm` shows `summary` and waits for a decision. `deny` returns `PERMISSION_DENIED`. Proceed when the call returns nil
 
 All three must run inside a Handler or its continuation. When the platform has no buttons, calls that need confirmation return `UNSUPPORTED`.

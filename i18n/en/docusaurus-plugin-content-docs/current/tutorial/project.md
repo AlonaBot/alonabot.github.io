@@ -13,11 +13,17 @@ This tutorial builds a todo plugin: `/todo add buy milk` adds an item, and `/tod
 
 1. Select [Use this template](https://github.com/new?template_owner=AlonaBot&template_name=alonabot-plugin-template), then clone your new repository.
 2. Set the module in `go.mod` to your repository path, update the plugin identity and `source` in `plugin.yaml`, and replace the `owner` placeholder in `.github/`.
-3. Follow the [template README](https://github.com/AlonaBot/alonabot-plugin-template/blob/main/README.md) to set up the SDK and CLI, then continue with this page's New function and run steps. When replacing hello with the todo command, update the command and expected reply in `plugin_test.go` as well.
+3. Follow the [template README](https://github.com/AlonaBot/alonabot-plugin-template/blob/main/README.md) to prepare the template. Install the CLI from the [quick start](../quick-start.md) and pin the SDK using the commands below. When replacing hello with the todo command, update the command and expected reply in `plugin_test.go` as well.
+
+```sh
+core_module=github.com/AlonaBot/AlonaBot
+go get "$core_module@v0.6.0-dev.0"
+go mod tidy
+```
 
 ### Create with the CLI
 
-For a basic project, run:
+Use the [development CLI](../quick-start.md) to create the project outside any existing Go module:
 
 ```sh
 alonabot init alonabot-plugin-todo

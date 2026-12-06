@@ -3,27 +3,24 @@ title: Quick start
 description: Install the CLI, create a plugin, and chat with it in the terminal.
 ---
 
-Create a plugin that responds to `/hello` with 0.5.0, then try it in the terminal without registering a platform account.
+Create a plugin that replies to `/hello` and talk to it in the terminal.
 
-## 1. Install
+The development guides use AlonaBot `v0.6.0-dev.0` (Core commit `787aafc`). Use that tag for the CLI and component SDK. See [Installation](usage/install.md) for stable deployments.
 
-Install [Go](https://go.dev/dl/) 1.27.1 or later, then install the `alonabot` command:
+## 1. Install the CLI
 
-```sh
-go install github.com/AlonaBot/AlonaBot/cmd/alonabot@v0.5.0
-```
-
-Check the installation:
+Install [Go](https://go.dev/dl/) 1.27.1 or later and add the Go binary directory to `PATH` (by default, `$(go env GOPATH)/bin`).
 
 ```sh
-alonabot --help
+core_module=github.com/AlonaBot/AlonaBot
+go install "$core_module/cmd/alonabot@v0.6.0-dev.0"
 ```
 
-If the command is not found, add the `bin` subdirectory of `go env GOPATH` to `PATH`.
-
-For platform connections and the management interface, see [Installation](usage/install.md).
+Run `go version -m "$(command -v alonabot)"` to check the binary’s module version. The `mod` line should show `v0.6.0-dev.0`.
 
 ## 2. Create a plugin
+
+Create the project outside any existing Go module. The CLI adds its own SDK version to the new module and runs `go mod tidy`.
 
 ```sh
 alonabot init alonabot-plugin-hello

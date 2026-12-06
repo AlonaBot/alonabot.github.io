@@ -33,7 +33,7 @@ The length is a big-endian unsigned integer excluding its own 4 bytes. Frames ar
 | Type | Direction | Purpose |
 | --- | --- | --- |
 | HELLO / HELLO_ACK | Component → Core / Core → component | Handshake and protocol version negotiation |
-| REGISTER | Component → Core | Declare commands, events, and services |
+| REGISTER | Component → Core | Declare commands, events, RPCs, tools, and HTTP routes |
 | PREPARED | Core → component | Accept registration |
 | ACTIVATE / ACTIVATED | Core → component / component → Core | Begin operation |
 | REQUEST / RESPONSE | Both | Call and result |
@@ -59,6 +59,6 @@ Calls with side effects, such as sending messages, are never retried automatical
 
 ## Versioning
 
-The protocol version is independent of the framework version. It is currently 1.0.
+The protocol version is independent of the framework version. It is 2.0 at the `v0.6.0-dev.0` source baseline.
 
-Peers exchange versions during the handshake. Different major versions reject the connection; different minor versions negotiate the lower one. Plugins compiled with an older SDK can therefore run on a newer Core with the same protocol major version.
+Peers exchange versions during the handshake. Different major versions reject the connection; different minor versions negotiate the lower one. Build Core and native components from the same SDK baseline. A 1.x peer is rejected with `FAILED_PRECONDITION: protocol major version mismatch`.

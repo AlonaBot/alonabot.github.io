@@ -14,7 +14,7 @@ description: 发布插件前要对照的要求。
 - **启动时不做重活。** 包级变量和 `init` 函数里不加载大文件、不建连接，放到 `OnStart` 或第一次用到时再做。
 - **内存里的缓存要有上限。** 大的数据放数据库或文件，不要整个读进内存。
 - **数据库优先用 `sdk/sqlitedb`。** 它比 `sdk/gormdb` 少占约 1.5 MiB 内存。
-- **SDK 按功能分包。** 根包 `sdk` 提供插件对象、Handler 上下文和注册方法；定时任务、服务、广播、按钮、媒体、会话、AI 工具、平台动作、动态选项和命令菜单分别在 `sdk/task`、`sdk/service`、`sdk/pubsub`、`sdk/button`、`sdk/media`、`sdk/conversation`、`sdk/tool`、`sdk/action`、`sdk/options`、`sdk/command`。没导入的包不会链接进程序。
+- **SDK 按功能分包。** 根包 `sdk` 提供插件对象、Handler 上下文和注册方法；定时任务、服务、广播、按钮、媒体、会话、AI 工具、平台动作、动态选项、命令菜单和 HTTP 路由分别在 `sdk/task`、`sdk/rpc`、`sdk/pubsub`、`sdk/button`、`sdk/media`、`sdk/conversation`、`sdk/tool`、`sdk/action`、`sdk/options`、`sdk/command` 和 `sdk/web`。没导入的包不会链接进程序。
 
 ## 休眠
 

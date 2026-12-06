@@ -14,7 +14,7 @@ Each enabled plugin is a running program. Owners may install dozens on a small s
 - **Defer expensive initialization.** Load large files and establish connections in `OnStart` or on first use, rather than package variables or `init`.
 - **Bound in-memory caches.** Store large datasets in a database or files.
 - **Prefer `sdk/sqlitedb`.** It uses about 1.5 MiB less memory than `sdk/gormdb`.
-- **Import SDK packages by feature.** The root `sdk` package provides the plugin object, Handler context and registration methods; scheduled tasks, services, broadcasts, buttons, media, conversations, AI tools, platform actions, dynamic options and command menus live in `sdk/task`, `sdk/service`, `sdk/pubsub`, `sdk/button`, `sdk/media`, `sdk/conversation`, `sdk/tool`, `sdk/action`, `sdk/options` and `sdk/command`. Packages you do not import are not linked.
+- **Import SDK packages by feature.** The root `sdk` package provides the plugin object, Handler context and registration methods; scheduled tasks, services, broadcasts, buttons, media, conversations, AI tools, platform actions, dynamic options, command menus and HTTP routes live in `sdk/task`, `sdk/rpc`, `sdk/pubsub`, `sdk/button`, `sdk/media`, `sdk/conversation`, `sdk/tool`, `sdk/action`, `sdk/options`, `sdk/command` and `sdk/web`. Packages you do not import are not linked.
 
 ## Hibernation
 

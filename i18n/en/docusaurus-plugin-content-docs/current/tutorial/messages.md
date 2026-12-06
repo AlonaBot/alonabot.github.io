@@ -98,7 +98,7 @@ Commands and text matchers receive `*sdk.CommandContext`. Each callback has its 
 | --- | --- |
 | Platform events and buttons | `EventContext` |
 | Rules | `RuleContext` |
-| Services and streaming services | `ServiceContext` |
+| Unary and streaming RPC | `RPCContext` |
 | Static and dynamic tasks | `TaskContext` |
 | PubSub subscriptions | `SubscriptionContext` |
 | Incoming Hook | `PreEventContext` |

@@ -9,6 +9,8 @@ This example uses a timer to demonstrate event delivery and sending. Replace it 
 
 ## Create a project
 
+Use the [development CLI](../quick-start.md) to create the project outside any existing Go module.
+
 ```sh
 alonabot init alonabot-adapter-demo --role adapter --adapter-id demo
 cd alonabot-adapter-demo
@@ -30,22 +32,18 @@ The `alonabot-adapter-demo/` project contains:
 Implement two interfaces from `sdk/adapter`:
 
 ```go
-// A platform
-type Adapter interface {
-	Descriptor() *Descriptor
-	Start(ctx context.Context, req StartRequest, core Core) (Instance, error)
+type Adapter[I Instance] interface {
+	Registry() *Registry[I]
+	Start(ctx context.Context, req StartRequest, core Core) (I, error)
 }
 
-// One account on the platform
 type Instance interface {
 	Account() Account
-	Capabilities() []message.Capability
-	Send(ctx context.Context, to string, chain message.Chain) (*message.SendResult, *errcode.Error)
 	Stop(ctx context.Context) error
 }
 ```
 
-Core calls `Start` for each configured account. Return an `Instance` for that account.
+Core calls `Start` once per configured account. `Registry` declares platform capabilities and binds handlers to the instance type.
 
 ## Complete example
 
@@ -70,18 +68,16 @@ const adapterID = "demo"
 type demo struct{}
 
 // New is the project entry point.
-func New() adapter.Adapter { return demo{} }
+func New() adapter.Adapter[*instance] { return demo{} }
 
-func (demo) Descriptor() *adapter.Descriptor {
-	return &adapter.Descriptor{AdapterID: adapterID, Capabilities: capabilities}
+// Registry registers the platform's inbound message capability.
+func (demo) Registry() *adapter.Registry[*instance] {
+	return adapter.NewRegistry[*instance](adapterID).WithCapabilities(
+		message.Capability{Name: "message.created", Version: 1, Supported: true},
+	)
 }
 
-var capabilities = []message.Capability{
-	{Name: "message.created", Version: 1, Supported: true},
-	{Name: "message.send", Version: 1, Supported: true},
-}
-
-func (demo) Start(ctx context.Context, req adapter.StartRequest, core adapter.Core) (adapter.Instance, error) {
+func (demo) Start(ctx context.Context, req adapter.StartRequest, core adapter.Core) (*instance, error) {
 	// 1. Read account configuration
 	var config struct {
 		Name string `json:"name"`
@@ -117,9 +113,8 @@ func (i *instance) receive(ctx context.Context, core adapter.Core) {
 		}
 		id := fmt.Sprint(i.sequence.Add(1))
 		chain := message.Chain{message.Text("/hello")}
-		_, err := core.Deliver(ctx, &message.Event{
+		accepted, err := core.Deliver(ctx, adapter.MessageCreated(message.Event{
 			ID:                id,
-			Type:              "message.created",
 			Source:            message.SourceAdapter,
 			OccurredAt:        time.Now(),
 			AdapterID:         adapterID,
@@ -129,10 +124,11 @@ func (i *instance) receive(ctx context.Context, core adapter.Core) {
 			ChatType:          message.ChatPrivate,
 			Actor:             &message.Actor{ExternalUserID: "alice", AdapterInstanceID: i.id},
 			Message:           &message.PlatformMessage{PlatformMessageID: id, Chain: chain},
-			Payload:           &message.CreatedPayload{PlatformMessageID: id, Chain: chain, ToMe: true},
-		}, nil)
+		}, message.CreatedPayload{PlatformMessageID: id, Chain: chain, ToMe: true}), nil)
 		if err != nil {
 			slog.Error("deliver failed", "error", err)
+		} else if !accepted {
+			slog.Warn("event dropped by Core", "event_id", id)
 		}
 	}
 }
@@ -141,28 +137,17 @@ func (i *instance) Account() adapter.Account {
 	return adapter.Account{ID: i.id, DisplayName: i.name}
 }
 
-func (*instance) Capabilities() []message.Capability { return capabilities }
-
-// Send delivers messages to the platform. This example only logs.
-func (i *instance) Send(_ context.Context, to string, chain message.Chain) (*message.SendResult, *errcode.Error) {
-	slog.Info("send", "to", to, "text", chain.Text())
-
+// SendText logs one text send and returns its physical receipt.
+func (i *instance) SendText(_ context.Context, to string, segment message.TextSegment) (*message.SendResult, *errcode.Error) {
+	slog.Info("send", "to", to, "text", (message.Chain{segment}).Text())
 	id := fmt.Sprint(i.sequence.Add(1))
-	indexes := make([]uint32, len(chain))
-	for n := range chain {
-		indexes[n] = uint32(n)
-	}
-	return &message.SendResult{
-		Status:                   message.SendAccepted,
-		Session:                  to,
-		AdapterInstanceID:        i.id,
-		PrimaryPlatformMessageID: id,
-		PlatformMessageIDs:       []string{id},
-		PartResults: []message.PartResult{{
-			PartIndex: 0, SegmentIndexes: indexes,
-			Status: message.PartAccepted, PlatformMessageIDs: []string{id},
-		}},
-	}, nil
+	receipt := adapter.NewReceipt(to, i.id)
+	receipt.Add(message.PartResult{
+		SegmentIndexes:     []uint32{0},
+		Status:             message.PartAccepted,
+		PlatformMessageIDs: []string{id},
+	})
+	return receipt.Result(time.Now(), nil)
 }
 
 func (i *instance) Stop(context.Context) error {
@@ -206,10 +191,10 @@ alonabot run . ../alonabot-plugin-hello
 Every 10 seconds the log shows:
 
 ```text
-send to=demo:alice text=Hello!
+send to=demo:alice text=Hello AlonaBot
 ```
 
-Call flow: Adapter delivers `/hello` → Core routes it to the plugin → plugin replies → Core calls the Adapter's `Send`.
+Call flow: Adapter delivers `/hello` → Core routes it to the plugin → plugin replies → Core calls the instance’s `SendText`.
 
 ## Debug third-party source
 
@@ -249,18 +234,13 @@ Use platform-verified identity information. Core checks permissions against this
 
 The last argument to `Deliver` is a cursor; see [Resume reception](#resume-reception).
 
-### Send messages: Send
+### Send messages: SendText and SendChain
 
-Convert `chain`, which may contain text, images, and buttons, into platform API calls.
+Implement standard interfaces such as `adapter.TextSender` and `adapter.ImageSender` for formats the platform can send. The SDK dispatches segments and aggregates physical receipts. For a platform that sends the whole chain itself, implement `adapter.ChainSender` and record each platform operation with `adapter.NewReceipt`. In `PartResults`, `SegmentIndexes` identifies the original zero-based segment positions. On partial failure, return completed operations together with the original error. A timeout may occur after the platform accepted the message, so automatic retries can duplicate it.
 
-- Return `errcode.Unsupported.New("...")` for unsupported content instead of dropping it.
-- A chain may require several platform messages. Each `PartResults` item represents one platform message; `SegmentIndexes` identifies its source segments.
-- On partial failure, return successful parts together with the error and set `Status` to `message.SendPartial`.
-- **Avoid automatic retries.** A timed-out send may already have succeeded.
+### Declare capabilities: Registry
 
-### Declare capabilities: Capabilities
-
-Declare implemented features. Core checks them before sending and returns `UNSUPPORTED` for unavailable operations.
+The SDK derives standard send capabilities from the instance methods. Use `Registry.WithCapabilities` for additional platform capabilities such as inbound events. Unsupported formats are rejected before sending.
 
 | Name | Meaning |
 | --- | --- |
@@ -288,7 +268,7 @@ Platforms often number messages sequentially. Persist the last position as a cur
 core.Deliver(ctx, event, []byte(strconv.FormatInt(update.ID, 10)))
 
 // Retrieve it from req.Cursor on the next startup
-func (demo) Start(ctx context.Context, req adapter.StartRequest, core adapter.Core) (adapter.Instance, error) {
+func (demo) Start(ctx context.Context, req adapter.StartRequest, core adapter.Core) (*instance, error) {
 	offset, _ := strconv.ParseInt(string(req.Cursor), 10, 64)
 	// Receive updates after offset
 }
@@ -304,11 +284,11 @@ For a permanent runtime disconnection, such as a revoked token, call `core.Repor
 
 ## Platform permissions
 
-Declare platform roles in `Descriptor` and include verified permissions in `Actor.Permissions`. Prefix names with the platform ID, such as `demo.group_owner`. Export constants from a `perm` package for plugin authors.
+Define permissions such as `demo.group_owner` with `permission.Define`, register them with `Registry.Permissions`, and include verified permissions in `Actor.Permissions`. Export the definitions from a shared package for plugin authors.
 
 ## Platform-specific events and segments
 
-In the Adapter's public packages, declare extension events with `adapter.Event[T](name, version)` and extension message segments with `adapter.Extension[T](name, version)`, where `T` is a struct. The framework derives the Schema from the type: fields without `omitempty` are required and extra fields are rejected. If derivation fails, `sdk.RunAdapter` errors at startup. Plugins subscribe with `sdk.AdapterEvent[T]` (see [Matching](../advanced/matching.md#platform-specific-events)) and send extension segments with `message.Extension(...)`.
+Declare extensions in a shared package with `event.Define[T](name, version)` and `message.DefineExtension[T](name, version)`. Register events with `Registry.Events`. Bind an extension to the instance sender with `Registry.Messages(adapter.Handle(definition, (*instance).SendExtension))`. The SDK derives the Schema from the payload type. Plugins can subscribe using the event definition’s `Subscription()` and send the segment with the extension definition’s `Segment(payload)`.
 
 ## Platform command menus
 
@@ -321,23 +301,20 @@ The framework handles per-language splitting, ownership and automatic or manual 
 
 ## Platform callbacks
 
-For webhook delivery, declare an HTTP route in `Descriptor`:
+Implement `adapter.HTTPRegistrar` on the Adapter value and import `sdk/web`. The SDK calls `RegisterHTTP` once per Session and freezes the registry when it returns.
 
 ```go
-return &adapter.Descriptor{
-	AdapterID: adapterID,
-	HTTP: []adapter.HTTPRoute{{
+func (demo) RegisterHTTP(routes web.Registrar) {
+	web.Register(routes, web.Route{
 		Method:  http.MethodPost,
 		Path:    "/webhook",
-		Auth:    adapter.AuthPlatformToken,
+		Auth:    web.AuthPlatformToken,
 		Handler: http.HandlerFunc(handleWebhook),
-	}},
+	})
 }
 ```
 
-The URL is `<base_url>/plugins/<component-ID>/webhook`. `AuthPlatformToken` declares a public endpoint whose Handler verifies the platform signature or token.
-
-`Auth` can also be `adapter.AuthStatic`, which serves GET and HEAD static assets publicly without login or platform credentials. Omitting `Auth` requires the owner to be logged in to the WebUI.
+The route is `<base_url>/plugins/<component-ID>/webhook`. The public `web.AuthPlatformToken` mode leaves platform credential validation to `handleWebhook`. Use `web.AuthStatic` for public GET and HEAD assets. Omitting `Auth` requires a Core management session.
 
 ## Testing
 
@@ -351,20 +328,21 @@ Follow [Packaging and publishing](../advanced/publish.md). Prefix the component 
 
 ## Account configuration pages
 
-Provide QR sign-in, authorization, or token validation through an Adapter account page. WebUI opens it when adding or editing an account:
+Provide QR sign-in, authorization, or token validation through an Adapter account page. WebUI opens it when adding or editing an account. Add the route in the same `RegisterHTTP` method:
 
 ```go
-HTTP: []adapter.HTTPRoute{{
-    Method: http.MethodGet,
-    Path: "/account/",
-    Handler: http.HandlerFunc(serveAccountPage),
-    Page: &adapter.PageDescriptor{Title: "Connect account", Purpose: adapter.PageInstanceConfig},
-}},
+web.Register(routes, web.Route{
+	Method:      http.MethodGet,
+	Path:        "/account/",
+	PageTitle:   "Connect account",
+	PagePurpose: web.PageInstanceConfig,
+	Handler:     http.HandlerFunc(serveAccountPage),
+})
 ```
 
 WebUI injects the shared scripts. `AlonaBot.getConfigContext()` returns creation or editing mode, account ID, and current configuration. Submit a patch with `AlonaBot.completeConfig({patch})`.
 
-- Each Adapter has at most one account configuration page; `Title` is required and `Auth` stays zero (login required).
+- Each Adapter has at most one account configuration page; `PageTitle` is required and `Auth` stays zero (login required).
 - `getConfigContext()` returns `mode` (`create` or `edit`), `instance_id`, the current form configuration (secrets masked) and the instance configuration Schema. In `create` mode `instance_id` is only a draft name, so never persist data under it; login tasks use a random ID the Adapter generates.
 - `completeConfig({patch})` merges into the form per RFC 7396 and the user still saves the dialog: omitted fields keep their values and `null` deletes a field. Write plaintext for new or replaced secrets; omit a secret to keep it.
 - Outside the account configuration dialog, both calls reject with `FAILED_PRECONDITION`.
@@ -389,14 +367,8 @@ Query account operations and input schemas, then invoke `alonabot adapter call m
 
 ## Declare message formats
 
-Use `Descriptor.Formats` (`[]message.MessageFormat`) for standard format support and `Descriptor.Combinations` (`[]message.CombinationRule`) for composition rules. Declare extension purposes alongside extension schemas. Missing format declarations are reported as `unknown`.
+The registry derives standard formats from the instance’s sender interfaces. Use `Registry.Support` to add source and length policies, `Registry.WithCombinations` to declare composition rules, and `Registry.WithCheck((*instance).CheckMessage)` to bind preflight. Declare extension purposes alongside their schemas. Unknown support is reported as `unknown`.
 
-Instances may implement `adapter.MessageChecker`:
-
-```go
-CheckMessage(ctx context.Context, to string, chain message.Chain) (message.SupportStatus, *errcode.Error)
-```
-
-Preflight reads only the message and Core-authorized metadata. Keep media reads, platform requests, button signing, and lease creation in the actual send path. Return `SupportUnknown` when the deciding metadata is unavailable, and enforce the same rules during `Send`.
+Preflight reads only the message and Core-authorized metadata. Keep media reads, platform requests, button signing, and lease creation in the actual send path. Return `SupportUnknown` when the deciding metadata is unavailable, and enforce the same rules during sending.
 
 Incoming references may include `ReferenceSegment.Snapshot`; its source must belong to the same target. Preserve the original content and timestamp for plugin consumers.

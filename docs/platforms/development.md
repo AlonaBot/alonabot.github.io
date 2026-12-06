@@ -7,9 +7,9 @@ description: 把开发中的插件接到真实的 Telegram 机器人上。
 
 ## CLI 准备
 
-准备 [官方 CLI](../usage/install.md#手动) 与 Go 1.27.1，编译并运行插件。
+准备 [开发版 CLI](../quick-start.md) 与 Go 1.27.1，编译并运行插件。
 
-继续在待办插件工程目录运行，沿用该工程的 `./data`。
+继续在待办插件工程目录操作，沿用该工程的 `./data`。在同级目录准备 `alonabot-adapter-telegram` 的源码，并使用与 CLI 一致的 SDK `v0.6.0-dev.0`。
 
 ## 1. 申请机器人
 
@@ -23,6 +23,7 @@ Core 的设置在 `data/core_config.json`，运行过一次 `alonabot run` 就�
 {
   "adapters": {
     "telegram": {
+      "package": "alonabot-adapter-telegram",
       "instances": {
         "main": { "token": "${TELEGRAM_BOT_TOKEN}" }
       }
@@ -37,10 +38,10 @@ Core 的设置在 `data/core_config.json`，运行过一次 `alonabot run` 就�
 
 ```fish
 set -gx TELEGRAM_BOT_TOKEN '123456:ABC-DEF...'
-alonabot run
+alonabot run . ../alonabot-adapter-telegram
 ```
 
-Core 启动时发现设置里有 Telegram 账号，会自动启用对应的 Adapter；尚未安装时，会先从官方组件仓库下载并安装，因此首次接入需要联网。曾手动卸载过的 Adapter 需要[手动重装](../usage/install.md#安装官方组件)。设置了平台账号后，终端对话不再自动打开。
+CLI 编译并加载指定的 Telegram Adapter，按设置启动账号。设置了平台账号后，终端对话默认关闭。
 
 在 Telegram 里给你的机器人发 `/todo add buy milk`，会收到 `Added: buy milk`。修改代码后同样自动重新加载。
 
@@ -63,7 +64,7 @@ Core 启动时发现设置里有 Telegram 账号，会自动启用对应的 Adap
 
 ## 4. 把自己设为管理员
 
-用了 `sdk.Admin` 的命令只有机器人管理员能用。先按[Telegram 接入说明](telegram.md#接入)安装并启用 builtin 插件，再在 Telegram 里发 `/whoami`，机器人会回复你的用户标识：
+使用 `sdk.Admin` 的命令需要发送者的 Telegram 用户 ID。若通过 Builtin 插件的 `/whoami` 查询，请加载用同一份 SDK 构建的 Builtin。用户标识格式如下：
 
 ```text
 telegram:123456789
@@ -84,7 +85,7 @@ telegram:123456789
 想一边连着 Telegram 一边在终端里试，加上 `--console`：
 
 ```sh
-alonabot run --console
+alonabot run . ../alonabot-adapter-telegram --console
 ```
 
 ## 不同平台的差别

@@ -7,6 +7,8 @@ Plugins can provide HTTP endpoints for management pages in WebUI and external ca
 
 Write Handlers with Go's standard `net/http` package. The framework listens on the port.
 
+Register routes with `web.Register` while constructing the plugin or subplugin. The SDK freezes the declarations at startup.
+
 ## Plugin pages
 
 ```go
@@ -16,6 +18,7 @@ import (
 	"net/http"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/web"
 )
 
 const pageHTML = `<!doctype html>
@@ -45,23 +48,30 @@ const pageHTML = `<!doctype html>
 func New() *sdk.Plugin {
 	p := sdk.NewPlugin()
 
-	p.Route(http.MethodGet, "/page").Page("To-do").
-		HandleFunc(func(w http.ResponseWriter, r *http.Request) {
+	web.Register(p, web.Route{
+		Method:    http.MethodGet,
+		Path:      "/page",
+		PageTitle: "To-do",
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.Write([]byte(pageHTML))
-		})
+		}),
+	})
 
-	p.Route(http.MethodGet, "/api/count").
-		HandleFunc(func(w http.ResponseWriter, r *http.Request) {
+	web.Register(p, web.Route{
+		Method: http.MethodGet,
+		Path:   "/api/count",
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			w.Write([]byte(`{"count": 3}`))
-		})
+		}),
+	})
 
 	return p
 }
 ```
 
-`.Page("To-do")` registers the route as a plugin page, shown in WebUI plugin details with the title `To-do`.
+`PageTitle: "To-do"` registers the route as a plugin page, shown in WebUI plugin details with the title `To-do`.
 
 WebUI assembles extension HTML and injects shared styles and scripts before business scripts. Keep only business assets in the page and access the shared API through `window.AlonaBot`. Use the WebUI shipped with the integrated distribution or a matching standalone WebUI.
 
@@ -95,7 +105,7 @@ WebUI supplies the plugin name and search field above the page.
 - ⌘K / Ctrl+K inside the page is forwarded to the WebUI to open global search.
 - Open extension pages inside WebUI so the shared resources and bridge are available. Resolve page-relative paths against `document.baseURI`.
 
-Pages run in a sandbox, so images, scripts and other resources load without the login state. Register the page's own static assets with `.Public(sdk.AuthStatic)` (GET and HEAD only), or the browser gets 401; keep the default login requirement on the page and its data routes and fetch data through `AlonaBot.request`.
+Pages run in a sandbox, so images, scripts and other resources load without the login state. Register the page's own static assets with `Auth: web.AuthStatic` (GET and HEAD only), or the browser gets 401; keep the default login requirement on the page and its data routes and fetch data through `AlonaBot.request`.
 
 ### Translate page titles
 
@@ -113,13 +123,20 @@ http://127.0.0.1:7650/plugins/alonabot-plugin-todo/page
 
 **Endpoints require an authenticated management session by default.** The `/api/count` example inherits this authentication.
 
+When a management API requires an admin grant, read it from the current private route request with `web.AdminGrant(r)`. The grant expires when the Handler returns.
+
 ## External callbacks
 
 External services such as GitHub webhooks have no management session. Declare their endpoints public and **verify the request origin yourself**:
 
+Register the route in `New` using `net/http`, `io`, `crypto/hmac`, `crypto/sha256`, and `encoding/hex` alongside `sdk/web`.
+
 ```go
-	p.Route(http.MethodPost, "/webhook").Public(sdk.AuthCallbackSignature).
-		HandleFunc(func(w http.ResponseWriter, r *http.Request) {
+	web.Register(p, web.Route{
+		Method: http.MethodPost,
+		Path:   "/webhook",
+		Auth:   web.AuthCallbackSignature,
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			body, err := io.ReadAll(r.Body)
 			if err != nil {
 				http.Error(w, "bad request", http.StatusBadRequest)
@@ -129,9 +146,10 @@ External services such as GitHub webhooks have no management session. Declare th
 				http.Error(w, "invalid signature", http.StatusUnauthorized)
 				return
 			}
-			// Process body ...
+			// Process the verified payload.
 			w.WriteHeader(http.StatusNoContent)
-		})
+		}),
+	})
 ```
 
 ```go
@@ -143,13 +161,13 @@ func validSignature(header string, body []byte, secret string) bool {
 }
 ```
 
-The `Public` argument declares your verification method:
+The `Auth` field declares your verification method:
 
 | Argument | Verification |
 | --- | --- |
-| `sdk.AuthCallbackSignature` | Request signed with a shared secret |
-| `sdk.AuthCallbackState` | Shared random value in the URL |
-| `sdk.AuthCallbackNonce` | One-time random value |
+| `web.AuthCallbackSignature` | Request signed with a shared secret |
+| `web.AuthCallbackState` | Shared random value in the URL |
+| `web.AuthCallbackNonce` | One-time random value |
 
 The framework records this declaration; your Handler performs verification. Public endpoints are accessible to anyone.
 

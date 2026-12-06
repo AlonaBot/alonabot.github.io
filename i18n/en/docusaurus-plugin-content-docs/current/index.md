@@ -6,6 +6,8 @@ description: Deploy bots, develop Go plugins, and connect platforms and AI.
 
 AlonaBot is a lightweight, cross-platform Go chatbot framework. Independent components connect chat platforms, implement plugins, and provide AI capabilities.
 
+The development examples use the [`v0.6.0-dev.0` source baseline](quick-start.md). For production, follow the [stable installation guide](usage/install.md).
+
 ## Get started
 
 | Goal | Start here |

@@ -59,29 +59,33 @@ Core and components can also run within one Go program. [`plugintest`](../tutori
 Embed the bot in your own `main.go`:
 
 ```go
+package main
+
 import (
-	"github.com/AlonaBot/AlonaBot"
+	"log"
+
+	"github.com/AlonaBot/AlonaBot/embedded"
 	todo "example.com/alonabot-plugin-todo"
 )
 
 func main() {
-	if err := alonabot.Run(
-		alonabot.DataDir("./data"),
-		alonabot.Plugin(todo.New()),
+	if err := embedded.Run(
+		embedded.DataDir("./data"),
+		embedded.Plugin(todo.New()),
 	); err != nil {
 		log.Fatal(err)
 	}
 }
 ```
 
-Build with `alonabot build`. A direct `go build` omits configuration declarations and language files, resulting in a startup error.
+Use the matching `alonabot build` to generate and bind component resources before compiling. The CLI detects library mode from the `embedded` import and collects schemas, configuration declarations, and translations from component source.
 
 In this mode, a plugin crash exits the entire program and automatic reload is unavailable. Use it for testing, debugging, and embedding.
 
-To keep doing other work after startup, get a `*Core` from `alonabot.Start` and call `Wait`; when `ctx` is cancelled (for example on SIGTERM), every component stops within the stop budget (10 seconds by default):
+To keep doing other work after startup, get a `*embedded.Core` from `embedded.Start` and call `Wait`; when `ctx` is cancelled (for example on SIGTERM), every component stops within the stop budget (10 seconds by default):
 
 ```go
-core, err := alonabot.Start(ctx, alonabot.DataDir(dir), alonabot.Plugin(todo.New()))
+core, err := embedded.Start(ctx, embedded.DataDir(dir), embedded.Plugin(todo.New()))
 if err != nil {
 	return err
 }
