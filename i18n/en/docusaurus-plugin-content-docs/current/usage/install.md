@@ -3,6 +3,8 @@ title: Installation
 description: Install AlonaBot, set up management, and run it as a service.
 ---
 
+This guide covers stable deployments. For the development SDK and matching CLI, see [Quick start](../quick-start.md).
+
 For deployment, use **Docker Compose**: WebUI, Agent, and Builtin are preinstalled and enabled on first startup. Configure bot accounts in WebUI, then restart Core to install and enable the official Adapter automatically. For plugin development, start with [Quick start](../quick-start.md).
 
 The platform archives and installation script provide Core. Install other components as needed.

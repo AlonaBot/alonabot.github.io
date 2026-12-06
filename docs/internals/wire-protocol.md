@@ -33,7 +33,7 @@ Core 启动组件进程后，两者之间建立一条连接，有两种方式：
 | 种类 | 方向 | 用途 |
 | --- | --- | --- |
 | HELLO / HELLO_ACK | 组件 → Core / Core → 组件 | 握手，确认协议版本 |
-| REGISTER | 组件 → Core | 组件报告自己注册了哪些命令、事件、服务 |
+| REGISTER | 组件 → Core | 组件报告自己登记的命令、事件、RPC、工具及 HTTP 路由 |
 | PREPARED | Core → 组件 | Core 接受了注册 |
 | ACTIVATE / ACTIVATED | Core → 组件 / 组件 → Core | 开始工作 |
 | REQUEST / RESPONSE | 双向 | 一次调用和它的结果 |
@@ -59,6 +59,6 @@ Core 调用插件的 Handler、插件调用 Core 发消息，用的都是 REQUES
 
 ## 版本
 
-协议有自己的版本号，和框架的版本号分开。目前是 1.0。
+协议有自己的版本号，和框架的版本号分开。`v0.6.0-dev.0` 源码锚点使用 2.0。
 
-握手时双方交换版本号。主版本不同则拒绝连接；次版本不同时用较低的那个。所以用旧 SDK 编译的插件可以在新的 Core 上运行，只要主版本相同。
+握手时双方交换版本号。主版本不同则拒绝连接；次版本不同时用较低的那个。Core 和原生组件应使用同一份 SDK 源码构建。协议 1.x 的组件会收到 `FAILED_PRECONDITION: protocol major version mismatch`。

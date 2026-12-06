@@ -3,27 +3,24 @@ title: 快速上手
 description: 安装 CLI，创建插件，在终端里和它对话。
 ---
 
-这一页用 0.5.0 创建一个能回复 `/hello` 的插件，在终端里直接和它对话，无需注册平台账号。
+创建一个回复 `/hello` 的插件，在终端里直接和它对话。
 
-## 1. 安装
+开发指南使用 AlonaBot `v0.6.0-dev.0`（Core 提交 `787aafc`）。CLI 与组件 SDK 使用同一标签。稳定版部署请看[安装指南](usage/install.md)。
 
-需要先装好 [Go](https://go.dev/dl/) 1.27.1 或更高版本，然后安装 `alonabot` 命令：
+## 1. 安装 CLI
 
-```sh
-go install github.com/AlonaBot/AlonaBot/cmd/alonabot@v0.5.0
-```
-
-确认装好了：
+安装 [Go](https://go.dev/dl/) 1.27.1 或更高版本，并将 Go 的可执行文件目录加入 `PATH`（默认为 `$(go env GOPATH)/bin`）。
 
 ```sh
-alonabot --help
+core_module=github.com/AlonaBot/AlonaBot
+go install "$core_module/cmd/alonabot@v0.6.0-dev.0"
 ```
 
-提示找不到命令时，把 `go env GOPATH` 输出的目录下的 `bin` 加进 `PATH`。
-
-接入平台与管理界面，见[安装](usage/install.md)。
+用 `go version -m "$(command -v alonabot)"` 检查二进制的模块版本，`mod` 行应显示 `v0.6.0-dev.0`。
 
 ## 2. 创建插件
+
+在已有 Go module 之外创建工程。CLI 会给新模块写入与自身版本一致的 SDK 依赖，并运行 `go mod tidy`。
 
 ```sh
 alonabot init alonabot-plugin-hello

@@ -22,7 +22,7 @@ Create a component project in an empty directory; defaults to the current direct
 | `--adapter-id` | Component ID | Adapter platform identifier |
 | `--module` | Directory name | Go module path; reuses an existing module |
 
-Inside an existing Go module, its `go.mod` is reused. A released CLI writes its own version as the SDK requirement and runs `go mod tidy`; a development CLI built from source asks you to choose a version with `go get github.com/AlonaBot/AlonaBot@<version>`.
+Inside an existing Go module, the CLI reuses its `go.mod`. When creating a new module, a CLI installed from a tag writes its own version as the SDK requirement and runs `go mod tidy`. A CLI built from an untagged checkout leaves SDK version selection to you. See [Quick start](../quick-start.md) for the tagged installation.
 
 ### alonabot run
 
@@ -71,7 +71,7 @@ Validate metadata, configuration declarations, translations, and Handlers withou
 alonabot build [directory]
 ```
 
-Compile into the project's `bin/` directory.
+Generate the component entry point, type schemas, configuration and translations, then compile into the project's `bin/` directory. Use the CLI built from the same SDK as the project.
 
 | Option | Meaning |
 | --- | --- |

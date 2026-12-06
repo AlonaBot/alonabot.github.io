@@ -30,9 +30,9 @@ description: Terms used throughout the documentation.
 | **Configuration field** | Owner-adjustable value declared in `plugin_config_schema.json` |
 | **Secret** | Field marked `secret`, such as an API key; its saved value is hidden in the interface |
 | **Profile** | Configuration overrides assigned to a bot account or session |
-| **Service** | Plugin functionality callable by other plugins |
+| **RPC** | Plugin functionality callable by other plugins |
 | **Broadcast** | Subscribable notification with best-effort delivery |
-| **Tool** | Service available to AI during conversations |
+| **Tool** | Separately registered capability available to AI during conversations |
 | **Hook** | Logic inserted into processing stages |
 | **Subplugin** | Feature-based organization within a plugin |
 | **Capability** | Platform feature, such as editing or buttons |

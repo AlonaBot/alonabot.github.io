@@ -164,7 +164,7 @@ _, err := c.SendTo(session, message.Text("Hello"), sdk.Via("main"))
 
 媒体只能由上传它的插件读取。要交给另一个插件时，用 `media.Grant(c, token, 对方插件 ID, 会话...)` 签发一个新 token；新 token 只能和原来一样或更窄，不能扩大可用的会话或期限。
 
-例如，在当前会话授权 `alonabot-plugin-preview` 读取文件，再通过已有的 Service 把 `sharedToken` 交给它。授权失败时直接返回错误。
+例如，在当前会话授权 `alonabot-plugin-preview` 读取文件，再通过已有的 RPC 把 `sharedToken` 交给它。授权失败时直接返回错误。
 
 ```go
 sharedToken, err := media.Grant(c, token, "alonabot-plugin-preview", c.Session())
