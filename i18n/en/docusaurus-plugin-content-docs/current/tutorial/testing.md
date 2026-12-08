@@ -7,7 +7,7 @@ description: Send messages to a plugin in go test and assert replies.
 
 ## Test command replies
 
-Create `plugin_test.go` next to `plugin.go`:
+Use the to-do plugin from [Storage](storage.md) and [Configuration](config.md). Create `plugin_test.go` next to `plugin.go`:
 
 ```go title="plugin_test.go"
 package plugin
@@ -19,7 +19,7 @@ import (
 )
 
 func TestAddAndList(t *testing.T) {
-	h := plugintest.Start(t, plugintest.Plugin(New()))
+	h := plugintest.New(t).Plugin(New()).Start()
 	alice := plugintest.User{ID: "alice"}
 	chat := plugintest.Private(alice.ID)
 
@@ -34,7 +34,7 @@ go test ./...
 
 Test API:
 
-- `plugintest.Start` starts Core and loads the plugin. Each test gets a temporary directory and empty database, cleaned up afterwards.
+- `plugintest.New(t).Plugin(p).Start()` starts Core and loads the plugin. Each test gets a temporary directory and empty database, cleaned up afterwards.
 - `plugintest.User{ID: "alice"}` creates a test user. `plugintest.Private(...)` represents a private chat; use `plugintest.Group("room")` for a group.
 - `h.Text(chat, user, text)` sends a message as that user, waits for processing, and returns the result. No `sleep` is needed.
 - `RequireReply(t, want)` asserts exactly one reply with content `want` and no Handler error.
@@ -65,10 +65,7 @@ The result from `h.Text` includes all output from processing:
 ```go
 func TestLimit(t *testing.T) {
 	p := New()
-	h := plugintest.Start(t,
-		plugintest.Plugin(p),
-		plugintest.Config(p, `{"limit": 1}`),
-	)
+	h := plugintest.New(t).Plugin(p).Config(p, `{"limit": 1}`).Start()
 	alice := plugintest.User{ID: "alice"}
 	chat := plugintest.Private(alice.ID)
 
@@ -81,9 +78,11 @@ Pass the same `p` to `Config` and `Plugin`. Omitting `Config` uses field default
 
 ## Test conversations
 
+Register `/todo clear` from [Multi-turn conversations](conversation.md) in `New`.
+
 ```go
 func TestClear(t *testing.T) {
-	h := plugintest.Start(t, plugintest.Plugin(New()))
+	h := plugintest.New(t).Plugin(New()).Start()
 	alice := plugintest.User{ID: "alice"}
 	chat := plugintest.Private(alice.ID)
 
@@ -102,11 +101,16 @@ func TestClear(t *testing.T) {
 
 ## Test permissions
 
-Test users are regular users by default. Use `plugintest.Admin` for a bot administrator:
+Test users are regular users by default. Use `Admin` for a bot administrator. The example command uses `permission.Admin` from `sdk/permission`:
 
 ```go
 func TestAdminOnly(t *testing.T) {
-	h := plugintest.Start(t, plugintest.Plugin(New()), plugintest.Admin("root"))
+	p := sdk.NewPlugin()
+	p.Group("todo").Command("purge").Permission(permission.Admin).
+		Handle(func(c *sdk.CommandContext) error {
+			return c.Reply("Purged.")
+		})
+	h := plugintest.New(t).Plugin(p).Admin("root").Start()
 	root := plugintest.User{ID: "root"}
 	bob := plugintest.User{ID: "bob"}
 
@@ -127,10 +131,10 @@ Without permission, the Handler is skipped and no reply is sent.
 | --- | --- |
 | Click a button | `h.Click(user, sent, "action")`; see [Buttons](../advanced/buttons.md#testing) |
 | Trigger a scheduled task | `h.Trigger(p, "task")`; see [Scheduled tasks](../advanced/schedule.md#testing) |
-| Replace the model | `plugintest.LLM(fn)`; see [Calling models](../advanced/llm.md#testing) |
+| Replace the model | `LLM(fn)`; see [Calling models](../advanced/llm.md#testing) |
 | Send images or other non-text content | `h.Message(chat, user, message.Chain{...})` |
-| Call between two plugins | Add multiple `plugintest.Plugin(...)` entries |
-| Simulate a platform without a feature | `plugintest.Capabilities("message.send")` retains only the listed capabilities |
+| Call between two plugins | Add multiple `Plugin(...)` entries |
+| Simulate a platform without a feature | `Capabilities("message.send")` retains only the listed capabilities |
 
 `h.Text` and similar calls wait for processing to finish, so call them in order within a test; use `h.Submit` to inject in parallel. See [Advanced testing](../advanced/testing.md) for simulated platform responses, multiple accounts and a controllable clock.
 

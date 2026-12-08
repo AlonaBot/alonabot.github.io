@@ -10,7 +10,7 @@ description: 通过 Agent 使用大模型，不用自己管理密钥和接口。
 ```go
 import "github.com/AlonaBot/AlonaBot/sdk/llm"
 
-	p.Command("ask").RawTail().Handle(func(c *sdk.CommandContext, question string) error {
+	p.Command("ask").Args("question").RawTail().Handle(func(c *sdk.CommandContext, question string) error {
 		resp, err := llm.Generate(c, llm.Request{Messages: []llm.Message{{Role: "user", Text: question}}})
 		if err != nil {
 			return err
@@ -76,6 +76,7 @@ The capital of France is Paris.
 import (
 	"encoding/json"
 
+	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/conversation"
 	"github.com/AlonaBot/AlonaBot/sdk/llm"
 )
@@ -125,18 +126,15 @@ func chat(c *sdk.CommandContext, text string) error {
 
 ```go
 func TestAsk(t *testing.T) {
-	h := plugintest.Start(t,
-		plugintest.Plugin(New()),
-		plugintest.LLM(func(_ context.Context, req llm.Request) (llm.Response, error) {
-			return llm.Response{Text: "42", Model: "fake"}, nil
-		}),
-	)
+	h := plugintest.New(t).Plugin(New()).LLM(func(_ context.Context, _ llm.Request) (llm.Response, error) {
+		return llm.Response{Text: "42", Model: "fake"}, nil
+	}).Start()
 	alice := plugintest.User{ID: "alice"}
 	h.Text(plugintest.Private(alice.ID), alice, "/ask What is the answer?").RequireReply(t, "42")
 }
 ```
 
-想检查插件传给模型的内容，在这个函数里把 `req` 存下来再断言。
+想检查插件传给模型的内容，为回调的请求参数命名并存下来再断言。
 
 ## 工具循环
 

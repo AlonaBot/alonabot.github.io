@@ -25,7 +25,7 @@ cd alonabot-adapter-demo
 | `adapter_config_schema.json` | 每个账号的设置项 |
 | `go.mod` | Go module 与依赖 |
 
-`--adapter-id demo` 是平台的标识。用户和会话的标识都以它开头，如 `demo:alice`。
+`--adapter-id demo` 指定平台标识。用户身份如 `demo:alice`，会话 SID 则以账号实例名开头，例如 `one:private:alice`。
 
 ## Adapter 与 Instance 接口
 
@@ -120,7 +120,7 @@ func (i *instance) receive(ctx context.Context, core adapter.Core) {
 			AdapterID:         adapterID,
 			AdapterInstanceID: i.id,
 			AccountID:         i.id,
-			Session:           message.SID(adapterID, "alice", ""),
+			Session:           message.SID(i.id, message.ChatPrivate, "alice", ""),
 			ChatType:          message.ChatPrivate,
 			Actor:             &message.Actor{ExternalUserID: "alice", AdapterInstanceID: i.id},
 			Message:           &message.PlatformMessage{PlatformMessageID: id, Chain: chain},
@@ -141,7 +141,7 @@ func (i *instance) Account() adapter.Account {
 func (i *instance) SendText(_ context.Context, to string, segment message.TextSegment) (*message.SendResult, *errcode.Error) {
 	slog.Info("send", "to", to, "text", (message.Chain{segment}).Text())
 	id := fmt.Sprint(i.sequence.Add(1))
-	receipt := adapter.NewReceipt(to, i.id)
+	receipt := adapter.NewReceipt(to)
 	receipt.Add(message.PartResult{
 		SegmentIndexes:     []uint32{0},
 		Status:             message.PartAccepted,
@@ -191,10 +191,12 @@ alonabot run . ../alonabot-plugin-hello
 每 10 秒日志里出现一次：
 
 ```text
-send to=demo:alice text=Hello AlonaBot
+private alice ← Hello AlonaBot
 ```
 
 调用链为：Adapter 交付 `/hello` → Core 路由到插件 → 插件回复 → Core 调用 实例的 `SendText`。
+
+用 Go 单独运行 Adapter 或将其注册到同进程 Core，见[嵌入与独立运行](../tutorial/embedded.md)。
 
 ## 从第三方源码调试
 
@@ -225,7 +227,7 @@ alonabot adapter instance create alonabot-adapter-qq qq-main --config ./qq-accou
 | --- | --- |
 | `ID` | 这个事件的标识，同一个账号内不重复 |
 | `Type` | 事件类型，新消息是 `message.created` |
-| `Session` | 会话标识，用 `message.SID(adapterID, 会话ID, 话题ID)` 生成 |
+| `Session` | 会话标识，用 `message.SID(实例名, 会话类型, 会话ID, 话题ID)` 生成 |
 | `ChatType` | `message.ChatPrivate`、`message.ChatGroup` 或 `message.ChatChannel` |
 | `Actor.ExternalUserID` | 发消息的用户在平台上的 ID |
 | `Payload` | 事件内容。`ToMe` 表示这条消息是不是发给机器人的（私聊、被 @、回复机器人） |
@@ -264,15 +266,10 @@ SDK 根据实例方法推导标准发送能力。用 `Registry.WithCapabilities`
 很多平台按顺序给消息编号，Adapter 重启后可以从上次的位置继续收。这个位置就是游标：
 
 ```go
-// 交付消息时带上「处理到哪了」
-core.Deliver(ctx, event, []byte(strconv.FormatInt(update.ID, 10)))
-
-// 下次启动时从 req.Cursor 取回
-func (demo) Start(ctx context.Context, req adapter.StartRequest, core adapter.Core) (*instance, error) {
-	offset, _ := strconv.ParseInt(string(req.Cursor), 10, 64)
-	// 从 offset 之后开始接收
-}
+accepted, err := core.Deliver(ctx, event, []byte(strconv.FormatInt(updateID, 10)))
 ```
+
+下次启动时，从 `req.Cursor` 读取上次保存的进度。
 
 游标的内容由你决定，Core 只负责保存。不需要时传 `nil`。
 
@@ -284,11 +281,11 @@ func (demo) Start(ctx context.Context, req adapter.StartRequest, core adapter.Co
 
 ## 平台特有的权限
 
-用 `permission.Define` 定义 `demo.group_owner` 等权限，以 `Registry.Permissions` 登记，并把平台验证过的权限填入 `Actor.Permissions`。把定义放在公开的共享包里供插件作者使用。
+用 `permission.Platform` 定义 `demo.group_owner` 等权限，以 `Registry.Permissions` 登记，并把平台验证过的权限填入 `Actor.Permissions`。把定义放在公开的共享包里供插件作者使用。
 
 ## 平台特有的事件和消息片段
 
-在共享包中使用 `event.Define[T](名称, 版本)` 和 `message.DefineExtension[T](名称, 版本)` 定义扩展。通过 `Registry.Events` 登记事件，通过 `Registry.Messages(adapter.Handle(definition, (*instance).SendExtension))` 将扩展片段绑定到实例发送方法。SDK 根据载荷类型推导 Schema。插件可用事件定义的 `Subscription()` 订阅，用片段定义的 `Segment(payload)` 构造出站片段。
+在共享包中使用 `event.Event[T](名称, 版本)` 和 `message.ExtensionFormat[T](名称, 版本)` 定义扩展。通过 `Registry.Events` 登记事件，通过 `Registry.Messages(adapter.Handle(definition, (*instance).SendExtension))` 将扩展片段绑定到实例发送方法。SDK 根据载荷类型推导 Schema。插件可将事件定义传给 `p.On(definition)` 订阅，用片段定义的 `Segment(payload)` 构造出站片段。
 
 ## 平台命令菜单
 
@@ -305,12 +302,7 @@ func (demo) Start(ctx context.Context, req adapter.StartRequest, core adapter.Co
 
 ```go
 func (demo) RegisterHTTP(routes web.Registrar) {
-	web.Register(routes, web.Route{
-		Method:  http.MethodPost,
-		Path:    "/webhook",
-		Auth:    web.AuthPlatformToken,
-		Handler: http.HandlerFunc(handleWebhook),
-	})
+	routes.HTTP(http.MethodPost, "/webhook").Auth(web.AuthPlatformToken).Handle(http.HandlerFunc(handleWebhook))
 }
 ```
 
@@ -320,7 +312,7 @@ func (demo) RegisterHTTP(routes web.Registrar) {
 
 把平台的接口换成本地的模拟服务（用 `net/http/httptest`），在测试里启动它，让 Adapter 连过去。这样可以测试断线、超时、平台返回错误等真实环境里难以重现的情况。
 
-配合 `plugintest` 测试「插件 + 你的 Adapter」时，用 `plugintest.Adapter("demo", ...)` 让测试平台使用你的平台标识和权限声明。
+配合 `plugintest` 测试「插件 + 你的 Adapter」时，用 `plugintest.New(t).Plugin(p).Adapter("demo", definitions...).Start()` 让测试平台使用你的平台标识和权限声明。
 
 ## 发布
 
@@ -331,13 +323,7 @@ func (demo) RegisterHTTP(routes web.Registrar) {
 扫码登录、授权跳转与 token 校验可放进 Adapter 自己的账号页面，WebUI 在添加或编辑账号时打开。在同一个 `RegisterHTTP` 方法里登记：
 
 ```go
-web.Register(routes, web.Route{
-	Method:      http.MethodGet,
-	Path:        "/account/",
-	PageTitle:   "Connect account",
-	PagePurpose: web.PageInstanceConfig,
-	Handler:     http.HandlerFunc(serveAccountPage),
-})
+routes.HTTP(http.MethodGet, "/account/").PageTitle("Connect account").PagePurpose(web.PageInstanceConfig).Handle(http.HandlerFunc(serveAccountPage))
 ```
 
 WebUI 注入公共脚本，页面通过 `AlonaBot.getConfigContext()` 读取创建或编辑模式、账号 ID 与当前配置，通过 `AlonaBot.completeConfig({patch})` 提交配置补丁。
@@ -363,7 +349,7 @@ alonabot adapter instance list
 alonabot adapter actions main
 ```
 
-先查询账号提供的操作与输入 Schema，再用 `alonabot adapter call main <操作> --params '{}'` 调用。Go 工具可使用 `sdk/debug` 访问同一管理接口。
+先查询账号提供的操作与输入 Schema。账号操作用 `alonabot adapter call main <操作> --params '{}'`，会话操作用 `alonabot adapter call <操作> --to <SID> --params '{}'`。Go 工具可使用 `sdk/debug` 访问同一管理接口。
 
 ## 声明消息格式
 

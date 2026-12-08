@@ -7,7 +7,7 @@ description: Simulated platform responses, Adapter call records, multiple accoun
 
 ## Simulate platform responses
 
-`plugintest.Operations` sets how the test Adapter responds to sends, edits, platform actions, deletions, forwarded-message reads and command menus:
+`Operations` sets how the test Adapter responds to sends, edits, platform actions, deletions, forwarded-message reads and command menus:
 
 ```go
 behavior := plugintest.Behavior{
@@ -15,7 +15,7 @@ behavior := plugintest.Behavior{
 		return call.SendResult, errcode.Unavailable.New("platform accepted the message with a warning")
 	},
 }
-h := plugintest.Start(t, plugintest.Plugin(New()), plugintest.Operations(behavior))
+h := plugintest.New(t).Plugin(New()).Operations(behavior).Start()
 ```
 
 `call.SendResult` is the default success receipt; change it to partial success, failure or unknown before returning. With several accounts, put each in `InstanceConfig.Behavior`. Declared platform actions without a callback return `UNSUPPORTED`.
@@ -54,11 +54,11 @@ sent := result.Sends[0]
 ## Multiple accounts and parallel injection
 
 ```go
-h := plugintest.Start(t, plugintest.Plugin(p),
-	plugintest.Instance(plugintest.InstanceConfig{AdapterID: "first", InstanceID: "one", AccountID: "bot1"}),
-	plugintest.Instance(plugintest.InstanceConfig{AdapterID: "first", InstanceID: "two", AccountID: "bot2"}),
-	plugintest.DefaultInstance("first", "one"),
-	plugintest.AllowedInstances(p, "one"))
+h := plugintest.New(t).Plugin(p).
+	Instance(plugintest.InstanceConfig{AdapterID: "first", InstanceID: "one", AccountID: "bot1"}).
+	Instance(plugintest.InstanceConfig{AdapterID: "first", InstanceID: "two", AccountID: "bot2"}).
+	DefaultInstance("first", "one").
+	AllowedInstances(p, "one").Start()
 first := h.Submit(plugintest.Private("alice").OnInstance("one"), alice, message.Text("/ping"))
 second := h.Submit(plugintest.Private("bob").OnInstance("two"), bob, message.Text("/ping"))
 for _, pending := range []*plugintest.Pending{first, second} {
@@ -70,25 +70,29 @@ for _, pending := range []*plugintest.Pending{first, second} {
 }
 ```
 
-- Accounts listed with `plugintest.Instance` replace the default test account; `OnInstance` picks the receiving account and `DefaultInstance` picks the account for proactive sends.
+- Accounts listed with `Instance` replace the default test account; `OnInstance` picks the receiving account and `DefaultInstance` selects the default instance for background account operations that omit one. Proactive sends use the instance in the destination SID.
 - `AllowedInstances(p, ...)` limits which accounts the plugin may send proactively from, and `AdminOn(platform, user)` sets platform administrators.
 - `h.Text` and `h.Message` wait for processing to finish; to inject in parallel, use `h.Submit` and `Wait` on each.
 
 ## Background sends
 
-Read sends that belong to no injection (background goroutines, scheduled tasks) with `h.Background()`, or wait for n of them with `h.WaitBackground(ctx, n)`. Each record is returned once.
+Read sends that belong to no injection (background goroutines, scheduled tasks) with `h.TakeBackgroundSends()`, or wait for n of them with `h.WaitBackgroundSends(ctx, n)`. Each record is returned once.
 
 ## A controllable clock
 
 ```go
 clock := plugintest.NewClock(time.Date(2040, 1, 1, 0, 0, 0, 0, time.UTC))
 t.Cleanup(clock.Close)
-h := plugintest.Start(t, plugintest.Plugin(p), plugintest.WithClock(clock))
+h := plugintest.New(t).Plugin(p).WithClock(clock).Start()
+// Advance to the first tick of a job registered with Every.
 clock.Advance(time.Minute)
-records, err := h.WaitBackground(t.Context(), 1)
+records, err := h.WaitBackgroundSends(t.Context(), 1)
+if err != nil {
+	t.Fatal(err)
+}
 ```
 
-Scheduled tasks, `task.At/Every`, continuation deadlines and `c.Wait` all use this clock. Build absolute task times from `clock.Now()`.
+Scheduled tasks, dynamic tasks, continuation deadlines and `c.Wait` all use this clock. Build absolute task times from `clock.Now()`.
 
 ## Test a running Core
 
@@ -107,6 +111,10 @@ if err != nil {
 }
 defer conn.Close()
 result, err := conn.Text(t.Context(), plugintest.Private("987654"), plugintest.User{ID: "987654"}, "/ping")
+if err != nil {
+	t.Fatal(err)
+}
+result.RequireReply(t, "pong")
 ```
 
 Injected messages go through normal command matching and permission checks, and replies really reach the platform. `conn.Client` can also list and call the Adapter's platform actions.

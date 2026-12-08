@@ -7,7 +7,7 @@ description: 在 go test 里给插件发消息，断言它的回复。
 
 ## 测试命令回复
 
-在 `plugin.go` 旁边新建 `plugin_test.go`：
+沿用[存储](storage.md)和[配置](config.md)里的待办插件，在 `plugin.go` 旁边新建 `plugin_test.go`：
 
 ```go title="plugin_test.go"
 package plugin
@@ -19,7 +19,7 @@ import (
 )
 
 func TestAddAndList(t *testing.T) {
-	h := plugintest.Start(t, plugintest.Plugin(New()))
+	h := plugintest.New(t).Plugin(New()).Start()
 	alice := plugintest.User{ID: "alice"}
 	chat := plugintest.Private(alice.ID)
 
@@ -34,7 +34,7 @@ go test ./...
 
 测试接口：
 
-- `plugintest.Start` 启动 Core 并装入插件。每个测试有自己的临时目录和空数据库，测试结束时自动清理。
+- `plugintest.New(t).Plugin(p).Start()` 启动 Core 并装入插件。每个测试有自己的临时目录和空数据库，测试结束时自动清理。
 - `plugintest.User{ID: "alice"}` 是一个测试用户，`plugintest.Private(...)` 是和她的私聊。群聊用 `plugintest.Group("room")`。
 - `h.Text(chat, user, text)` 以这个用户的身份发一条消息，等插件处理完，返回结果。不需要 `sleep`。
 - `RequireReply(t, want)` 断言插件正好回复了一条内容为 `want` 的消息，并且 Handler 没有出错。
@@ -65,10 +65,7 @@ go test ./...
 ```go
 func TestLimit(t *testing.T) {
 	p := New()
-	h := plugintest.Start(t,
-		plugintest.Plugin(p),
-		plugintest.Config(p, `{"limit": 1}`),
-	)
+	h := plugintest.New(t).Plugin(p).Config(p, `{"limit": 1}`).Start()
 	alice := plugintest.User{ID: "alice"}
 	chat := plugintest.Private(alice.ID)
 
@@ -81,9 +78,11 @@ func TestLimit(t *testing.T) {
 
 ## 测试多轮对话
 
+先在 `New` 中登记[多轮对话](conversation.md)里的 `/todo clear`。
+
 ```go
 func TestClear(t *testing.T) {
-	h := plugintest.Start(t, plugintest.Plugin(New()))
+	h := plugintest.New(t).Plugin(New()).Start()
 	alice := plugintest.User{ID: "alice"}
 	chat := plugintest.Private(alice.ID)
 
@@ -102,11 +101,16 @@ func TestClear(t *testing.T) {
 
 ## 测试权限
 
-测试用户缺省是普通用户。用 `plugintest.Admin` 指定机器人管理员：
+测试用户缺省是普通用户。用 `Admin` 指定机器人管理员。示例命令使用 `sdk/permission` 的 `permission.Admin`：
 
 ```go
 func TestAdminOnly(t *testing.T) {
-	h := plugintest.Start(t, plugintest.Plugin(New()), plugintest.Admin("root"))
+	p := sdk.NewPlugin()
+	p.Group("todo").Command("purge").Permission(permission.Admin).
+		Handle(func(c *sdk.CommandContext) error {
+			return c.Reply("Purged.")
+		})
+	h := plugintest.New(t).Plugin(p).Admin("root").Start()
 	root := plugintest.User{ID: "root"}
 	bob := plugintest.User{ID: "bob"}
 
@@ -127,10 +131,10 @@ func TestAdminOnly(t *testing.T) {
 | --- | --- |
 | 点击按钮 | `h.Click(user, sent, "动作名")`，见[按钮](../advanced/buttons.md#测试) |
 | 触发定时任务 | `h.Trigger(p, "任务名")`，见[定时任务](../advanced/schedule.md#测试) |
-| 替换大模型 | `plugintest.LLM(fn)`，见[调用大模型](../advanced/llm.md#测试) |
+| 替换大模型 | `LLM(fn)`，见[调用大模型](../advanced/llm.md#测试) |
 | 图片等非文字消息 | `h.Message(chat, user, message.Chain{...})` |
-| 两个插件互相调用 | 多写几个 `plugintest.Plugin(...)` |
-| 平台不支持某功能时 | `plugintest.Capabilities("message.send")` 只保留列出的能力 |
+| 两个插件互相调用 | 多写几个 `Plugin(...)` |
+| 平台不支持某功能时 | `Capabilities("message.send")` 只保留列出的能力 |
 
 `h.Text` 等调用会等到这次处理结束，同一个测试里按顺序调用；需要并行注入时用 `h.Submit`。模拟平台返回、多个账号、可推进的时钟等用法见[测试进阶](../advanced/testing.md)。
 

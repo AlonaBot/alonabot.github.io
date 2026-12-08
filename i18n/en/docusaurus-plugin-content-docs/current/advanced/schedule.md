@@ -46,7 +46,7 @@ Save a session identifier from `c.Session()` during a command, or let owners pro
 
 ### Execution behavior
 
-- Each task can run for up to 15 minutes.
+- The default task deadline is 15 minutes (`JOB_TIMEOUT`).
 - A run is skipped if the previous run is still active.
 - Runs missed while the bot was stopped are not replayed.
 
@@ -58,28 +58,26 @@ For reminders, users choose the time and content. Declare task arguments and reg
 import "github.com/AlonaBot/AlonaBot/sdk/task"
 
 type Reminder struct {
-	Session  string `json:"session"`
-	Instance string `json:"instance"`
-	Text     string `json:"text"`
+	Session string `json:"session"`
+	Text    string `json:"text"`
 }
 
-var remind = task.Define[Reminder]("remind")
+var remind = task.Task[Reminder]("remind")
 
 func New() *sdk.Plugin {
 	p := sdk.NewPlugin()
 
 	// Run when due
-	task.On(p, remind).Handle(func(c *sdk.TaskContext, r Reminder) error {
-		_, err := c.SendTo(r.Session, message.Text("Reminder: "+r.Text), sdk.Via(r.Instance))
+	p.OnTask(remind).Handle(func(c *sdk.TaskContext, r Reminder) error {
+		_, err := c.SendTo(r.Session, message.Text("Reminder: "+r.Text))
 		return err
 	})
 
 	// Let the user create a reminder
-	p.Command("remind").RawTail().Handle(func(c *sdk.CommandContext, text string) error {
+	p.Command("remind").Args("text").RawTail().Handle(func(c *sdk.CommandContext, text string) error {
 		_, err := remind.At(c, time.Now().Add(10*time.Minute), Reminder{
-			Session:  c.Session(),
-			Instance: c.Instance(),
-			Text:     text,
+			Session: c.Session(),
+			Text:    text,
 		})
 		if err != nil {
 			return err
@@ -102,7 +100,7 @@ Ten minutes later:
 Reminder: take a break
 ```
 
-`Reminder` stores the session and bot account (`c.Instance()`) to send back to the original destination. `sdk.Via` selects the account. Core persists tasks across restarts.
+`Reminder` stores the session SID, which includes the account instance. The task sends back to that session. Core persists tasks across restarts.
 
 | Method | Action |
 | --- | --- |
@@ -124,33 +122,39 @@ Include the user identifier in user-selected names to avoid overwriting another 
 ## Pause fixed tasks
 
 ```go
-err := task.Pause(c, "cleanup")
-err = task.Resume(c, "cleanup")
-state, err := task.Status(c, "cleanup")  // state.Paused、state.NextAt
+if err := task.Pause(c, "cleanup"); err != nil {
+	return err
+}
+if err := task.Resume(c, "cleanup"); err != nil {
+	return err
+}
+state, err := task.Status(c, "cleanup")  // state.Paused, state.NextAt
 ```
-
-The paused state persists across restarts.
 
 Pause state survives restarts, and pausing or resuming twice succeeds; while paused `state.NextAt` is nil, and `state.LastAt` is the last run during this Core run. Unknown task names return `NOT_FOUND`.
 
 ## Task rules
 
 - A task key is at most 128 bytes, including any user and session identifiers you add.
-- `task.Timezone` works only with `Cron`; using it with `At` or `Every` returns `INVALID_ARGUMENT`.
+- Use `task.Timezone` with `Cron`.
 - Creating again with the same key replaces the rule and arguments, while a run in progress finishes; `Cancel` deletes the task and asks a run in progress to stop.
 - Triggers missed while the plugin is offline, not started or paused are dropped rather than run late; expired one-time tasks are deleted.
 - Task functions work only after the plugin is ready; calling them in `OnStart` or `OnReady` returns `FAILED_PRECONDITION`. Pass `c` inside Handlers.
-- Task callbacks have no user or default session, so put the session and account in the arguments. Argument types follow the same rules as services: package-level named types.
+- Task callbacks have no user or default session, so put the destination SID in the arguments. Argument types follow the same rules as services: package-level named types.
 
 ## Testing
 
-Trigger tasks directly in tests without waiting:
+Trigger a job directly to test dispatch. To test business logic, use the real cleanup handler and assert its result.
 
 ```go
 func TestCleanup(t *testing.T) {
-	p := New()
-	h := plugintest.Start(t, plugintest.Plugin(p))
+	p := sdk.NewPlugin()
+	p.Every("cleanup", time.Hour).Handle(func(c *sdk.TaskContext) error { return nil })
+	h := plugintest.New(t).Plugin(p).Start()
 	result := h.Trigger(p, "cleanup")
+	if len(result.Outcomes) != 1 {
+		t.Fatalf("got %d outcomes, want 1", len(result.Outcomes))
+	}
 	for _, o := range result.Outcomes {
 		if o.Err != nil {
 			t.Fatal(o.Err)

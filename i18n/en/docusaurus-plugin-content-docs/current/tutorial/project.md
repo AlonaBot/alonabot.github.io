@@ -100,6 +100,8 @@ Try /todo add <text> or /todo list
 
 Running `alonabot run` without arguments in the project directory compiles the current plugin and opens terminal chat. Code changes reload automatically. Use this terminal for the following chapters.
 
+To run from `main` or add the plugin to a Go app, see [Embedding and standalone operation](embedded.md).
+
 ## Common commands
 
 | Command | Purpose |

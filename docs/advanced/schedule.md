@@ -46,7 +46,7 @@ func morning(c *sdk.TaskContext) error {
 
 ### 规则
 
-- 一次任务最多运行 15 分钟。
+- 任务的缺省执行期限是 15 分钟（`JOB_TIMEOUT`）。
 - 上一次还没跑完时，下一次会被跳过，不会同时跑两个。
 - 机器人没在运行时错过的任务不会补跑。
 
@@ -58,28 +58,26 @@ func morning(c *sdk.TaskContext) error {
 import "github.com/AlonaBot/AlonaBot/sdk/task"
 
 type Reminder struct {
-	Session  string `json:"session"`
-	Instance string `json:"instance"`
-	Text     string `json:"text"`
+	Session string `json:"session"`
+	Text    string `json:"text"`
 }
 
-var remind = task.Define[Reminder]("remind")
+var remind = task.Task[Reminder]("remind")
 
 func New() *sdk.Plugin {
 	p := sdk.NewPlugin()
 
 	// 到时间后执行
-	task.On(p, remind).Handle(func(c *sdk.TaskContext, r Reminder) error {
-		_, err := c.SendTo(r.Session, message.Text("Reminder: "+r.Text), sdk.Via(r.Instance))
+	p.OnTask(remind).Handle(func(c *sdk.TaskContext, r Reminder) error {
+		_, err := c.SendTo(r.Session, message.Text("Reminder: "+r.Text))
 		return err
 	})
 
 	// 用户创建提醒
-	p.Command("remind").RawTail().Handle(func(c *sdk.CommandContext, text string) error {
+	p.Command("remind").Args("text").RawTail().Handle(func(c *sdk.CommandContext, text string) error {
 		_, err := remind.At(c, time.Now().Add(10*time.Minute), Reminder{
-			Session:  c.Session(),
-			Instance: c.Instance(),
-			Text:     text,
+			Session: c.Session(),
+			Text:    text,
 		})
 		if err != nil {
 			return err
@@ -102,7 +100,7 @@ I'll remind you in 10 minutes.
 Reminder: take a break
 ```
 
-`Reminder` 里保存了会话和机器人账号（`c.Instance()`），到时间后用它们把消息发回原处。`sdk.Via` 指定用哪个机器人账号发。任务保存在 Core 里，重启后仍然有效。
+`Reminder` 保存含账号实例的会话 SID，任务触发时用它发回原会话。Core 持久化任务，重启后仍然有效。
 
 | 方法 | 作用 |
 | --- | --- |
@@ -124,33 +122,39 @@ _, err := remind.Cron(c, "0 9 * * *", r, task.Key(key), task.Timezone("Asia/Shan
 ## 暂停固定任务
 
 ```go
-err := task.Pause(c, "cleanup")
-err = task.Resume(c, "cleanup")
-state, err := task.Status(c, "cleanup")  // state.Paused、state.NextAt
+if err := task.Pause(c, "cleanup"); err != nil {
+	return err
+}
+if err := task.Resume(c, "cleanup"); err != nil {
+	return err
+}
+state, err := task.Status(c, "cleanup")  // state.Paused, state.NextAt
 ```
-
-暂停状态在重启后保留。
 
 暂停状态在重启后保留，重复暂停或恢复也会成功；暂停时 `state.NextAt` 为 nil，`state.LastAt` 是本次 Core 运行中最后一次执行的时间。没注册过的任务名返回 `NOT_FOUND`。
 
 ## 任务的规则
 
 - 任务的 key 最长 128 字节，包括你拼进去的用户和会话标识。
-- `task.Timezone` 只能和 `Cron` 一起用，用在 `At`、`Every` 上返回 `INVALID_ARGUMENT`。
+- `task.Timezone` 只用于 `Cron`。
 - 用同一个 key 再创建会替换规则和参数，正在执行的那一轮继续执行完；`Cancel` 会删除任务，并通知正在执行的那一轮停止。
 - 插件离线、未启动或暂停期间错过的触发直接作废，不补执行；过期的一次性任务会被删除。
 - 任务函数在插件就绪后才能调用，在 `OnStart`、`OnReady` 里调用返回 `FAILED_PRECONDITION`。在 Handler 里传 `c`。
-- 任务回调没有用户和默认会话，需要的会话、账号写进参数里。参数类型和服务一样，要用包级具名类型。
+- 任务回调没有用户和默认会话。把目标 SID 写进任务参数，载荷使用包级具名类型。
 
 ## 测试
 
-测试里不用等时间到，直接触发：
+测试里直接触发任务。下面验证调度调用；测试业务逻辑时，将回调换成实际的清理函数，并断言清理结果。
 
 ```go
 func TestCleanup(t *testing.T) {
-	p := New()
-	h := plugintest.Start(t, plugintest.Plugin(p))
+	p := sdk.NewPlugin()
+	p.Every("cleanup", time.Hour).Handle(func(c *sdk.TaskContext) error { return nil })
+	h := plugintest.New(t).Plugin(p).Start()
 	result := h.Trigger(p, "cleanup")
+	if len(result.Outcomes) != 1 {
+		t.Fatalf("got %d outcomes, want 1", len(result.Outcomes))
+	}
 	for _, o := range result.Outcomes {
 		if o.Err != nil {
 			t.Fatal(o.Err)

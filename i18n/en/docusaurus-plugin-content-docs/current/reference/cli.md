@@ -71,7 +71,10 @@ Validate metadata, configuration declarations, translations, and Handlers withou
 alonabot build [directory]
 ```
 
-Generate the component entry point, type schemas, configuration and translations, then compile into the project's `bin/` directory. Use the CLI built from the same SDK as the project.
+Use the CLI that matches the project's SDK.
+
+- With `plugin.yaml` in the target directory, the CLI generates the component entry point and resources, then builds into the project's `bin/` directory.
+- Otherwise, it identifies a `main` package that directly imports `embedded` as a library-mode app, scans dependencies containing `plugin.yaml`, and writes `bin/<directory-name>`. Ordinary `go build` also works. See [Embedding and standalone operation](../tutorial/embedded.md).
 
 | Option | Meaning |
 | --- | --- |
@@ -107,7 +110,7 @@ Archives are named `<component ID>-<version>-<os>-<arch>.tar.gz`; a static-only 
 
 ## Management
 
-These commands connect to a running Core and read credentials from the selected data directory. For remote access set `ALONABOT_ADMIN_TOKEN` or pass `--token-file <file>`. Add `--admin-url <URL>` for a non-default address.
+Run these commands on the host or in the container running Core. Use `--data-dir` to select the directory containing `core_config.json` and `admin_token`. The CLI uses the saved `base_url` for the request Host and connects to the saved `listen` address by default. To set a connection address explicitly, pass a loopback URL to `--admin-url`. For embedded use, see [Enable WebUI](../tutorial/embedded.md#enable-webui).
 
 ### Components
 
@@ -121,12 +124,12 @@ These commands connect to a running Core and read credentials from the selected 
 | `alonabot reload <ID>` | Apply changed configuration |
 | `alonabot update <ID>` | Update to latest |
 | `alonabot rollback <ID> <generation-ID>` | Restore executable, configuration, and database |
-| `alonabot pin <ID>` | Pin version for subsequent updates |
+| `alonabot pin <ID> <version>` | Pin version for subsequent updates |
 | `alonabot uninstall <ID>` | Uninstall |
 
 | Option | Commands | Meaning |
 | --- | --- | --- |
-| `--yes` | All | Execute; otherwise preview affected resources |
+| `--yes` | `install`, `disable`, `uninstall`, `update`, `rollback` | Execute; otherwise preview affected resources |
 | `--replace` | `install` | Replace the installed Agent or WebUI |
 | `--purge-data` | `uninstall` | Delete data too |
 | `--purge` | `uninstall` | Delete data and configuration |
@@ -148,7 +151,8 @@ These commands connect to a running Core and read credentials from the selected 
 | `alonabot adapter instance delete <account>` | Delete |
 | `alonabot adapter instance list` | List accounts and status |
 | `alonabot adapter actions <account> [operation]` | Query live operations and input schemas |
-| `alonabot adapter call <account> <operation> --params '{}'` | Invoke operation |
+| `alonabot adapter call <account> <operation> --params '{}'` | Call an account operation |
+| `alonabot adapter call <operation> --to <SID> --params '{}'` | Call a chat operation |
 
 ### Profiles
 
@@ -160,8 +164,8 @@ See [Session-specific configuration](../advanced/profiles.md).
 | `alonabot profile create <name> [--from ID]` | Create, optionally copying an existing profile |
 | `alonabot profile rename <ID> <name>` | Rename |
 | `alonabot profile delete <ID>` | Delete |
-| `alonabot profile assign <ID> <account> [session]` | Assign to an account or session |
-| `alonabot profile unassign <account> [session]` | Remove assignment |
+| `alonabot profile assign <ID> <instance-or-SID>` | Assign a profile to an account or session |
+| `alonabot profile unassign <instance-or-SID>` | Remove an assignment |
 | `alonabot profile set <ID> <plugin-ID> <field> <JSON-value>` | Set override |
 | `alonabot profile unset <ID> <plugin-ID> <field>` | Restore base value |
 

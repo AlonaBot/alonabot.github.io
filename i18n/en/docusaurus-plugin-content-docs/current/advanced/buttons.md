@@ -21,7 +21,7 @@ type Vote struct {
 	Choice string `json:"choice"`
 }
 
-var vote = button.Define[Vote]("vote")
+var vote = button.Button[Vote]("vote")
 
 func New() *sdk.Plugin {
 	p := sdk.NewPlugin()
@@ -35,7 +35,7 @@ func New() *sdk.Plugin {
 	})
 
 	// Handle a click
-	button.On(p, vote).Handle(func(c *sdk.EventContext, v Vote) error {
+	p.OnButton(vote).Handle(func(c *sdk.ButtonContext, v Vote) error {
 		return c.Reply("You chose " + v.Choice + ".")
 	})
 
@@ -56,9 +56,9 @@ You chose coffee.
 
 Three steps:
 
-1. **`button.Define[Vote]("vote")`** declares a button action. `Vote` is the data returned on click.
+1. **`button.Button[Vote]("vote")`** declares a button action. `Vote` is the data returned on click.
 2. **`vote.Button("Tea", Vote{...})`** creates a button; the first argument is its label.
-3. **`button.On(p, vote).Handle(...)`** handles clicks; its second parameter receives the button data.
+3. **`p.OnButton(vote).Handle(...)`** handles clicks; its second parameter receives the button data.
 
 ## Layout
 
@@ -88,9 +88,9 @@ type Confirm struct {
 	Owner string `json:"owner"`
 }
 
-var confirm = button.Define[Confirm]("confirm")
+var confirm = button.Button[Confirm]("confirm")
 
-	button.On(p, confirm).Handle(func(c *sdk.EventContext, v Confirm) error {
+	p.OnButton(confirm).Handle(func(c *sdk.ButtonContext, v Confirm) error {
 		if c.User() != v.Owner {
 			return nil
 		}
@@ -101,7 +101,7 @@ var confirm = button.Define[Confirm]("confirm")
 Apply permissions and rules as with commands:
 
 ```go
-button.On(p, confirm).Permission(sdk.Admin).Handle(onConfirm)
+p.OnButton(confirm).Permission(permission.Admin).Handle(onConfirm)
 ```
 
 ## Update the original message
@@ -109,7 +109,7 @@ button.On(p, confirm).Permission(sdk.Admin).Handle(onConfirm)
 Edit the original message to show the result:
 
 ```go
-	button.On(p, vote).Handle(func(c *sdk.EventContext, v Vote) error {
+	p.OnButton(vote).Handle(func(c *sdk.ButtonContext, v Vote) error {
 		_, err := c.Edit(c.Event().Ref(), message.Text("You chose "+v.Choice+"."))
 		return err
 	})
@@ -134,7 +134,7 @@ The account must support message editing. Query available operations in [Platfor
 
 ```go
 func TestPoll(t *testing.T) {
-	h := plugintest.Start(t, plugintest.Plugin(New()))
+	h := plugintest.New(t).Plugin(New()).Start()
 	alice := plugintest.User{ID: "alice"}
 
 	poll := h.Text(plugintest.Group("room"), alice, "/poll")

@@ -10,7 +10,7 @@ Bot owners configure models and credentials in [Agent](../usage/agent.md). Plugi
 ```go
 import "github.com/AlonaBot/AlonaBot/sdk/llm"
 
-	p.Command("ask").RawTail().Handle(func(c *sdk.CommandContext, question string) error {
+	p.Command("ask").Args("question").RawTail().Handle(func(c *sdk.CommandContext, question string) error {
 		resp, err := llm.Generate(c, llm.Request{Messages: []llm.Message{{Role: "user", Text: question}}})
 		if err != nil {
 			return err
@@ -76,6 +76,7 @@ Pass earlier messages to the model for multi-turn conversations. `sdk/conversati
 import (
 	"encoding/json"
 
+	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/conversation"
 	"github.com/AlonaBot/AlonaBot/sdk/llm"
 )
@@ -125,12 +126,9 @@ Use a fake model in tests, without credentials or network access:
 
 ```go
 func TestAsk(t *testing.T) {
-	h := plugintest.Start(t,
-		plugintest.Plugin(New()),
-		plugintest.LLM(func(_ context.Context, req llm.Request) (llm.Response, error) {
-			return llm.Response{Text: "42", Model: "fake"}, nil
-		}),
-	)
+	h := plugintest.New(t).Plugin(New()).LLM(func(_ context.Context, _ llm.Request) (llm.Response, error) {
+		return llm.Response{Text: "42", Model: "fake"}, nil
+	}).Start()
 	alice := plugintest.User{ID: "alice"}
 	h.Text(plugintest.Private(alice.ID), alice, "/ask What is the answer?").RequireReply(t, "42")
 }
