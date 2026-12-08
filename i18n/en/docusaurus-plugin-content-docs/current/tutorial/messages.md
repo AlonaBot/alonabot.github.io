@@ -125,11 +125,22 @@ When callers (such as plugins calling your service) need to tell errors apart, r
 
 ## Logging
 
-Use the standard `log/slog` package or `c.Logger()`, which adds call information automatically:
+Use the standard `log/slog` package. Logs written in a handler are attached to the current call automatically, so the admin interface shows them with the other steps of the same command:
 
 ```go
-c.Logger().Info("item added", "user", c.User())
+slog.Info("item added", "user", c.User())
 ```
+
+Goroutines you start with `go` are not attached automatically. Get `c.Logger()` before starting one and use it inside:
+
+```go
+logger := c.Logger()
+go func() {
+	logger.Info("report generated")
+}()
+```
+
+The iterator function passed to `iter.Pull` also runs in another goroutine, so use `c.Logger()` there too.
 
 Write logs in English. Avoid `fmt.Println`: plugin standard output carries protocol data, so writing to it breaks communication. Terminal chat shows warnings and errors; full logs are stored in `data/logs/`.
 

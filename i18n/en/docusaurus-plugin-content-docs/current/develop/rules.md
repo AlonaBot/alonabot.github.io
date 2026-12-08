@@ -33,11 +33,11 @@ When the bot owner enables idle hibernation, plugins that stay unused for a whil
 
 ## Logging
 
-- Use `log/slog` or `c.Logger()`.
+- Use plain calls such as `slog.Info` in handlers; they are attached to the current call automatically. In goroutines you start, use a `c.Logger()` obtained beforehand. See [Logging](../tutorial/messages.md#logging).
 - **Reserve standard output for framework communication.** `fmt.Println` and `print` corrupt it.
 - Write logs in English.
 - Exclude secrets, tokens, full configuration, and connection URLs containing passwords.
-- When the plugin's own data is corrupt and it cannot continue, log CRITICAL with `slog.Log(ctx, sdk.LevelCritical, "component data is corrupt", "error", err)` so the owner acts immediately.
+- When the plugin's own data is corrupt and it cannot continue, log CRITICAL with `slog.Log(context.Background(), sdk.LevelCritical, "component data is corrupt", "error", err)` so the owner acts immediately.
 
 ## Text
 

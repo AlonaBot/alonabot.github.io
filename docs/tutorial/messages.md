@@ -125,11 +125,22 @@ func done(c *sdk.CommandContext, number int) error {
 
 ## 日志
 
-用标准库的 `log/slog`，或者 `c.Logger()`（会自动带上这次调用的信息）：
+用标准库的 `log/slog`。处理函数里写的日志会自动归到这次调用，在管理界面里能和这次命令的其他步骤一起查看：
 
 ```go
-c.Logger().Info("item added", "user", c.User())
+slog.Info("item added", "user", c.User())
 ```
+
+自己用 `go` 启动的协程不会自动归到这次调用。在启动前取出 `c.Logger()`，在协程里用它写日志：
+
+```go
+logger := c.Logger()
+go func() {
+	logger.Info("report generated")
+}()
+```
+
+`iter.Pull` 的迭代函数也在另一个协程里运行，同样用 `c.Logger()`。
 
 日志用英文写。不要用 `fmt.Println`：插件的标准输出有别的用途，往里写内容会让插件出错。终端对话时屏幕上只显示警告和错误，完整日志在 `data/logs/` 里。
 
