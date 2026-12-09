@@ -41,12 +41,15 @@ if d.Phase != plugintest.PhaseArguments || errcode.Of(d.Err) != errcode.InvalidA
 
 ## Images and files
 
-Prepare a platform file with `h.Fixture` and inject a message referencing it; `result.Sends[i].Media` holds the bytes the Adapter actually fetched, ready to compare:
+Assume the plugin's `/copy` command reads and returns the attachment. Prepare a platform file with `h.Fixture` and inject a message referencing it. `result.Sends[i].Media` holds the bytes the Adapter actually fetched:
 
 ```go
 source := h.Fixture(plugintest.InstanceID, "pixel", plugintest.Media{Data: pngBytes, MIME: "image/png"})
 result := h.Message(plugintest.Private(alice.ID), alice,
-	message.Chain{message.Text("copy"), message.File(source, "input.png")})
+	message.Chain{message.Text("/copy"), message.File(source, "input.png")})
+if len(result.Sends) != 1 {
+    t.Fatalf("expected one media reply: %+v", result)
+}
 sent := result.Sends[0]
 // sent.Media holds what the Adapter actually fetched, in chain order: Data, MIME, Filename
 ```

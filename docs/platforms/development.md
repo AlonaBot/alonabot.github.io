@@ -9,9 +9,9 @@ description: 把开发中的插件接到真实的 Telegram 机器人上。
 
 ## CLI 准备
 
-准备 [开发版 CLI](../quick-start.md) 与 Go 1.27.1，编译并运行插件。
+准备 [CLI](../quick-start.md) 与 Go 1.27.1，编译并运行插件。
 
-继续在待办插件工程目录操作，沿用该工程的 `./data`。在同级目录准备 `alonabot-adapter-telegram` 的源码，并使用与 CLI 一致的 SDK `v0.6.0-dev.0`。
+继续在待办插件工程目录操作，沿用该工程的 `./data`。在同级目录准备 Telegram Adapter `v0.5.0` 的源码。自己的待办插件使用 SDK `v0.6.0`。
 
 ## 1. 申请机器人
 

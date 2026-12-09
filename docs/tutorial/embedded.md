@@ -11,7 +11,7 @@ description: 从 Go 主程序启动机器人，或在已有应用中运行 Core�
 
 ## 从 main 运行机器人
 
-使用 Go 1.27.1 或更新版本。将下面的代码保存为 Go module 中的 `main.go`，并运行 `go mod tidy` 添加 AlonaBot 依赖。
+使用 Go 1.27.1 或更新版本。将下面的代码保存为 Go module 中的 `main.go`，并用 `go get github.com/AlonaBot/AlonaBot@v0.6.0` 固定 Core 依赖。
 
 ```go title="main.go"
 package main
@@ -45,6 +45,10 @@ go run .
 链接 Core 前检查宿主依赖。Core 使用 `modernc.org/sqlite`，与 `github.com/glebarez/go-sqlite` 在同一个程序中会重复注册 `sqlite`。需要 GORM 时可选用与 Core 共用驱动的 `github.com/libtnb/sqlite`。只用 `sdk/adapter` 的独立 Bot 不引入 Core 或 SQLite。
 
 将下面的函数加入已有 HTTP 服务。使用官方 Telegram Adapter，`plugin` 是宿主构造的插件，`values` 是它的配置，`pluginID` 是它的组件 ID。`account` 包含 Telegram 账号配置，如 `map[string]any{"token": token}`。按应用的实际域名和管理员平台用户 ID 修改 `BaseURL`、`Admin`。每个机器人账号只在一个节点启动。
+
+```sh
+go get github.com/AlonaBot/alonabot-adapter-telegram@v0.5.0 github.com/AlonaBot/AlonaBot@v0.6.0
+```
 
 ```go
 import (

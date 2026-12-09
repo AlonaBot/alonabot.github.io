@@ -72,15 +72,14 @@ An image parameter requires the user to attach an image after the command:
 To handle images in arbitrary messages, iterate over the chain:
 
 ```go
-	p.On(sdk.MessageCreated).Handle(func(c *sdk.EventContext, e *message.CreatedPayload) error {
-		for _, seg := range e.Chain {
-			if img, ok := seg.(message.ImageSegment); ok {
-				// Read with media.Open(c, img.Source)
-				_ = img
-			}
-		}
-		return nil
-	})
+p.OnMessage().Handle(func(c *sdk.MessageContext) error {
+    images, err := c.GetSegments[message.ImageSegment]()
+    if err != nil {
+        return err
+    }
+    c.Logger().Info("images received", "count", len(images))
+    return nil
+})
 ```
 
 ## Edit and delete
@@ -101,10 +100,11 @@ func work(c *sdk.CommandContext) error {
 }
 ```
 
-Delete:
+Delete the message using the reference from the send receipt:
 
 ```go
-_, err = c.Delete(sent.Ref())
+_, err := c.Delete(sent.Ref())
+return err
 ```
 
 `sent.Ref()` is a string you can store for later. The incoming message reference is `c.Event().Ref()`; use it for quoted replies:
@@ -144,69 +144,66 @@ The plugin code is the same in both cases.
 
 ## Send to another session
 
-`c.Reply` and `c.Send` target the current session. Use `c.SendTo` for another destination:
+`c.SendTo` takes the destination SID. Its first field is the bot account's instance name. For example, use `main` to send to a group:
 
 ```go
-_, err := c.SendTo("telegram:-100123456", message.Text("Hello"))
+sid := message.SID("main", message.ChatGroup, "-100123456", "")
+_, err := c.SendTo(sid, message.Text("Hello"))
+return err
 ```
 
-With multiple bot accounts, select one with `sdk.Via`:
-
-```go
-_, err := c.SendTo(session, message.Text("Hello"), sdk.Via("main"))
-```
-
-Session identifiers use `platform:session-ID` format. Usually, save the value from `c.Session()`. To construct one, use `message.SID("telegram", "-100123456", "")`.
-
-Owners can restrict accounts available for proactive sends. Replies to the current message remain available.
+Save and reuse `c.Session()` when sending to an existing session. The owner can restrict which accounts may send proactively. Replies use the incoming account.
 
 ## Share with another plugin
 
 Only the plugin that uploaded a media object can read it. To hand it to another plugin, issue a new token with `media.Grant(c, token, otherPluginID, sessions...)`; the new token can only be equal or narrower, never wider in sessions or lifetime.
 
-For example, grant `alonabot-plugin-preview` access in the current session, then pass `sharedToken` to it through an existing RPC. Return the error if the grant fails.
+For example, allow `alonabot-plugin-preview` to read and send the file in the current session, then pass the new token through your RPC. Omit the session to grant read access only.
 
 ```go
-sharedToken, err := media.Grant(c, token, "alonabot-plugin-preview", c.Session())
-if err != nil {
-    return err
+func grantPreview(c *sdk.CommandContext, token string) (string, error) {
+    return media.Grant(c, token, "alonabot-plugin-preview", c.Session())
 }
 ```
 
 ## Read forwarded messages
 
-To expand a forwarded message, call `c.ReadNodes(forward)` with the `message.ForwardSegment` from the message. Each item keeps its author, time and content and may nest further; images and files inside can be read directly with `media.Open(c, segment.Source)`. In background tasks use `sdk.ReadNodes(ctx, session, forward, sdk.Via(account))`.
-
-For example, expand the `forward` segment from a Handler and append the top-level text to `lines` (`[]string`). `Source` can be nil, and `Chain` contains segments when the platform returns the message body.
+Expand forwarded messages in the current event with `c.GetSegments[message.ForwardSegment]()`. The `Items` in each segment preserve the available author, time, and message chain and can contain nested forwards. A partial read returns the available content and an error together:
 
 ```go
-items, err := c.ReadNodes(forward)
-if err != nil {
-    return err
-}
-for _, item := range items {
-    for _, segment := range item.Chain {
-        if text, ok := segment.(message.TextSegment); ok {
-            lines = append(lines, text.Text)
+func forwardedText(c *sdk.MessageContext) ([]string, error) {
+    forwards, err := c.GetSegments[message.ForwardSegment]()
+    var lines []string
+    for _, forward := range forwards {
+        for _, item := range forward.Items {
+            lines = append(lines, item.Chain.Text())
         }
     }
+    return lines, err
 }
 ```
+
+Read quoted content with `c.GetSegments[message.ReferenceSegment]()`. When supplied by the platform, `Snapshot.Chain` holds text and media, and `Snapshot.Source` and `Snapshot.OccurredAt` hold the author and time. Use `media.Open` for the media bytes. Sending a quote only needs the message reference.
 
 ## Send Markdown
 
 ```go
-md := message.Markdown("**Title**\n[Link](https://example.com)")
-_, err := c.Send(md)             // converted to rich text where supported
-_, err = c.Send(md.PlainText())  // explicitly send plain text
+func title(c *sdk.CommandContext, plain bool) error {
+    md := message.Markdown("**Title**\n[Link](https://example.com)")
+    if plain {
+        mdText := md.PlainText()
+        _, err := c.Send(mdText)
+        return err
+    }
+    _, err := c.Send(md)
+    return err
+}
 ```
 
 The syntax is CommonMark with strikethrough. When the platform does not support Markdown, or the content contains images or HTML, `c.Send(md)` returns `UNSUPPORTED`; send `md.PlainText()` instead.
 
-## Query formats and preflight messages
+## Query formats for a session
 
-`sdk.DescribeMessage(c, session, sdk.Via(instance))` returns the instance's `Formats`, `Extensions`, and `Combinations`. `sdk.CheckMessage(c, session, content, sdk.Via(instance))` performs a read-only preflight and returns `SupportSupported`, `SupportUnsupported`, or `SupportUnknown`, together with any error. Unknown means the declaration or metadata is incomplete; the actual send still validates the message.
+`c.GetMessageFormats(sid)` returns the destination's `Formats`, `Extensions`, and `Combinations`. In background code use `send.GetMessageFormats(ctx, sid)`. Check both the receipt and error when sending, since a partial delivery returns both.
 
-Send and edit receipts retain the caller's original segment indexes, including when Core adds reply decorations. To require this mapping when a BeforeSend Hook may rewrite the chain, pass `sdk.RequireOriginalSegmentIndexes()` to send or edit; Core rejects a rewritten chain before a platform side effect. Keep receipts even when an error is also returned.
-
-Incoming `message.ReferenceSegment.Snapshot` optionally contains the original message as a `ForwardItem`, including content, source, and timestamp. Core checks ownership and grants access to embedded media. Outgoing references omit snapshots.
+Send receipts record segment indexes. Pass `send.Options{KeepSegmentIndexes: true}` to require a mapping to the original segments. If a BeforeSend hook changes the normalized chain, Core returns `FAILED_PRECONDITION` before delivery.

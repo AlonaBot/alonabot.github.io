@@ -30,11 +30,11 @@ alonabot install ./alonabot-plugin-todo-1.0.0-linux-amd64.tar.gz --yes
 alonabot list
 
 # Disable and enable
-alonabot disable alonabot-plugin-todo
+alonabot disable alonabot-plugin-todo --yes
 alonabot enable alonabot-plugin-todo
 
 # Update to the latest version
-alonabot update alonabot-plugin-todo
+alonabot update alonabot-plugin-todo --yes
 
 # Restore a retained generation, including its data
 alonabot rollback alonabot-plugin-todo <generation-id>
@@ -43,7 +43,7 @@ alonabot rollback alonabot-plugin-todo <generation-id>
 alonabot uninstall alonabot-plugin-todo --yes
 
 # Uninstall and delete data
-alonabot uninstall alonabot-plugin-todo --purge --yes
+alonabot uninstall alonabot-plugin-todo --purge-data --yes
 ```
 
 Find retained generation IDs in the WebUI component details. Run without `--yes` first to inspect the affected data, then add `--yes` to proceed. Rollback discards data written after the target generation.
@@ -114,7 +114,7 @@ alonabot logs --source alonabot-plugin-todo --level error
 alonabot logs --date 2026-11-18
 ```
 
-Log files are stored under `logs/` in the data directory, one file per day.
+Log files are stored under `logs/` in the data directory, one file per day. Core records commands, events, scheduled tasks, and derived calls in a separate trace store. Use `GET /api/v2/traces/{id}/spans` for steps and `GET /api/v2/traces/{id}/logs` for related logs.
 
 Temporarily increase a plugin's log verbosity:
 
@@ -146,25 +146,31 @@ See the [CLI reference](../reference/cli.md) for all commands and options.
 
 ## Core lifecycle and updates
 
-Use the matching WebUI's Core controls to restart, shut down, or update Core. Management API clients first query `GET /api/v1/core/lifecycle` and follow the returned capabilities:
+Use the matching WebUI's Core controls to restart, shut down, or update Core. The management API uses `/api/v2/`. Authentication uses `/api/auth/`. Management API clients first query `GET /api/v2/core/lifecycle` and follow the returned capabilities:
 
 | Endpoint | Request |
 | --- | --- |
-| `POST /api/v1/core/lifecycle/restart` | Empty body or `{}`; accepted as 202 |
-| `POST /api/v1/core/lifecycle/shutdown` | `{"confirm":true}`; accepted as 202 |
-| `GET /api/v1/core/update/status` | Read update status |
-| `POST /api/v1/core/update/apply` | Optional `target_version` |
+| `POST /api/v2/core/lifecycle/restart` | Empty body or `{}`; accepted as 202 |
+| `POST /api/v2/core/lifecycle/shutdown` | `{"confirm":true}`; accepted as 202 |
+| `GET /api/v2/core/update/status` | Read update status |
+| `POST /api/v2/core/update/apply` | Optional `target_version` |
 
 Self-update downloads, verifies, and atomically replaces Core, keeping a `.bak` backup. Containers upgrade by pulling the new image and recreating the container with the existing volume; Windows installations replace the release archive on the host. Development builds and development component mode disable self-update. Restart capability depends on the launch entry point.
 
 ## Inspect resource usage
 
-`GET /api/v1/core/telemetry?window=5m|15m|30m` returns host information, CPU usage, resident memory, and uptime for Core and component process trees, plus role totals and history. The default window is `30m`; history is held in memory for the latest 30 minutes. Partial sampling failures return available readings and errors together.
+`GET /api/v2/core/telemetry?window=5m|15m|30m` returns host information, CPU usage, resident memory, and uptime for Core and component process trees, plus role totals and history. The default window is `30m`; history is held in memory for the latest 30 minutes. Partial sampling failures return available readings and errors together.
 
 ## Apply component configuration through the API
 
-When saving, include the `active_generation` and `active_revision` read with the configuration; stale edits return 409. Apply with `POST /api/v1/plugins/{id}/config/apply`, supplying `operation_id`, `base_generation`, and `base_revision`. Read the result at `GET /api/v1/plugins/{id}/config/operations/{operation_id}` and reuse the same operation ID to reconcile a retry. Configuration revisions are independent of program generations. Older SDK components apply changes by restarting when the prepare service is absent.
+1. Read the current configuration and its `active_generation` and `active_revision` with `GET /api/v2/plugins/{id}/config`.
+2. Submit changes with `PATCH /api/v2/plugins/{id}/config/pending`. In the JSON body, copy the two values into `base_generation` and `base_revision`, respectively, and put the changes in `patch`, for example `"patch": {"limit": 30}`.
+3. Use the successful PATCH response to determine the next step.
+   - If it contains an `operation`, Core has already started applying the change. Check `operation.state` and `operation.error_message`. A state of `applied` means the change took effect. A state of `failed` means the apply failed. If the result is unresolved, look up the original operation with the returned `operation.operation_id`.
+   - If PATCH saved pending changes and returned no `operation`, send `POST /api/v2/plugins/{id}/config/apply` with the same `base_generation` and `base_revision` and a unique `operation_id`.
+
+Check the apply result with `GET /api/v2/plugins/{id}/config/operations/{operation_id}`. If the POST response is lost, use the `operation_id` from the original request. A stale baseline returns 409. Read the current configuration before editing again. Configuration revisions are independent of program generations. Core applies changes in place or restarts the component according to field policy. A confirmed failure retains the effective configuration revision.
 
 ## Hide message text in logs
 
-`log.message_content` defaults to `true`. Set it to `false` in Core settings, or send `{"message_content":false}` to `PUT /api/v1/logs/message-content` for an immediate change. Summaries then show character counts and media placeholders. Message and startup logs use self-contained summaries; event-handler matches are at DEBUG, and console INFO/DEBUG records omit source locations. Update text-based collection rules accordingly.
+`log.message_content` defaults to `true`. Set it to `false` in Core settings, or send `{"message_content":false}` to `PUT /api/v2/logs/message-content` for an immediate change. Summaries then show character counts and media placeholders. Message and startup logs use self-contained summaries; event-handler matches are at DEBUG, and console INFO/DEBUG records omit source locations.

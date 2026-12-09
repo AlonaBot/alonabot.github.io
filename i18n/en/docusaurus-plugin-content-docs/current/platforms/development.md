@@ -9,7 +9,7 @@ To test a platform from your own Go program, see [Embedding and standalone opera
 
 ## CLI setup
 
-Install the [development CLI](../quick-start.md) and Go 1.27.1. Put the `alonabot-adapter-telegram` source next to the todo project and use SDK `v0.6.0-dev.0` to match the CLI.
+Install the [CLI](../quick-start.md) and Go 1.27.1. Put the Telegram Adapter `v0.5.0` source next to the todo project. Use SDK `v0.6.0` in your todo plugin.
 
 Run from the todo project directory and keep using its `./data` directory.
 

@@ -78,11 +78,13 @@ Pass the same `p` to `Config` and `Plugin`. Omitting `Config` uses field default
 
 ## Test conversations
 
-Register `/todo clear` from [Multi-turn conversations](conversation.md) in `New`.
+Put the `clear` Handler from [Multi-turn conversations](conversation.md) in the same package and register the command before starting the test.
 
 ```go
 func TestClear(t *testing.T) {
-	h := plugintest.New(t).Plugin(New()).Start()
+	p := New()
+	p.Group("todo").Command("clear").Continue().Handle(clear)
+	h := plugintest.New(t).Plugin(p).Start()
 	alice := plugintest.User{ID: "alice"}
 	chat := plugintest.Private(alice.ID)
 

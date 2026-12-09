@@ -41,12 +41,15 @@ if d.Phase != plugintest.PhaseArguments || errcode.Of(d.Err) != errcode.InvalidA
 
 ## 图片和文件
 
-用 `h.Fixture` 准备一个平台文件，再注入引用它的消息；`result.Sends[i].Media` 保存 Adapter 实际取到的字节，可以直接比较：
+假设插件的 `/copy` 命令会读取并原样发回附件。用 `h.Fixture` 准备平台文件，再注入引用它的消息。`result.Sends[i].Media` 保存 Adapter 实际取到的字节，可以直接比较：
 
 ```go
 source := h.Fixture(plugintest.InstanceID, "pixel", plugintest.Media{Data: pngBytes, MIME: "image/png"})
 result := h.Message(plugintest.Private(alice.ID), alice,
-	message.Chain{message.Text("copy"), message.File(source, "input.png")})
+	message.Chain{message.Text("/copy"), message.File(source, "input.png")})
+if len(result.Sends) != 1 {
+    t.Fatalf("expected one media reply: %+v", result)
+}
 sent := result.Sends[0]
 // sent.Media 按消息链顺序保存 Adapter 实际取到的内容：Data、MIME、Filename
 ```

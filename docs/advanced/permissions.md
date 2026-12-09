@@ -8,20 +8,20 @@ description: 限制谁能用命令，以及在什么情况下才处理。
 ## 权限
 
 ```go
-todo.Command("purge").Permission(sdk.Admin).Handle(purge)
+todo.Command("purge").Permission(permission.Admin).Handle(purge)
 ```
 
 | 权限 | 谁有 |
 | --- | --- |
-| `sdk.Anyone` | 任何人，包括平台无法确认身份的来源 |
-| `sdk.User` | 所有用户。命令和文本匹配不写权限时是这个 |
-| `sdk.Admin` | 机器人管理员，写在 Core 设置的 `admins` 里 |
-| `sdk.ChatAdmin` | 当前群的管理员或群主，由平台判断 |
+| `permission.Anyone` | 任何人，包括平台无法确认身份的来源 |
+| `permission.User` | 所有用户。命令和文本匹配不写权限时是这个 |
+| `permission.Admin` | 机器人管理员，写在 Core 设置的 `admins` 里 |
+| `permission.ChatAdmin` | 当前群的管理员或群主，由平台判断 |
 
 用 `Or` 表示满足其一即可：
 
 ```go
-.Permission(sdk.Admin.Or(sdk.ChatAdmin))
+todo.Command("purge").Permission(permission.Admin.Or(permission.ChatAdmin)).Handle(purge)
 ```
 
 没有权限时 Handler 不会被调用，用户也不会收到提示。
@@ -31,9 +31,9 @@ todo.Command("purge").Permission(sdk.Admin).Handle(purge)
 权限可以设在命令组上，组里的命令都继承它；命令自己再设的话以自己的为准：
 
 ```go
-	admin := p.Group("todo-admin").Permission(sdk.Admin)
+	admin := p.Group("todo-admin").Permission(permission.Admin)
 	admin.Command("purge").Handle(purge)                          // 管理员
-	admin.Command("stats").Permission(sdk.User).Handle(stats)     // 所有用户
+	admin.Command("stats").Permission(permission.User).Handle(stats)     // 所有用户
 ```
 
 平台专属权限见 [Telegram SDK](../platforms/telegram-sdk.md) 与 [OneBot 11 SDK](../platforms/onebot11-sdk.md)。
@@ -44,7 +44,7 @@ todo.Command("purge").Permission(sdk.Admin).Handle(purge)
 
 ```go
 func list(c *sdk.CommandContext) error {
-	if c.Has(sdk.Admin) {
+	if c.Has(permission.Admin) {
 		return c.Reply("All users' items: ...")
 	}
 	return c.Reply("Your items: ...")
@@ -60,22 +60,22 @@ func list(c *sdk.CommandContext) error {
 规则是一个返回「处理 / 不处理」的函数，在 Handler 之前执行：
 
 ```go
-	p.On(sdk.MessageCreated).Rule(sdk.ToMe()).
-		Handle(func(c *sdk.EventContext) error {
-			return c.Reply("You called?")
-		})
+p.OnMessage().Filter(event.MessageFilter{ToMe: true}).
+    Handle(func(c *sdk.MessageContext) error {
+        return c.Reply("You called?")
+    })
 ```
 
 | 内置规则 | 含义 |
 | --- | --- |
-| `sdk.ToMe()` | 消息是发给机器人的：私聊、@机器人，或者回复机器人的消息 |
-| `sdk.NotCommand()` | 这条消息没有被当成命令处理过 |
-| `sdk.Any(a, b)` | a、b 满足其一 |
+| `rule.ToMe()` | 消息是发给机器人的：私聊、@机器人，或者回复机器人的消息 |
+| `rule.NotCommand()` | 这条消息没有被当成命令处理过 |
+| `rule.Any(a, b)` | a、b 满足其一 |
 
 写了多条规则时，全部满足才处理：
 
 ```go
-.Rule(sdk.ToMe(), sdk.NotCommand())
+p.OnMessage().Rule(rule.ToMe(), rule.NotCommand()).Handle(chat)
 ```
 
 ### 自己写规则
@@ -84,26 +84,28 @@ func list(c *sdk.CommandContext) error {
 
 ```go
 func onlyGroups(c *sdk.RuleContext) (bool, error) {
-	return c.IsGroup(), nil
+    return c.IsGroup(), nil
 }
 
-	p.Command("rollcall").Rule(onlyGroups).Handle(rollcall)
+func registerRollCall(p *sdk.Plugin, rollcall func(*sdk.CommandContext) error) {
+    p.Command("rollcall").Rule(onlyGroups).Handle(rollcall)
+}
 ```
 
 规则返回 `false` 时这个 Handler 被跳过，其他插件照常处理这条消息。
 
 ## 处理顺序
 
-一条消息可能同时符合多个 Handler。数字越小越先执行，缺省是 0：
+Core 依次处理路径命令、文本匹配、Agent 消息事件、Raw 和其他消息事件。命中路径命令时跳过文本匹配和 Raw。同一阶段按 `Priority` 从小到大执行，缺省为 0：
 
 ```go
-	p.On(sdk.MessageCreated).Priority(-10).Handle(first)
+	p.OnMessage().Priority(-10).Handle(first)
 ```
 
 先执行的 Handler 可以让后面的不再执行：
 
 ```go
-func first(c *sdk.EventContext) error {
+func first(c *sdk.MessageContext) error {
 	c.StopPropagation()
 	return nil
 }

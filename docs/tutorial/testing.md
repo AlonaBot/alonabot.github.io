@@ -78,11 +78,13 @@ func TestLimit(t *testing.T) {
 
 ## 测试多轮对话
 
-先在 `New` 中登记[多轮对话](conversation.md)里的 `/todo clear`。
+将[多轮对话](conversation.md)的 `clear` 放入同一包，在测试启动前登记命令。
 
 ```go
 func TestClear(t *testing.T) {
-	h := plugintest.New(t).Plugin(New()).Start()
+	p := New()
+	p.Group("todo").Command("clear").Continue().Handle(clear)
+	h := plugintest.New(t).Plugin(p).Start()
 	alice := plugintest.User{ID: "alice"}
 	chat := plugintest.Private(alice.ID)
 

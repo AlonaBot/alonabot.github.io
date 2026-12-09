@@ -58,11 +58,11 @@ alonabot-plugin-todo/
 
 ### 在插件中读取
 
-在 Handler 或 Session 就绪后的生命周期回调中传入当前 `ctx`。使用 Go 标准库的 `os` 和 `path/filepath`，以 `sdk.PackageDir(ctx)` 为路径起点。
+在 Handler 或 Session 就绪后的生命周期回调中传入当前 `ctx`。使用 Go 标准库的 `os` 和 `path/filepath`，以 `component.PackageDir(ctx)` 为路径起点。
 
 ```go
 func readMenuFont(ctx context.Context, fallbackRoot string) ([]byte, error) {
-    root := sdk.PackageDir(ctx)
+    root := component.PackageDir(ctx)
     if root == "" {
         root = fallbackRoot
     }
@@ -72,9 +72,9 @@ func readMenuFont(ctx context.Context, fallbackRoot string) ([]byte, error) {
 
 - **已安装的插件**使用当前包根目录。
 - **`alonabot run`、`alonabot test` 和 `plugintest`** 使用插件工程目录。
-- **直接嵌入 Core 的库模式**返回空串。由宿主传入含 `assets/` 的目录作为 `fallbackRoot`。
+- **直接嵌入 Core 的库模式**提供 `Metadata.Assets` 或 `component.FromFS` 时使用 Core 受管的包目录。未提供资源时，由宿主传入含 `assets/` 的目录作为 `fallbackRoot`。
 
-随包文件跟着组件版本走。插件运行时生成的持久文件写入 [`sdk.PluginDataDir(ctx)`](../tutorial/storage.md)，这样重启后仍可读取。
+随包文件跟着组件版本走。插件运行时生成的持久文件写入 [`component.DataDir(ctx)`](../tutorial/storage.md)，这样重启后仍可读取。
 
 ## 组件图标
 

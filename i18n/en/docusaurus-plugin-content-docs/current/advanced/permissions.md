@@ -8,20 +8,20 @@ Permissions control user access. Rules determine whether a Handler runs for a pa
 ## Permissions
 
 ```go
-todo.Command("purge").Permission(sdk.Admin).Handle(purge)
+todo.Command("purge").Permission(permission.Admin).Handle(purge)
 ```
 
 | Permission | Users |
 | --- | --- |
-| `sdk.Anyone` | Everyone, including sources without a platform-verified identity |
-| `sdk.User` | All users; default for commands and text matchers |
-| `sdk.Admin` | Bot administrators in Core's `admins` setting |
-| `sdk.ChatAdmin` | Current group administrators or owners, as reported by the platform |
+| `permission.Anyone` | Everyone, including sources without a platform-verified identity |
+| `permission.User` | All users; default for commands and text matchers |
+| `permission.Admin` | Bot administrators in Core's `admins` setting |
+| `permission.ChatAdmin` | Current group administrators or owners, as reported by the platform |
 
 Use `Or` to accept either permission:
 
 ```go
-.Permission(sdk.Admin.Or(sdk.ChatAdmin))
+todo.Command("purge").Permission(permission.Admin.Or(permission.ChatAdmin)).Handle(purge)
 ```
 
 A denied call skips the Handler without replying.
@@ -31,9 +31,9 @@ A denied call skips the Handler without replying.
 Commands inherit group permissions. A command's own declaration overrides the group:
 
 ```go
-	admin := p.Group("todo-admin").Permission(sdk.Admin)
+	admin := p.Group("todo-admin").Permission(permission.Admin)
 	admin.Command("purge").Handle(purge)                          // Administrators
-	admin.Command("stats").Permission(sdk.User).Handle(stats)     // All users
+	admin.Command("stats").Permission(permission.User).Handle(stats)     // All users
 ```
 
 For platform permissions, see [Telegram SDK](../platforms/telegram-sdk.md) and [OneBot 11 SDK](../platforms/onebot11-sdk.md).
@@ -44,7 +44,7 @@ Use `c.Has` when a command behaves differently by identity:
 
 ```go
 func list(c *sdk.CommandContext) error {
-	if c.Has(sdk.Admin) {
+	if c.Has(permission.Admin) {
 		return c.Reply("All users' items: ...")
 	}
 	return c.Reply("Your items: ...")
@@ -60,22 +60,22 @@ Owners can change command permissions or disable commands in WebUI. Code declara
 Rules return whether to handle a call and run before the Handler:
 
 ```go
-	p.On(sdk.MessageCreated).Rule(sdk.ToMe()).
-		Handle(func(c *sdk.EventContext) error {
-			return c.Reply("You called?")
-		})
+p.OnMessage().Filter(event.MessageFilter{ToMe: true}).
+    Handle(func(c *sdk.MessageContext) error {
+        return c.Reply("You called?")
+    })
 ```
 
 | Built-in rule | Meaning |
 | --- | --- |
-| `sdk.ToMe()` | Private message, mention, or reply to the bot |
-| `sdk.NotCommand()` | Message has not been handled as a command |
-| `sdk.Any(a, b)` | Either a or b passes |
+| `rule.ToMe()` | Private message, mention, or reply to the bot |
+| `rule.NotCommand()` | Message has not been handled as a command |
+| `rule.Any(a, b)` | Either a or b passes |
 
 All rules must pass when several are supplied:
 
 ```go
-.Rule(sdk.ToMe(), sdk.NotCommand())
+p.OnMessage().Rule(rule.ToMe(), rule.NotCommand()).Handle(chat)
 ```
 
 ### Custom rules
@@ -84,26 +84,28 @@ A rule has type `func(*sdk.RuleContext) (bool, error)`:
 
 ```go
 func onlyGroups(c *sdk.RuleContext) (bool, error) {
-	return c.IsGroup(), nil
+    return c.IsGroup(), nil
 }
 
-	p.Command("rollcall").Rule(onlyGroups).Handle(rollcall)
+func registerRollCall(p *sdk.Plugin, rollcall func(*sdk.CommandContext) error) {
+    p.Command("rollcall").Rule(onlyGroups).Handle(rollcall)
+}
 ```
 
 Returning `false` skips this Handler. Other plugins can still process the message.
 
 ## Processing order
 
-A message can match several Handlers. Lower priorities run first; the default is 0:
+Core processes path commands, text matchers, Agent message events, Raw, and other message events in that order. A path command match skips text matchers and Raw. Within a stage, lower `Priority` values run first. The default is 0.
 
 ```go
-	p.On(sdk.MessageCreated).Priority(-10).Handle(first)
+	p.OnMessage().Priority(-10).Handle(first)
 ```
 
 An earlier Handler can stop subsequent processing:
 
 ```go
-func first(c *sdk.EventContext) error {
+func first(c *sdk.MessageContext) error {
 	c.StopPropagation()
 	return nil
 }

@@ -49,8 +49,6 @@ package plugin
 import (
 	"context"
 	"database/sql"
-	"fmt"
-	"strings"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/sqlitedb"
@@ -78,11 +76,21 @@ func New() *sdk.Plugin {
 }
 ```
 
-`Migrations` registers database migrations, each with a unique `ID`. Startup applies pending migrations in order. To add a field, append a migration with `ID: 2`. Keep published migrations unchanged so existing and fresh databases have the same structure.
+`Migrations` registers database migrations, each with a unique `ID`. Startup applies pending migrations in order. The CLI records `migration_mode: versioned` in the archive manifest during the build. To add a field, append a migration with `ID: 2`. Keep published migrations unchanged so existing and fresh databases have the same structure.
 
-Then write two Handlers:
+Define both Handlers in `handlers.go` in the same directory.
 
-```go title="plugin.go (continued)"
+```go title="handlers.go"
+package plugin
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/sqlitedb"
+)
+
 func add(c *sdk.CommandContext, text string) error {
 	db, err := sqlitedb.Open(c)
 	if err != nil {
@@ -159,7 +167,7 @@ This protection covers framework-managed databases, including key-value storage.
 Store files in the plugin data directory:
 
 ```go
-dir := sdk.PluginDataDir(c)
+dir := component.DataDir(c)
 err := os.WriteFile(filepath.Join(dir, "export.txt"), data, 0o600)
 ```
 

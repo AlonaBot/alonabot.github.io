@@ -9,9 +9,11 @@ Handler 的第一个参数 `c` 是调用上下文（`*sdk.CommandContext`），�
 
 ```go
 // 只回文字
-return c.Reply("Added: " + text)
+if err := c.Reply("Added: " + text); err != nil {
+    return err
+}
 
-// 文字后面跟一张图片
+// 再发一条带图回复
 return c.Reply("Here you go", message.ImageURL("https://example.com/cat.png"))
 ```
 
@@ -22,7 +24,7 @@ return c.Reply("Here you go", message.ImageURL("https://example.com/cat.png"))
 | `message.Text("...")` | 文字 |
 | `message.ImageURL(url)` | 图片 |
 | `message.VideoURL(url)`、`message.VoiceURL(url)` | 视频、语音 |
-| `message.FileURL(url)` | 文件 |
+| `message.FileURL(url, filename)` | 文件 |
 | `message.Mention(userID)` | @某人 |
 | `message.Quote(ref)` | 引用一条消息 |
 
@@ -48,7 +50,7 @@ func add(c *sdk.CommandContext, text string) error {
 }
 ```
 
-回复群聊消息时，框架按配置文件的[回复方式](../usage/settings.md#回复方式)，自动给这次调用的第一条回复加上 @提及、引用或文字前缀；后台、定时任务和发往别的会话的消息不加。
+`Reply`、返回值自动回复和 `Stream` 使用配置文件的[回复方式](../usage/settings.md#回复方式)。提及、引用和前缀只装饰本次调用的第一条配置回复。`Send` 和 `SendTo` 缺省直接发送。`send.Options{ReplyConfig: true}` 适用于当前调用的默认会话，例如 `c.Send(content, send.Options{ReplyConfig: true})`。发往其他会话时，直接调用 `c.SendTo(sid, content)`。部分发送成功时，调用同时返回回执和错误。
 
 ## 用返回值回复
 
@@ -67,12 +69,12 @@ Handler 返回 `(message.Content, error)` 时，框架自动发送返回的内�
 | 写法 | 得到 |
 | --- | --- |
 | `c.User()` | 发消息的用户，如 `telegram:123456` |
-| `c.Session()` | 所在的会话，如 `telegram:-100123` |
+| `c.Session()` | 所在的会话，如 `main:group:-100123` |
 | `c.Text()` | 消息里的文字 |
 | `c.IsPrivate()`、`c.IsGroup()` | 是私聊还是群聊 |
 | `c.Event()` | 完整的事件，包括消息 ID、时间、原始内容 |
 
-`c.User()` 和 `c.Session()` 返回的都是字符串，格式是「平台:ID」。可以直接存进数据库，以后用来区分用户或者往这个会话发消息。
+`c.User()` 返回 `平台:用户ID`，`c.Session()` 返回 `实例:类型:会话ID[#话题]`。把它们存进数据库，之后可以区分用户或向保存的会话发送消息。
 
 给待办清单加上「谁的待办」：
 
@@ -92,16 +94,21 @@ Added for console:local: buy milk
 
 ## 按回调选择 Context
 
-命令与文本匹配接收 `*sdk.CommandContext`。各类回调使用对应类型，均实现 `context.Context`，可直接传给 SDK 分类客户端：
+各类回调的 Context 均实现 `context.Context`，可传给 SDK 客户端：
 
 | 回调 | Context |
 | --- | --- |
-| 平台事件与按钮 | `EventContext` |
+| 路径命令 | `CommandContext` |
+| 文本匹配、Raw、新消息订阅 | `MessageContext` |
+| 正则匹配 | `RegexContext` |
+| 会话事件 | `EventContext` |
+| 账号事件 | `AccountContext` |
+| 按钮 | `ButtonContext` |
 | 规则 | `RuleContext` |
 | 普通与流式 RPC | `RPCContext` |
 | 静态与动态任务 | `TaskContext` |
 | PubSub 订阅 | `SubscriptionContext` |
-| 入站 Hook | `PreEventContext` |
+| 入站 Hook | `PreEventContext`、`AccountPreEventContext` |
 | 出站 Hook | `BeforeSendContext`、`AfterSendContext` |
 | 延续 | `ContinuationContext` |
 

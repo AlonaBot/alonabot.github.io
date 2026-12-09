@@ -11,7 +11,7 @@ description: Start a bot from a Go main package or run Core inside an existing a
 
 ## Run a bot from main
 
-Use Go 1.27.1 or newer. Save this as `main.go` in a Go module and run `go mod tidy` to add the AlonaBot dependency.
+Use Go 1.27.1 or newer. Save this as `main.go` in a Go module and pin Core with `go get github.com/AlonaBot/AlonaBot@v0.6.0`.
 
 ```go title="main.go"
 package main
@@ -45,6 +45,10 @@ Enter `/hello` in the terminal. After receiving `Hello!`, press Ctrl-C to exit. 
 Check host dependencies before linking Core. Core uses `modernc.org/sqlite`. Linking it with `github.com/glebarez/go-sqlite` registers the `sqlite` driver twice. For GORM, you can use `github.com/libtnb/sqlite`, which shares Core's driver. A standalone bot using `sdk/adapter` brings in neither Core nor SQLite.
 
 Add this function to an existing HTTP service. It uses the official Telegram adapter. The host constructs `plugin` and supplies its configuration as `values` and its component ID as `pluginID`. Pass Telegram account settings as `account`, for example `map[string]any{"token": token}`. Set `BaseURL` to your public URL and `Admin` to your platform user ID. Start each bot account on only one node.
+
+```sh
+go get github.com/AlonaBot/alonabot-adapter-telegram@v0.5.0 github.com/AlonaBot/AlonaBot@v0.6.0
+```
 
 ```go
 import (

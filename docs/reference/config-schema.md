@@ -89,7 +89,7 @@ description: plugin_config_schema.json 里可以写的全部类型和属性。
 ```
 
 ```go
-if c.Config().String("style") == "detailed" { ... }
+detailed := c.Config().String("style") == "detailed"
 ```
 
 存下来的是 `options` 里的值，`labels` 只用于显示。
@@ -131,7 +131,7 @@ perUser := limits.Int("per_user")
 
 ```go
 for _, feed := range c.Config().Objects("feeds") {
-	url := feed.String("url")
+    c.Logger().Info("configured feed", "url", feed.String("url"))
 }
 ```
 
@@ -165,9 +165,9 @@ for _, feed := range c.Config().Objects("feeds") {
 storage := c.Config().Template("storage")
 switch storage.Key() {
 case "local":
-	path := storage.String("path")
+    c.Logger().Info("local storage", "path", storage.String("path"))
 case "s3":
-	bucket := storage.String("bucket")
+    c.Logger().Info("S3 storage", "bucket", storage.String("bucket"))
 }
 ```
 
@@ -218,16 +218,30 @@ case "s3":
 ```
 
 ```go
-import "github.com/AlonaBot/AlonaBot/sdk/options"
-
-	options.Serve(p, "lists", func(ctx context.Context, q options.Query) (options.Page, error) {
-		// q.Search 是用户在输入框里打的字，返回匹配的选项
-		// q.Values 不为空时，返回这些值对应的显示名
-		return options.Page{}, nil
-	})
+p.ConfigOptions("lists", func(ctx context.Context, q options.Query) (options.Page, error) {
+    choices := []options.Option{
+        {Value: "personal", Label: "Personal"},
+        {Value: "work", Label: "Work"},
+    }
+    var page options.Page
+    for _, opt := range choices {
+        if len(q.Values) > 0 && !slices.Contains(q.Values, opt.Value) {
+            continue
+        }
+        if len(q.Values) == 0 && !strings.Contains(strings.ToLower(opt.Label), strings.ToLower(q.Search)) {
+            continue
+        }
+        if len(page.Options) == q.Limit {
+            page.More = true
+            break
+        }
+        page.Options = append(page.Options, opt)
+    }
+    return page, nil
+})
 ```
 
-存下来的仍然是普通的字符串。选项后来不存在了（比如账号被删除），配置照常加载，插件要自己处理不认识的值。
+返回 `options.Page{Options: ..., More: ...}`，每个 `options.Option` 用 `Value` 保存值、`Label` 提供显示名。`core.chats` 的保存值是完整会话 SID。`q.Values` 非空时，按保存值返回显示名；搜索时使用 `q.Search`，按 `q.Limit` 分页。
 
 ## 回复预览
 

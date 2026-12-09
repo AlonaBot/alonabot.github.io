@@ -9,7 +9,7 @@ Adapter 负责和一个聊天平台通信：把平台上的消息转成统一格
 
 ## 创建工程
 
-沿用[快速上手](../quick-start.md)中的开发版 CLI，在已有 Go module 之外创建工程。
+沿用[快速上手](../quick-start.md)中的CLI，在已有 Go module 之外创建工程。
 
 ```sh
 alonabot init alonabot-adapter-demo --role adapter --adapter-id demo

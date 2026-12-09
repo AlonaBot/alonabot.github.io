@@ -17,13 +17,13 @@ description: 插件工程里每个文件的作用，以及 New 函数怎么写�
 
 ```sh
 core_module=github.com/AlonaBot/AlonaBot
-go get "$core_module@v0.6.0-dev.0"
+go get "$core_module@v0.6.0"
 go mod tidy
 ```
 
 ### 使用 CLI 创建
 
-沿用[快速上手](../quick-start.md)中的开发版 CLI，在已有 Go module 之外创建工程：
+沿用[快速上手](../quick-start.md)中的CLI，在已有 Go module 之外创建工程：
 
 ```sh
 alonabot init alonabot-plugin-todo

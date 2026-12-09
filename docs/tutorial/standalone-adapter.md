@@ -7,7 +7,11 @@ description: 用单个平台账号收发消息，或通过 HTTP 发送告警。
 
 ## 在 Go 应用中使用
 
-下面用 Telegram 举例。调用时传入账号配置，如 `map[string]any{"token": token}`。示例将数据保存在 `./bot-data`，省略 `DataDir` 则使用停止后删除的临时目录。该目录保存接收游标和适配器文件。
+下面用 Telegram Adapter `v0.5.0` 举例。在 Go module 中固定依赖后，调用时传入账号配置，如 `map[string]any{"token": token}`。示例将数据保存在 `./bot-data`，省略 `DataDir` 则使用停止后删除的临时目录。该目录保存接收游标和适配器文件。
+
+```sh
+go get github.com/AlonaBot/alonabot-adapter-telegram@v0.5.0 github.com/AlonaBot/AlonaBot@v0.6.0
+```
 
 ```go
 import (
@@ -60,7 +64,7 @@ mux.Handle("/bot/", http.StripPrefix("/bot", bot.Handler(apiToken)))
 go run ./cmd/alonabot-adapter-telegram
 ```
 
-QQ 和 OneBot 11 各用自己的账号配置及入口目录。参见 [QQ](https://github.com/AlonaBot/alonabot-adapter-qq/blob/main/docs/development.md#run-standalone) 和 [OneBot 11](https://github.com/AlonaBot/alonabot-adapter-onebot11/blob/main/docs/development.md#run-the-adapter-directly)。
+QQ 和 OneBot 11 各用自己的账号配置及入口目录。参见 [QQ](https://github.com/AlonaBot/alonabot-adapter-qq/blob/v0.2.0/docs/development.md#run-standalone) 和 [OneBot 11](https://github.com/AlonaBot/alonabot-adapter-onebot11/blob/v0.5.0/docs/development.md#run-the-adapter-directly)。
 
 这些入口调用 `adapter.NewBot(telegram.New()).Run()` 或相应平台的构造函数。`Run` 读取工作目录的 `bot.json`，监听地址默认是 `127.0.0.1:8090`，保存状态到 `data/`，向标准输出打印收到的事件。按 Ctrl-C 停止。
 

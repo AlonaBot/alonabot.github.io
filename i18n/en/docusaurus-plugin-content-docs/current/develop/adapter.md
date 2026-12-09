@@ -9,7 +9,7 @@ This example uses a timer to demonstrate event delivery and sending. Replace it 
 
 ## Create a project
 
-Use the [development CLI](../quick-start.md) to create the project outside any existing Go module.
+Use the [CLI](../quick-start.md) to create the project outside any existing Go module.
 
 ```sh
 alonabot init alonabot-adapter-demo --role adapter --adapter-id demo

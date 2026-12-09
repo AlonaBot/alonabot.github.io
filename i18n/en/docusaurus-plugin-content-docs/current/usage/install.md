@@ -3,7 +3,7 @@ title: Installation
 description: Install AlonaBot, set up management, and run it as a service.
 ---
 
-This guide covers stable deployments. For the development SDK and matching CLI, see [Quick start](../quick-start.md).
+This guide covers AlonaBot `v0.6.0`.
 
 For deployment, use **Docker Compose**: WebUI, Agent, and Builtin are preinstalled and enabled on first startup. Configure bot accounts in WebUI, then restart Core to install and enable the official Adapter automatically. For plugin development, start with [Quick start](../quick-start.md).
 
@@ -65,7 +65,7 @@ With Core running, [install official components](#install-official-components) i
 
 ## Manual
 
-Download the archive for your system and architecture from the [latest stable release](https://github.com/AlonaBot/AlonaBot/releases/latest):
+Download the archive for your system and architecture from the [`v0.6.0` release](https://github.com/AlonaBot/AlonaBot/releases/tag/v0.6.0):
 
 | System | Architecture | Format |
 | --- | --- | --- |
@@ -90,6 +90,17 @@ For continuous operation, manage the process with your system's service manager.
 - Manual: choose a version from the [release list](https://github.com/AlonaBot/AlonaBot/releases).
 
 ## Install official components
+
+Use these official component versions with Core `v0.6.0`.
+
+| Component | Version |
+| --- | --- |
+| OneBot 11 | `v0.5.0` |
+| Telegram | `v0.5.0` |
+| QQ | `v0.2.0` |
+| Builtin | `v0.2.0` |
+| WebUI | `v0.5.0` |
+| Agent | `v0.5.0` |
 
 Official Telegram and OneBot 11 Adapters support installation from account configuration. Add at least one instance under `adapters` in `core_config.json`, then start or restart Core. Core reuses an installed Adapter or downloads, installs, and enables its latest Release from the official repository. The first download requires internet access.
 

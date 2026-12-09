@@ -117,15 +117,15 @@ Aliases specify the full command. Here, `/remember buy milk` works like `/todo a
 Commands are available to all users by default. Restrict them with `Permission`:
 
 ```go
-	todo.Command("clear").Permission(sdk.Admin).Handle(clear)
+	todo.Command("clear").Permission(permission.Admin).Handle(clear)
 ```
 
 | Declaration | Allowed users |
 | --- | --- |
-| `sdk.User` | Everyone (default) |
-| `sdk.Admin` | Bot administrators |
-| `sdk.ChatAdmin` | Administrators of the current group |
-| `sdk.Admin.Or(sdk.ChatAdmin)` | Either group |
+| `permission.User` | Everyone (default) |
+| `permission.Admin` | Bot administrators |
+| `permission.ChatAdmin` | Administrators of the current group |
+| `permission.Admin.Or(permission.ChatAdmin)` | Either group |
 
 The Handler is skipped when the user lacks permission. In terminal chat, you are a bot administrator. See [Permissions and rules](../advanced/permissions.md) for more combinations.
 
@@ -158,35 +158,35 @@ Menus include only single-word root commands marked with `.Menu()`, filtered for
 
 ### Manage menus yourself
 
-To give different chats different menus, the owner sets `auto_sync_commands` to `false` on the account, and the plugin writes a whole menu with `sdk/command` after `sdk.CommandMenuReady`:
+Among the official adapters, Telegram supports per-chat menus. Set `auto_sync_commands` to `false` on the Telegram account. When the plugin receives `event.CommandMenuReady` for a chat, it writes the whole menu with `sdk/command`:
 
 ```go
-p.On(sdk.CommandMenuReady).Handle(func(c *sdk.EventContext, ready *message.CommandMenuReadyPayload) error {
+p.OnAccount(event.CommandMenuReady).Handle(func(c *sdk.AccountContext, ready *message.CommandMenuReadyPayload) error {
 	if ready.ChatID == "" {
 		return nil
 	}
-	return command.Set(c, ready.AdapterInstanceID, command.Menu{
-		Scope:    command.Scope{Type: "chat", ChatID: ready.ChatID},
+	return command.SetMenu(c, ready.AdapterInstanceID, command.Menu{
+		Scope:    command.Scope{Type: command.MenuChat, ChatID: ready.ChatID},
 		Commands: []command.Item{{Name: "hello", Description: "Say hello"}},
 	})
 })
 ```
 
-An empty `ChatID` means the account as a whole is ready; a non-empty one means that chat can be set. Besides `chat`, scopes include `chat_administrators` and `chat_member` with a `UserID`. Each menu holds at most 100 entries; set each language through `LanguageCode`, where an empty string is the default language.
+An empty `ready.ChatID` signals account-level readiness. To write a menu for a chat, pass the non-empty `ready.ChatID` directly as `Scope.ChatID`. It is a type-qualified chat ID such as `group:-100123456`. Topics in the same chat share a menu. Besides `command.MenuChat`, scopes include `command.MenuAdministrators` and `command.MenuMember` with a `UserID`. Each menu holds at most 100 entries. Set each language through `LanguageCode`, where an empty string is the default language.
 
 | Function | Purpose |
 | --- | --- |
-| `command.Set` | Write the whole menu for one location |
-| `command.Get` | Read the platform's current menu |
-| `command.Delete` | Delete the menu at one location |
-| `command.Status` | Mode, readiness and the latest error |
-| `command.Sync` | Resynchronize; use it after external edits or a failed mode switch |
+| `command.SetMenu` | Write the whole menu for one location |
+| `command.GetMenu` | Read the platform's current menu |
+| `command.DeleteMenu` | Delete the menu at one location |
+| `command.MenuStatus` | Mode, readiness and the latest error |
+| `command.SyncMenu` | Resynchronize; use it after external edits or a failed mode switch |
 
 `clear_commands_on_disable` (default `true`) controls whether menus the framework wrote are cleared when switching from automatic to manual.
 
 ### List available commands
 
-For help-style plugins, `command.List(c)` returns the commands in effect for the current session: `entry.Path` and `entry.Aliases` are names, and `entry.Description` is the command description in the current language. Group by `entry.PluginID`, display the localized `entry.PluginName` and `entry.PluginDescription`, and use `Name`, `Optional`, and `Variadic` from `entry.Params` to format usage. See the [official builtin plugin](https://github.com/AlonaBot/alonabot-plugin-builtin/blob/main/internal/builtin/handler/help.go) for a complete example.
+For help-style plugins, `command.List(c)` returns the commands in effect for the current session: `entry.Path` and `entry.Aliases` are names, and `entry.Description` is the command description in the current language. Group by `entry.PluginID`, display the localized `entry.PluginName` and `entry.PluginDescription`, and use `Name`, `Optional`, and `RawTail` from `entry.Params` to format usage. See the [official builtin plugin](https://github.com/AlonaBot/alonabot-plugin-builtin/blob/v0.2.0/internal/builtin/handler/help.go) for a complete example.
 
 For example, in an existing help Handler, append names and descriptions from the to-do plugin to `lines` (`[]string`). Use `strings.Join` to keep spaces between subcommand tokens.
 

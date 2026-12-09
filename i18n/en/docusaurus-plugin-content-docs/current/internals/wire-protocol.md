@@ -26,7 +26,7 @@ The connection carries frames:
 
 <div className="doc-diagram-scroll"><WireFrame className="doc-diagram" /></div>
 
-The length is a big-endian unsigned integer excluding its own 4 bytes. Frames are limited to 4 MiB. Zero-length, oversized, or undecodable frames close the connection.
+A 4-byte unsigned big-endian length precedes each Protobuf `Envelope`. The length covers only the Envelope and is at most 4 MiB. Zero-length, oversized, or undecodable frames close the connection.
 
 ## Frame types
 
@@ -34,20 +34,19 @@ The length is a big-endian unsigned integer excluding its own 4 bytes. Frames ar
 | --- | --- | --- |
 | HELLO / HELLO_ACK | Component → Core / Core → component | Handshake and protocol version negotiation |
 | REGISTER | Component → Core | Declare commands, events, RPCs, tools, and HTTP routes |
-| PREPARED | Core → component | Accept registration |
-| ACTIVATE / ACTIVATED | Core → component / component → Core | Begin operation |
+| PREPARED | Core → component | Confirm the prepared snapshot |
+| ACTIVATE / ACTIVATED | Core → component / component → Core | Request activation after commit, acknowledge after readiness |
 | REQUEST / RESPONSE | Both | Call and result |
 | CANCEL | Both | Cancel an active call |
 | EVENT | Both | Notification without a response |
 | STOPPING | Core → component | Request shutdown |
-| HEARTBEAT | Both | Check peer liveness |
 | SESSION_ERROR | Both | Report an unrecoverable error |
 
 ## Calls
 
 Handler calls and component requests to Core both use REQUEST and RESPONSE:
 
-- Each REQUEST has an ID echoed by its RESPONSE. Concurrent calls can complete in any order.
+- Calls match on the Session, initiating direction, and call ID. The RESPONSE echoes that ID. Concurrent calls can complete in any order.
 - Each REQUEST carries a deadline. Child calls cannot outlive the parent deadline.
 - In-flight call count and total size have limits. New calls fail immediately when a limit is reached.
 
@@ -59,6 +58,6 @@ Calls with side effects, such as sending messages, are never retried automatical
 
 ## Versioning
 
-The protocol version is independent of the framework version. It is 2.0 at the `v0.6.0-dev.0` source baseline.
+AlonaBot `v0.6.0` uses component protocol 2.0. Core checks the protocol major version and required capabilities before installing, starting, or rolling back a process component.
 
-Peers exchange versions during the handshake. Different major versions reject the connection; different minor versions negotiate the lower one. Build Core and native components from the same SDK baseline. A 1.x peer is rejected with `FAILED_PRECONDITION: protocol major version mismatch`.
+Peers exchange versions during the handshake. Different major versions reject the connection; different minor versions negotiate the lower one. A major-version mismatch during the handshake returns `FAILED_PRECONDITION: protocol major version mismatch`.

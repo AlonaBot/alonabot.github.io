@@ -89,7 +89,7 @@ Fields always have a value. Unset fields use `default`; without one:
 ```
 
 ```go
-if c.Config().String("style") == "detailed" { ... }
+detailed := c.Config().String("style") == "detailed"
 ```
 
 Stored values come from `options`; `labels` affect display only.
@@ -131,7 +131,7 @@ perUser := limits.Int("per_user")
 
 ```go
 for _, feed := range c.Config().Objects("feeds") {
-	url := feed.String("url")
+    c.Logger().Info("configured feed", "url", feed.String("url"))
 }
 ```
 
@@ -165,9 +165,9 @@ Use `template` when each choice needs different fields:
 storage := c.Config().Template("storage")
 switch storage.Key() {
 case "local":
-	path := storage.String("path")
+    c.Logger().Info("local storage", "path", storage.String("path"))
 case "s3":
-	bucket := storage.String("bucket")
+    c.Logger().Info("S3 storage", "bucket", storage.String("bucket"))
 }
 ```
 
@@ -218,13 +218,27 @@ Plugins can supply options:
 ```
 
 ```go
-import "github.com/AlonaBot/AlonaBot/sdk/options"
-
-	options.Serve(p, "lists", func(ctx context.Context, q options.Query) (options.Page, error) {
-		// Return matching options for q.Search, the user's search text
-		// If q.Values is nonempty, return labels for those values
-		return options.Page{}, nil
-	})
+p.ConfigOptions("lists", func(ctx context.Context, q options.Query) (options.Page, error) {
+    choices := []options.Option{
+        {Value: "personal", Label: "Personal"},
+        {Value: "work", Label: "Work"},
+    }
+    var page options.Page
+    for _, opt := range choices {
+        if len(q.Values) > 0 && !slices.Contains(q.Values, opt.Value) {
+            continue
+        }
+        if len(q.Values) == 0 && !strings.Contains(strings.ToLower(opt.Label), strings.ToLower(q.Search)) {
+            continue
+        }
+        if len(page.Options) == q.Limit {
+            page.More = true
+            break
+        }
+        page.Options = append(page.Options, opt)
+    }
+    return page, nil
+})
 ```
 
 Values remain ordinary strings. Configuration still loads if a choice later disappears, such as a deleted account. Handle unknown values in the plugin.

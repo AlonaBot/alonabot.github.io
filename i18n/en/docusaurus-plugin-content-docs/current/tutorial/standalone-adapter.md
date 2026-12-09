@@ -9,6 +9,10 @@ Use `sdk/adapter` to start one account for receiving and sending messages. For c
 
 This example uses Telegram. Pass account settings such as `map[string]any{"token": token}`. This example stores data in `./bot-data`. If you omit `DataDir`, the bot stores its receive cursor and adapter files in a temporary directory that it removes on shutdown.
 
+```sh
+go get github.com/AlonaBot/alonabot-adapter-telegram@v0.5.0 github.com/AlonaBot/AlonaBot@v0.6.0
+```
+
 ```go
 import (
 	"context"
@@ -60,7 +64,7 @@ Create `bot.json` in the official adapter's source directory. This example uses 
 go run ./cmd/alonabot-adapter-telegram
 ```
 
-For QQ and OneBot 11, use the account settings and entry point for [QQ](https://github.com/AlonaBot/alonabot-adapter-qq/blob/main/docs/development.md#run-standalone) or [OneBot 11](https://github.com/AlonaBot/alonabot-adapter-onebot11/blob/main/docs/development.md#run-the-adapter-directly).
+For QQ and OneBot 11, use the account settings and entry point for [QQ](https://github.com/AlonaBot/alonabot-adapter-qq/blob/v0.2.0/docs/development.md#run-standalone) or [OneBot 11](https://github.com/AlonaBot/alonabot-adapter-onebot11/blob/v0.5.0/docs/development.md#run-the-adapter-directly).
 
 These commands call `adapter.NewBot(telegram.New()).Run()` or the corresponding platform constructor. `Run` reads `bot.json` in the working directory, listens at `127.0.0.1:8090` by default, saves state in `data/`, and prints incoming events to stdout. Press Ctrl-C to stop.
 

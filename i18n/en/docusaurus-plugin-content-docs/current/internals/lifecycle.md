@@ -7,25 +7,15 @@ import UpdateFlow from "@site/static/img/diagrams/en/update-flow.svg";
 
 ## Startup order
 
-Core starts separate-process plugins in the following order, then begins delivering messages.
+Core prepares, commits, and activates separate-process plugins in order:
 
-| Step | Action | Plugin code |
+| Stage | Core and plugin responsibilities | Plugin callbacks |
 | --- | --- | --- |
-| 1 | Start the process and connect | `New()` |
-| 2 | Load configuration and fill defaults | `OnConfigLoad` |
-| 3 | Apply pending database migrations | Functions in `Migrations` |
-| 4 | Run startup callback | `OnStart` |
-| 5 | Register commands and check conflicts | |
-| 6 | Commit this version as active | |
-| 7 | Prepare to receive messages | `OnReady` |
-| 8 | Receive messages | Handler |
+| Prepare | Connect, pass configuration and database details, load configuration, run migrations, and validate the complete route registration | `New`, `OnConfigLoad`, migrations, `OnStart` |
+| Commit | Persist the prepared result and set the candidate generation as Active | |
+| Activate | Check readiness, acknowledge activation, and open business calls | `OnReady`, `OnActivated` |
 
-Step 6 is the commit point:
-
-- **Failure before commit** discards the startup attempt. During updates, the previous version and data remain active.
-- **Failure after commit** leaves this version active. Core attempts to restart it.
-
-Check configuration and external connections in `OnStart`. Failed preparation leaves the original version active.
+A preparation failure discards the candidate. During an update Core resumes the previous generation and database. An `OnReady` failure after commit leaves the new generation Active and marks it Degraded. Core can restart that generation. Put background work that calls Core in `OnActivated`. Handlers may already be running at that point.
 
 ## Shutdown order
 
@@ -33,7 +23,7 @@ Check configuration and external connections in `OnStart`. Failed preparation le
 | --- | --- |
 | 1 | Stop delivering new messages |
 | 2 | Wait a few seconds for active Handlers |
-| 3 | Run `OnStop` |
+| 3 | Cancel and await `OnActivated`, then run `OnSleep` on idle shutdown and `OnStop` |
 | 4 | Exit the process |
 
 Shutdown has a deadline, 10 seconds by default. Core terminates the process if it expires.
@@ -52,7 +42,7 @@ Core prepares updates on a database copy:
 
 <div className="doc-diagram-scroll"><UpdateFlow className="doc-diagram" /></div>
 
-Configuration changes use the same process. A configuration that fails startup restores the previous configuration.
+Configuration changes that need a restart use the same prepare-and-commit flow. Changes to hot fields alone are validated and applied in the current process.
 
 Use `alonabot rollback <ID> <generation-ID>` for manual rollback. Find retained generation IDs in WebUI. After confirmation, Core creates a new generation and database copy from the target, restoring its executable, configuration, and database. Data written after the target is discarded.
 
@@ -62,14 +52,12 @@ Development projects run by `alonabot run` use one database file directly on eac
 
 ## Applying configuration
 
-`p.Config()` stays stable during a plugin run. Reload after an owner changes configuration; management prompts for this and starts the plugin with the new values.
+Use WebUI to apply pending configuration to a running plugin. When all changed fields are `hot`, the SDK calls `OnConfigChanged` and publishes the new snapshot on success. In-flight Handlers retain the snapshot captured on entry. Changes requiring a restart take effect when the candidate generation commits. See [Hot configuration updates](../tutorial/config.md#apply-changes-without-restarting).
 
-[Session profile](../advanced/profiles.md) changes apply from the next message without reloading.
+[Session profile](../advanced/profiles.md) changes take effect on the next call.
 
 ## Idle hibernation
 
-With [memory saving](../usage/settings.md#save-memory) enabled, unused plugins stop normally. Core restarts them when needed by a message, service call, or HTTP request, then delivers the request.
+With [memory saving](../usage/settings.md#save-memory) enabled, installed plugins and agents eligible under the policy can stop when idle. Commands, events, services, tools, due tasks, and HTTP requests can wake the same generation. Wakeup reuses the current database, skips migrations, and runs `OnStart`, `OnReady`, and `OnActivated` again.
 
-Wakeup reuses the same generation without copying the database or running migrations. `OnStart` and `OnReady` run again, so they must support repeated execution.
-
-Only plugins declaring hibernation support are eligible. Plugins with background goroutines or persistent connections should stay running.
+`sleep_capable` defaults to `true`. Set it to `false` in the component manifest if the plugin must stay resident. Under the automatic policy, HTTP, hook, Raw, PubSub subscriptions, and persistent event routes keep a component resident.

@@ -49,8 +49,6 @@ package plugin
 import (
 	"context"
 	"database/sql"
-	"fmt"
-	"strings"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/sqlitedb"
@@ -78,11 +76,21 @@ func New() *sdk.Plugin {
 }
 ```
 
-`Migrations` 注册数据库迁移，每条迁移有唯一的 `ID`。插件启动时按顺序执行尚未应用的迁移。新增字段时，追加 `ID: 2` 的迁移；已发布的迁移保持不变，确保已有数据库与新安装的数据库结构一致。
+`Migrations` 登记数据库迁移，每条迁移有唯一的 `ID`。插件启动时按顺序执行尚未应用的迁移。构建时，CLI 会在归档清单中记录 `migration_mode: versioned`。新增字段时，追加 `ID: 2` 的迁移；已发布的迁移保持不变，确保已有数据库与新安装的数据库结构一致。
 
-然后写两个 Handler：
+在同一目录的 `handlers.go` 中定义两个 Handler：
 
-```go title="plugin.go（续）"
+```go title="handlers.go"
+package plugin
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/sqlitedb"
+)
+
 func add(c *sdk.CommandContext, text string) error {
 	db, err := sqlitedb.Open(c)
 	if err != nil {
@@ -159,14 +167,14 @@ Added: call mom
 需要保存文件时，放到插件的数据目录里：
 
 ```go
-dir := sdk.PluginDataDir(c)
+dir := component.DataDir(c)
 err := os.WriteFile(filepath.Join(dir, "export.txt"), data, 0o600)
 ```
 
 目录是数据目录下的 `plugin_data/<插件 ID>/`，只有运行机器人的系统用户能访问，在插件重启和更新后保留。
 
 - 文件不在框架管理的数据库里：更新失败恢复旧版本时，已经写入的文件不会回到旧内容。需要跟着版本一起恢复的数据放数据库或键值存储。
-- `OnStart`、`OnReady` 执行时还不能取这个目录，调用会 panic；在 Handler 里或之后使用。
+- `OnStart`、`OnReady` 执行时还不能取这个目录，调用会 panic；在 Handler 或 `OnActivated` 中使用。
 - 停用插件和普通卸载都保留文件；卸载时加 `--purge-data` 才会删除。
 
 机器人主人可以在 WebUI 插件详情的「数据」页浏览和编辑数据库表、键值与文件，也可以导出或清空。

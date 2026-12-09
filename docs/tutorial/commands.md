@@ -117,15 +117,15 @@ Page 3
 命令缺省所有用户都能用。用 `Permission` 限制：
 
 ```go
-	todo.Command("clear").Permission(sdk.Admin).Handle(clear)
+	todo.Command("clear").Permission(permission.Admin).Handle(clear)
 ```
 
 | 写法 | 谁能用 |
 | --- | --- |
-| `sdk.User` | 所有用户（缺省） |
-| `sdk.Admin` | 机器人管理员 |
-| `sdk.ChatAdmin` | 当前群的管理员 |
-| `sdk.Admin.Or(sdk.ChatAdmin)` | 两者之一 |
+| `permission.User` | 所有用户（缺省） |
+| `permission.Admin` | 机器人管理员 |
+| `permission.ChatAdmin` | 当前群的管理员 |
+| `permission.Admin.Or(permission.ChatAdmin)` | 两者之一 |
 
 没有权限的用户发这个命令，Handler 不会被调用。在终端对话里你是机器人管理员。更多写法见[权限与规则](../advanced/permissions.md)。
 
@@ -158,35 +158,35 @@ Core 根据账号配置同步菜单，菜单说明跟随语言文件翻译。
 
 ### 自己管理菜单
 
-想给不同聊天不同的菜单时，机器人主人把账号的 `auto_sync_commands` 设为 `false`，插件在收到 `sdk.CommandMenuReady` 后用 `sdk/command` 写入整份菜单：
+官方 Adapter 中，Telegram 支持按聊天设置菜单。将 Telegram 账号的 `auto_sync_commands` 设为 `false`，插件收到该聊天的 `event.CommandMenuReady` 后，用 `sdk/command` 写入整份菜单：
 
 ```go
-p.On(sdk.CommandMenuReady).Handle(func(c *sdk.EventContext, ready *message.CommandMenuReadyPayload) error {
+p.OnAccount(event.CommandMenuReady).Handle(func(c *sdk.AccountContext, ready *message.CommandMenuReadyPayload) error {
 	if ready.ChatID == "" {
 		return nil
 	}
-	return command.Set(c, ready.AdapterInstanceID, command.Menu{
-		Scope:    command.Scope{Type: "chat", ChatID: ready.ChatID},
+	return command.SetMenu(c, ready.AdapterInstanceID, command.Menu{
+		Scope:    command.Scope{Type: command.MenuChat, ChatID: ready.ChatID},
 		Commands: []command.Item{{Name: "hello", Description: "Say hello"}},
 	})
 })
 ```
 
-`ChatID` 为空表示账号整体就绪，有值表示这个聊天可以设置。范围除了 `chat`，还有 `chat_administrators` 和带 `UserID` 的 `chat_member`。每份菜单最多 100 条；不同语言按 `LanguageCode` 分别设置，空串是缺省语言。
+`ready.ChatID` 为空表示账号整体就绪。为聊天写菜单时，直接将非空的 `ready.ChatID` 传给 `Scope.ChatID`。它是带类型的聊天 ID，例如 `group:-100123456`，同一聊天的各话题共用菜单。范围除了 `command.MenuChat`，还有 `command.MenuAdministrators` 和带 `UserID` 的 `command.MenuMember`。每份菜单最多 100 条，不同语言按 `LanguageCode` 分别设置，空串是缺省语言。
 
 | 函数 | 作用 |
 | --- | --- |
-| `command.Set` | 写入一个位置的整份菜单 |
-| `command.Get` | 读取平台上的当前菜单 |
-| `command.Delete` | 删除一个位置的菜单 |
-| `command.Status` | 查看模式、是否就绪和最近一次错误 |
-| `command.Sync` | 重新同步；平台菜单被外部改乱或切换失败后用它修复 |
+| `command.SetMenu` | 写入一个位置的整份菜单 |
+| `command.GetMenu` | 读取平台上的当前菜单 |
+| `command.DeleteMenu` | 删除一个位置的菜单 |
+| `command.MenuStatus` | 查看模式、是否就绪和最近一次错误 |
+| `command.SyncMenu` | 重新同步；平台菜单被外部改乱或切换失败后用它修复 |
 
 `clear_commands_on_disable`（缺省 `true`）决定从自动切到手动时是否先清空框架写入的菜单。
 
 ### 列出可用的命令
 
-写帮助类插件时，用 `command.List(c)` 取当前会话里生效的命令：`entry.Path`、`entry.Aliases` 是命令名，`entry.Description` 是当前语言的命令说明。按 `entry.PluginID` 分组，用本地化的 `entry.PluginName` 和 `entry.PluginDescription` 展示插件，再用 `entry.Params` 中的 `Name`、`Optional` 和 `Variadic` 生成参数用法。完整例子见[官方 builtin 插件](https://github.com/AlonaBot/alonabot-plugin-builtin/blob/main/internal/builtin/handler/help.go)。
+写帮助类插件时，用 `command.List(c)` 取当前会话里生效的命令：`entry.Path`、`entry.Aliases` 是命令名，`entry.Description` 是当前语言的命令说明。按 `entry.PluginID` 分组，用本地化的 `entry.PluginName` 和 `entry.PluginDescription` 展示插件，再用 `entry.Params` 中的 `Name`、`Optional` 和 `RawTail` 生成参数用法。完整例子见[官方 builtin 插件](https://github.com/AlonaBot/alonabot-plugin-builtin/blob/v0.2.0/internal/builtin/handler/help.go)。
 
 例如，在已有的帮助 Handler 中，把待办插件的命令名和说明追加到 `lines`（`[]string`）。用 `strings.Join` 保留多级命令各词之间的空格。
 
