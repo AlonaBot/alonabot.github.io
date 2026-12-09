@@ -5,7 +5,7 @@ description: 安装 CLI，创建插件，在终端里和它对话。
 
 创建一个回复 `/hello` 的插件，在终端里直接和它对话。
 
-开发指南使用 AlonaBot `v0.6.0-dev.0`（Core 提交 `787aafc`）。CLI 与组件 SDK 使用同一标签。稳定版部署请看[安装指南](usage/install.md)。
+CLI 和组件 SDK 均使用 AlonaBot `v0.6.0`。部署方法见[安装指南](usage/install.md)。
 
 ## 1. 安装 CLI
 
@@ -13,10 +13,10 @@ description: 安装 CLI，创建插件，在终端里和它对话。
 
 ```sh
 core_module=github.com/AlonaBot/AlonaBot
-go install "$core_module/cmd/alonabot@v0.6.0-dev.0"
+go install "$core_module/cmd/alonabot@v0.6.0"
 ```
 
-用 `go version -m "$(command -v alonabot)"` 检查二进制的模块版本，`mod` 行应显示 `v0.6.0-dev.0`。
+用 `go version -m "$(command -v alonabot)"` 检查二进制的模块版本，`mod` 行应显示 `v0.6.0`。
 
 ## 2. 创建插件
 

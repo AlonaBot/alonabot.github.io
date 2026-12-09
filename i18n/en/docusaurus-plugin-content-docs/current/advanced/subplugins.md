@@ -52,7 +52,7 @@ func New() *sdk.Plugin {
 }
 ```
 
-`p.Sub("items")` returns a subplugin with the same registration methods as `p`, including `Command`, `Group`, `On`, and `Every`.
+`p.Sub("items")` returns a subplugin with the same registration methods as `p`, including `Command`, `Group`, `OnMessage`, and `Every`.
 
 ## Subplugin configuration
 
@@ -88,5 +88,9 @@ func Register(s *sdk.SubPlugin) {
 ## Subplugin permissions
 
 ```go
-admin := p.Sub("admin").Permission(sdk.Admin)
+admin := p.Sub("admin").Permission(permission.Admin)
+admin.OnButton(clear).Handle(clearItems)
+admin.OnButton(help).Permission(permission.Anyone).Handle(showHelp)
 ```
+
+The default applies to the subplugin's commands, text matchers, Raw, buttons, and their continuations. Explicit route permissions take precedence. The clear button requires an administrator. Anyone can click the help button.

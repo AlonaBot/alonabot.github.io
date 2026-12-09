@@ -21,6 +21,8 @@ const sidebars: SidebarsConfig = {
         "tutorial/storage",
         "tutorial/conversation",
         "tutorial/testing",
+        "tutorial/embedded",
+        "tutorial/standalone-adapter",
       ],
     },
     {

@@ -37,7 +37,7 @@ alonabot profile list
 alonabot profile set <ID> alonabot-plugin-todo limit 50
 
 # Assign it to a group on the main account
-alonabot profile assign <ID> main 'telegram:-100123456'
+alonabot profile assign <ID> 'main:group:-100123456'
 ```
 
 That group now allows 50 todos per user; other groups still allow 20.
@@ -82,7 +82,7 @@ Open Platform & messaging in a WebUI profile and select an access mode:
 | Mode | Behavior |
 | --- | --- |
 | All | Allow every session |
-| Allow selected sessions | Allow only listed accounts and full session IDs |
+| Allow selected sessions | Allow only listed session SIDs |
 | Block selected sessions | Deny listed sessions |
 
-Rules apply to commands, Agent, events, and sending. Configure topics separately using full session IDs.
+Rules apply to commands, Agent, events, and sending. Session lists match full SIDs. Configure a topic separately with its `#threadID` suffix.

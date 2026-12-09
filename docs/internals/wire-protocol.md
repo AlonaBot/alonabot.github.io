@@ -26,7 +26,7 @@ Core 启动组件进程后，两者之间建立一条连接，有两种方式：
 
 <div className="doc-diagram-scroll"><WireFrame className="doc-diagram" /></div>
 
-长度是大端的无符号整数，不包括自己这 4 个字节。一帧最大 4 MiB。收到长度为 0、超过上限或无法解码的帧时，连接直接断开。
+4 字节无符号大端长度后跟一个 Protobuf `Envelope`。长度只计算 Envelope，最大 4 MiB。收到长度为 0、超过上限或无法解码的帧时，连接直接断开。
 
 ## 帧的种类
 
@@ -34,20 +34,19 @@ Core 启动组件进程后，两者之间建立一条连接，有两种方式：
 | --- | --- | --- |
 | HELLO / HELLO_ACK | 组件 → Core / Core → 组件 | 握手，确认协议版本 |
 | REGISTER | 组件 → Core | 组件报告自己登记的命令、事件、RPC、工具及 HTTP 路由 |
-| PREPARED | Core → 组件 | Core 接受了注册 |
-| ACTIVATE / ACTIVATED | Core → 组件 / 组件 → Core | 开始工作 |
+| PREPARED | Core → 组件 | Core 确认持久化准备结果 |
+| ACTIVATE / ACTIVATED | Core → 组件 / 组件 → Core | 提交代次后请求激活；就绪检查成功后确认 |
 | REQUEST / RESPONSE | 双向 | 一次调用和它的结果 |
 | CANCEL | 双向 | 取消一次还没结束的调用 |
 | EVENT | 双向 | 不需要回复的通知 |
 | STOPPING | Core → 组件 | 要求组件停止 |
-| HEARTBEAT | 双向 | 确认对方还活着 |
 | SESSION_ERROR | 双向 | 出现无法继续的错误 |
 
 ## 调用
 
 Core 调用插件的 Handler、插件调用 Core 发消息，用的都是 REQUEST 和 RESPONSE：
 
-- 每个 REQUEST 有一个编号，RESPONSE 带着同样的编号回来。所以多个调用可以同时进行，回来的顺序不用和发出的顺序一样。
+- 调用由 Session、发起方向和 call ID 共同匹配，RESPONSE 带回同一个 call ID。所以多个调用可以同时进行，回来的顺序不用和发出的顺序一样。
 - 每个 REQUEST 带着截止时间。在一次调用里发起的子调用，截止时间不能晚于父调用。
 - 同时进行的调用数量和总大小有上限。超过时新的调用立刻失败，不排队等待。
 
@@ -59,6 +58,6 @@ Core 调用插件的 Handler、插件调用 Core 发消息，用的都是 REQUES
 
 ## 版本
 
-协议有自己的版本号，和框架的版本号分开。`v0.6.0-dev.0` 源码锚点使用 2.0。
+AlonaBot `v0.6.0` 使用组件协议 2.0。Core 在安装、启动和回退前检查进程组件的协议主版本与所需能力。
 
-握手时双方交换版本号。主版本不同则拒绝连接；次版本不同时用较低的那个。Core 和原生组件应使用同一份 SDK 源码构建。协议 1.x 的组件会收到 `FAILED_PRECONDITION: protocol major version mismatch`。
+握手时双方交换版本号。主版本不同则拒绝连接；次版本不同时用较低的那个。实际握手的主版本不匹配时，Core 返回 `FAILED_PRECONDITION: protocol major version mismatch`。

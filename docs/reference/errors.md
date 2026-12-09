@@ -20,8 +20,10 @@ import "github.com/AlonaBot/AlonaBot/sdk/errcode"
 自己的代码里要返回带错误码的错误（比如在[服务](../advanced/services.md)的 Handler 里）：
 
 ```go
+if in.City == "" {
+    return out, errcode.InvalidArgument.Errorf("invalid city %q", in.City)
+}
 return out, errcode.NotFound.New("city not found")
-return out, errcode.InvalidArgument.Errorf("invalid city %q", in.City)
 ```
 
 错误信息用英文，不要包含密钥。

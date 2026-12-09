@@ -5,9 +5,11 @@ description: Connect a plugin under development to a real Telegram bot.
 
 Run the todo plugin with a configured Telegram account to test real messages while retaining hot reload.
 
+To test a platform from your own Go program, see [Embedding and standalone operation](../tutorial/embedded.md).
+
 ## CLI setup
 
-Install the [development CLI](../quick-start.md) and Go 1.27.1. Put the `alonabot-adapter-telegram` source next to the todo project and use SDK `v0.6.0-dev.0` to match the CLI.
+Install the [CLI](../quick-start.md) and Go 1.27.1. Put the Telegram Adapter `v0.5.0` source next to the todo project. Use SDK `v0.6.0` in your todo plugin.
 
 Run from the todo project directory and keep using its `./data` directory.
 
@@ -64,7 +66,7 @@ Configure a proxy in `core_config.json` and let the account use it:
 
 ## 4. Set yourself as an administrator
 
-Commands gated by `sdk.Admin` require the sender's Telegram user ID. If you use the Builtin plugin to look it up with `/whoami`, load a Builtin build prepared with the same SDK. The ID looks like this:
+Commands gated by `permission.Admin` require the sender's Telegram user ID. If you use the Builtin plugin to look it up with `/whoami`, load a Builtin build prepared with the same SDK. The ID looks like this:
 
 ```text
 telegram:123456789

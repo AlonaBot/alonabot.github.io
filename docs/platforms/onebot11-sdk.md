@@ -7,6 +7,12 @@ description: 在插件中使用 OneBot 11 权限、事件和平台客户端。
 
 ## 平台包
 
+在插件工程中添加 OneBot 11 Adapter `v0.5.0` 的依赖。
+
+```sh
+go get github.com/AlonaBot/alonabot-adapter-onebot11@v0.5.0 github.com/AlonaBot/AlonaBot@v0.6.0
+```
+
 | 包 | 用途 |
 | --- | --- |
 | `perm` | 群主、群管理员与好友权限 |
@@ -19,12 +25,13 @@ description: 在插件中使用 OneBot 11 权限、事件和平台客户端。
 ```go
 import (
     "github.com/AlonaBot/AlonaBot/sdk"
+    "github.com/AlonaBot/AlonaBot/sdk/permission"
     "github.com/AlonaBot/alonabot-adapter-onebot11/perm"
 )
 
 func New() *sdk.Plugin {
     p := sdk.NewPlugin()
-    p.Command("owner").Permission(sdk.PermissionName(perm.GroupOwner)).
+    p.Command("owner").Permission(permission.PermissionName(perm.GroupOwner)).
         Handle(func(c *sdk.CommandContext) error { return c.Reply("You own this group.") })
     return p
 }

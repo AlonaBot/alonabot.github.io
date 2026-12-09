@@ -9,7 +9,7 @@ This example uses a timer to demonstrate event delivery and sending. Replace it 
 
 ## Create a project
 
-Use the [development CLI](../quick-start.md) to create the project outside any existing Go module.
+Use the [CLI](../quick-start.md) to create the project outside any existing Go module.
 
 ```sh
 alonabot init alonabot-adapter-demo --role adapter --adapter-id demo
@@ -25,7 +25,7 @@ The `alonabot-adapter-demo/` project contains:
 | `adapter_config_schema.json` | Account configuration fields |
 | `go.mod` | Go module and dependencies |
 
-`--adapter-id demo` sets the platform identifier. User and session identifiers use this prefix, such as `demo:alice`.
+`--adapter-id demo` sets the platform ID. A user identity looks like `demo:alice`. A session SID starts with the account instance, as in `one:private:alice`.
 
 ## Adapter and Instance interfaces
 
@@ -120,7 +120,7 @@ func (i *instance) receive(ctx context.Context, core adapter.Core) {
 			AdapterID:         adapterID,
 			AdapterInstanceID: i.id,
 			AccountID:         i.id,
-			Session:           message.SID(adapterID, "alice", ""),
+			Session:           message.SID(i.id, message.ChatPrivate, "alice", ""),
 			ChatType:          message.ChatPrivate,
 			Actor:             &message.Actor{ExternalUserID: "alice", AdapterInstanceID: i.id},
 			Message:           &message.PlatformMessage{PlatformMessageID: id, Chain: chain},
@@ -141,7 +141,7 @@ func (i *instance) Account() adapter.Account {
 func (i *instance) SendText(_ context.Context, to string, segment message.TextSegment) (*message.SendResult, *errcode.Error) {
 	slog.Info("send", "to", to, "text", (message.Chain{segment}).Text())
 	id := fmt.Sprint(i.sequence.Add(1))
-	receipt := adapter.NewReceipt(to, i.id)
+	receipt := adapter.NewReceipt(to)
 	receipt.Add(message.PartResult{
 		SegmentIndexes:     []uint32{0},
 		Status:             message.PartAccepted,
@@ -191,10 +191,12 @@ alonabot run . ../alonabot-plugin-hello
 Every 10 seconds the log shows:
 
 ```text
-send to=demo:alice text=Hello AlonaBot
+private alice ← Hello AlonaBot
 ```
 
 Call flow: Adapter delivers `/hello` → Core routes it to the plugin → plugin replies → Core calls the instance’s `SendText`.
+
+To run the adapter on its own or register it with an in-process Core, see [Embedding and standalone operation](../tutorial/embedded.md).
 
 ## Debug third-party source
 
@@ -225,7 +227,7 @@ Convert inbound messages to `message.Event` with these fields:
 | --- | --- |
 | `ID` | Event identifier, unique within the account |
 | `Type` | Event type; `message.created` for a new message |
-| `Session` | Construct with `message.SID(adapterID, sessionID, topicID)` |
+| `Session` | Construct with `message.SID(instanceID, chatType, sessionID, topicID)` |
 | `ChatType` | `message.ChatPrivate`, `message.ChatGroup`, or `message.ChatChannel` |
 | `Actor.ExternalUserID` | Sender's platform user ID |
 | `Payload` | Event data; `ToMe` indicates a private message, mention, or reply to the bot |
@@ -264,15 +266,10 @@ Stop reception and wait for receiving goroutines before returning. All `core.Del
 Platforms often number messages sequentially. Persist the last position as a cursor to resume after restarting:
 
 ```go
-// Include the current reception position
-core.Deliver(ctx, event, []byte(strconv.FormatInt(update.ID, 10)))
-
-// Retrieve it from req.Cursor on the next startup
-func (demo) Start(ctx context.Context, req adapter.StartRequest, core adapter.Core) (*instance, error) {
-	offset, _ := strconv.ParseInt(string(req.Cursor), 10, 64)
-	// Receive updates after offset
-}
+accepted, err := core.Deliver(ctx, event, []byte(strconv.FormatInt(updateID, 10)))
 ```
+
+Read the saved position from `req.Cursor` at the next start.
 
 Choose the cursor format yourself; Core stores it. Pass `nil` when unnecessary.
 
@@ -284,11 +281,11 @@ For a permanent runtime disconnection, such as a revoked token, call `core.Repor
 
 ## Platform permissions
 
-Define permissions such as `demo.group_owner` with `permission.Define`, register them with `Registry.Permissions`, and include verified permissions in `Actor.Permissions`. Export the definitions from a shared package for plugin authors.
+Define permissions such as `demo.group_owner` with `permission.Platform`, register them with `Registry.Permissions`, and include verified permissions in `Actor.Permissions`. Export the definitions from a shared package for plugin authors.
 
 ## Platform-specific events and segments
 
-Declare extensions in a shared package with `event.Define[T](name, version)` and `message.DefineExtension[T](name, version)`. Register events with `Registry.Events`. Bind an extension to the instance sender with `Registry.Messages(adapter.Handle(definition, (*instance).SendExtension))`. The SDK derives the Schema from the payload type. Plugins can subscribe using the event definition’s `Subscription()` and send the segment with the extension definition’s `Segment(payload)`.
+Declare extensions in a shared package with `event.Event[T](name, version)` and `message.ExtensionFormat[T](name, version)`. Register events with `Registry.Events`. Bind an extension to the instance sender with `Registry.Messages(adapter.Handle(definition, (*instance).SendExtension))`. The SDK derives the Schema from the payload type. Plugins can subscribe using `p.On(definition)` and send the segment with the extension definition’s `Segment(payload)`.
 
 ## Platform command menus
 
@@ -305,12 +302,7 @@ Implement `adapter.HTTPRegistrar` on the Adapter value and import `sdk/web`. The
 
 ```go
 func (demo) RegisterHTTP(routes web.Registrar) {
-	web.Register(routes, web.Route{
-		Method:  http.MethodPost,
-		Path:    "/webhook",
-		Auth:    web.AuthPlatformToken,
-		Handler: http.HandlerFunc(handleWebhook),
-	})
+	routes.HTTP(http.MethodPost, "/webhook").Auth(web.AuthPlatformToken).Handle(http.HandlerFunc(handleWebhook))
 }
 ```
 
@@ -320,7 +312,7 @@ The route is `<base_url>/plugins/<component-ID>/webhook`. The public `web.AuthPl
 
 Use `net/http/httptest` to simulate platform APIs. Connect the Adapter to it to test disconnections, timeouts, and error responses.
 
-Use `plugintest.Adapter("demo", ...)` to test a plugin with your platform identifier and permission declarations.
+Use `plugintest.New(t).Plugin(p).Adapter("demo", definitions...).Start()` to test a plugin with your platform identifier and permission declarations.
 
 ## Publish
 
@@ -331,13 +323,7 @@ Follow [Packaging and publishing](../advanced/publish.md). Prefix the component 
 Provide QR sign-in, authorization, or token validation through an Adapter account page. WebUI opens it when adding or editing an account. Add the route in the same `RegisterHTTP` method:
 
 ```go
-web.Register(routes, web.Route{
-	Method:      http.MethodGet,
-	Path:        "/account/",
-	PageTitle:   "Connect account",
-	PagePurpose: web.PageInstanceConfig,
-	Handler:     http.HandlerFunc(serveAccountPage),
-})
+routes.HTTP(http.MethodGet, "/account/").PageTitle("Connect account").PagePurpose(web.PageInstanceConfig).Handle(http.HandlerFunc(serveAccountPage))
 ```
 
 WebUI injects the shared scripts. `AlonaBot.getConfigContext()` returns creation or editing mode, account ID, and current configuration. Submit a patch with `AlonaBot.completeConfig({patch})`.
@@ -363,7 +349,7 @@ alonabot adapter instance list
 alonabot adapter actions main
 ```
 
-Query account operations and input schemas, then invoke `alonabot adapter call main <operation> --params '{}'`. Go tools can access the same management API through `sdk/debug`.
+Query account operations and input schemas, then use `alonabot adapter call main <operation> --params '{}'` for account operations or `alonabot adapter call <operation> --to <SID> --params '{}'` for chat operations. Go tools can access the same management API through `sdk/debug`.
 
 ## Declare message formats
 

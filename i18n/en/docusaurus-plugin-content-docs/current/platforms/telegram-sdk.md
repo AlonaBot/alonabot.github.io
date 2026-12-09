@@ -7,6 +7,12 @@ For account setup, see [Telegram](telegram.md). Use the AlonaBot SDK for common 
 
 ## Import platform packages
 
+Add Telegram Adapter `v0.5.0` to your plugin module.
+
+```sh
+go get github.com/AlonaBot/alonabot-adapter-telegram@v0.5.0 github.com/AlonaBot/AlonaBot@v0.6.0
+```
+
 | Package | Purpose |
 | --- | --- |
 | `github.com/AlonaBot/alonabot-adapter-telegram/perm` | Group owner and administrator permissions |
@@ -18,18 +24,19 @@ For account setup, see [Telegram](telegram.md). Use the AlonaBot SDK for common 
 ```go
 import (
     "github.com/AlonaBot/AlonaBot/sdk"
+    "github.com/AlonaBot/AlonaBot/sdk/permission"
     "github.com/AlonaBot/alonabot-adapter-telegram/perm"
 )
 
 func New() *sdk.Plugin {
     p := sdk.NewPlugin()
-    p.Command("owner").Permission(sdk.PermissionName(perm.ChatOwner)).
+    p.Command("owner").Permission(permission.PermissionName(perm.ChatOwner)).
         Handle(func(c *sdk.CommandContext) error { return c.Reply("You own this chat.") })
     return p
 }
 ```
 
-`perm.ChatOwner` represents a group owner, and `perm.ChatAdmin` a group administrator. Use `sdk.ChatAdmin` for platform-independent group administration.
+`perm.ChatOwner` represents a group owner, and `perm.ChatAdmin` a group administrator. Use `permission.ChatAdmin` for platform-independent group administration.
 
 ## Query chat information
 
@@ -48,7 +55,7 @@ func chatInfo(c *sdk.CommandContext) error {
 }
 ```
 
-The same package provides member management, pinning, and reactions. Message actions take a message handle that determines the account. Use `sdk.Via` to select an instance for background sends or multi-account operations.
+The same package provides member management, pinning, and reactions. Message actions take a message handle that determines the account. Pass a SID containing the instance name to chat actions, or the instance name itself to account actions.
 
 ## Query account operations
 

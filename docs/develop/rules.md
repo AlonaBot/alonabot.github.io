@@ -33,11 +33,11 @@ description: 发布插件前要对照的要求。
 
 ## 日志
 
-- 用 `log/slog` 或 `c.Logger()`。
+- 处理函数里用 `slog.Info` 等普通写法，日志会自动归到当前调用。自己启动的协程里用事先取出的 `c.Logger()`，见[日志](../tutorial/messages.md#日志)。
 - **不要往标准输出写任何内容**（`fmt.Println`、`print`）。标准输出被框架占用，往里写会让插件出错。
 - 日志用英文。
 - 不记录密钥、token、完整的配置、带密码的连接地址。
-- 插件自己的数据损坏、无法继续运行时，用 `slog.Log(ctx, sdk.LevelCritical, "component data is corrupt", "error", err)` 记一条 CRITICAL，提醒机器人主人立即处理。
+- 插件自己的数据损坏、无法继续运行时，用 `slog.Log(context.Background(), sdk.LevelCritical, "component data is corrupt", "error", err)` 记一条 CRITICAL，提醒机器人主人立即处理。
 
 ## 文字
 

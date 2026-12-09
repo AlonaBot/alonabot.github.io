@@ -58,11 +58,11 @@ alonabot-plugin-todo/
 
 ### Read assets from the plugin
 
-Pass the current `ctx` from a Handler or from a lifecycle callback once the Session is ready. Use the standard library’s `os` and `path/filepath` packages to read the file relative to `sdk.PackageDir(ctx)`.
+Pass the current `ctx` from a Handler or from a lifecycle callback once the Session is ready. Use the standard library’s `os` and `path/filepath` packages to read the file relative to `component.PackageDir(ctx)`.
 
 ```go
 func readMenuFont(ctx context.Context, fallbackRoot string) ([]byte, error) {
-    root := sdk.PackageDir(ctx)
+    root := component.PackageDir(ctx)
     if root == "" {
         root = fallbackRoot
     }
@@ -72,9 +72,9 @@ func readMenuFont(ctx context.Context, fallbackRoot string) ([]byte, error) {
 
 - **Installed plugins** use the current package root.
 - **`alonabot run`, `alonabot test`, and `plugintest`** use the plugin project directory.
-- **Core embedded directly as a library** returns an empty string. Have the host pass the directory containing `assets/` as `fallbackRoot`.
+- **Core embedded directly as a library** uses the Core-managed package directory when supplied with `Metadata.Assets` or `component.FromFS`. If you supply no assets, pass a directory containing `assets/` as `fallbackRoot` from the host.
 
-Packaged files follow the component version. Write persistent files your plugin creates at runtime to [`sdk.PluginDataDir(ctx)`](../tutorial/storage.md) so they remain available after a restart.
+Packaged files follow the component version. Write persistent files your plugin creates at runtime to [`component.DataDir(ctx)`](../tutorial/storage.md) so they remain available after a restart.
 
 ## Component icon
 

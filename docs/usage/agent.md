@@ -3,7 +3,7 @@ title: AI 对话（Agent）
 description: 让机器人用大模型聊天，并让其他插件共用模型。
 ---
 
-Agent 是官方的 AI 对话组件。Docker Compose 已预装；使用归档或安装脚本时，先按[安装官方组件](install.md#安装官方组件)安装。它做两件事：
+Agent `v0.5.0` 是官方的 AI 对话组件。Docker Compose 已预装；使用归档或安装脚本时，先按[安装官方组件](install.md#安装官方组件)安装。它做两件事：
 
 - 让用户和大模型聊天，对话中可以调用插件提供的工具。
 - 让其他插件[调用大模型](../advanced/llm.md)，不用各自配置密钥。

@@ -11,9 +11,11 @@ Adapters handle platform connections and message conversion. Plugins use the uni
 | OneBot 11 | alonabot-adapter-onebot11 | [WebSocket and access token](onebot11.md) |
 | Custom | Build an Adapter or install a community component | [Build an Adapter](../develop/adapter.md) |
 
+To receive or send messages directly, see [Running an adapter on its own](../tutorial/standalone-adapter.md).
+
 ## Local development
 
-Use terminal chat with `alonabot run` to test a plugin. Enter `#number` to click a button. Edits appear as new lines marked `(edited)`.
+Run `alonabot run` in a terminal with no platform accounts configured to open terminal chat. Use `--console` to enable it explicitly. Enter `#number` to click a button. Edits appear as new lines marked `(edited)`.
 
 ## Query account capabilities
 

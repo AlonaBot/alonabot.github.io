@@ -7,7 +7,7 @@ description: 模拟平台返回、检查 Adapter 调用、多账号并行、可�
 
 ## 模拟平台的返回
 
-`plugintest.Operations` 设置测试 Adapter 怎样响应发送、编辑、平台动作、撤回、读取合并转发和命令菜单：
+`Operations` 设置测试 Adapter 怎样响应发送、编辑、平台动作、撤回、读取合并转发和命令菜单：
 
 ```go
 behavior := plugintest.Behavior{
@@ -15,7 +15,7 @@ behavior := plugintest.Behavior{
 		return call.SendResult, errcode.Unavailable.New("platform accepted the message with a warning")
 	},
 }
-h := plugintest.Start(t, plugintest.Plugin(New()), plugintest.Operations(behavior))
+h := plugintest.New(t).Plugin(New()).Operations(behavior).Start()
 ```
 
 `call.SendResult` 是缺省的成功回执，可以改成部分成功、失败或结果未知后返回。多个账号时，各自写在 `InstanceConfig.Behavior` 里。已经声明但没有设置回调的平台动作返回 `UNSUPPORTED`。
@@ -41,12 +41,15 @@ if d.Phase != plugintest.PhaseArguments || errcode.Of(d.Err) != errcode.InvalidA
 
 ## 图片和文件
 
-用 `h.Fixture` 准备一个平台文件，再注入引用它的消息；`result.Sends[i].Media` 保存 Adapter 实际取到的字节，可以直接比较：
+假设插件的 `/copy` 命令会读取并原样发回附件。用 `h.Fixture` 准备平台文件，再注入引用它的消息。`result.Sends[i].Media` 保存 Adapter 实际取到的字节，可以直接比较：
 
 ```go
 source := h.Fixture(plugintest.InstanceID, "pixel", plugintest.Media{Data: pngBytes, MIME: "image/png"})
 result := h.Message(plugintest.Private(alice.ID), alice,
-	message.Chain{message.Text("copy"), message.File(source, "input.png")})
+	message.Chain{message.Text("/copy"), message.File(source, "input.png")})
+if len(result.Sends) != 1 {
+    t.Fatalf("expected one media reply: %+v", result)
+}
 sent := result.Sends[0]
 // sent.Media 按消息链顺序保存 Adapter 实际取到的内容：Data、MIME、Filename
 ```
@@ -54,11 +57,11 @@ sent := result.Sends[0]
 ## 多个账号与并行注入
 
 ```go
-h := plugintest.Start(t, plugintest.Plugin(p),
-	plugintest.Instance(plugintest.InstanceConfig{AdapterID: "first", InstanceID: "one", AccountID: "bot1"}),
-	plugintest.Instance(plugintest.InstanceConfig{AdapterID: "first", InstanceID: "two", AccountID: "bot2"}),
-	plugintest.DefaultInstance("first", "one"),
-	plugintest.AllowedInstances(p, "one"))
+h := plugintest.New(t).Plugin(p).
+	Instance(plugintest.InstanceConfig{AdapterID: "first", InstanceID: "one", AccountID: "bot1"}).
+	Instance(plugintest.InstanceConfig{AdapterID: "first", InstanceID: "two", AccountID: "bot2"}).
+	DefaultInstance("first", "one").
+	AllowedInstances(p, "one").Start()
 first := h.Submit(plugintest.Private("alice").OnInstance("one"), alice, message.Text("/ping"))
 second := h.Submit(plugintest.Private("bob").OnInstance("two"), bob, message.Text("/ping"))
 for _, pending := range []*plugintest.Pending{first, second} {
@@ -70,25 +73,29 @@ for _, pending := range []*plugintest.Pending{first, second} {
 }
 ```
 
-- `plugintest.Instance` 列出的账号替换缺省的测试账号；`OnInstance` 选择消息来自哪个账号，`DefaultInstance` 选择主动发送时用哪个账号。
+- `Instance` 列出的账号替换缺省的测试账号；`OnInstance` 选择消息来自哪个账号，`DefaultInstance` 为未指定实例的后台平台账号操作选择默认实例。主动发送使用目标 SID 中的实例。
 - `AllowedInstances(p, ...)` 限制插件能用哪些账号主动发送，`AdminOn(平台, 用户)` 指定平台管理员。
 - `h.Text`、`h.Message` 会等到这次处理结束，需要并行注入时用 `h.Submit`，再分别 `Wait`。
 
 ## 后台发送
 
-不属于某次注入的发送（后台协程、定时任务）用 `h.Background()` 读取，`h.WaitBackground(ctx, n)` 等到有 n 条。每条记录只返回一次。
+不属于某次注入的发送（后台协程、定时任务）用 `h.TakeBackgroundSends()` 读取，`h.WaitBackgroundSends(ctx, n)` 等到有 n 条。每条记录只返回一次。
 
 ## 可推进的时钟
 
 ```go
 clock := plugintest.NewClock(time.Date(2040, 1, 1, 0, 0, 0, 0, time.UTC))
 t.Cleanup(clock.Close)
-h := plugintest.Start(t, plugintest.Plugin(p), plugintest.WithClock(clock))
+h := plugintest.New(t).Plugin(p).WithClock(clock).Start()
+// 推进到已登记的 Every 任务第一次触发的时间。
 clock.Advance(time.Minute)
-records, err := h.WaitBackground(t.Context(), 1)
+records, err := h.WaitBackgroundSends(t.Context(), 1)
+if err != nil {
+	t.Fatal(err)
+}
 ```
 
-定时任务、`task.At/Every`、延续调用的期限和 `c.Wait` 都使用这个时钟。创建绝对时间的任务时用 `clock.Now()`。
+定时任务、动态任务、延续调用的期限和 `c.Wait` 都使用这个时钟。创建绝对时间的任务时用 `clock.Now()`。
 
 ## 测试运行中的 Core
 
@@ -107,6 +114,10 @@ if err != nil {
 }
 defer conn.Close()
 result, err := conn.Text(t.Context(), plugintest.Private("987654"), plugintest.User{ID: "987654"}, "/ping")
+if err != nil {
+	t.Fatal(err)
+}
+result.RequireReply(t, "pong")
 ```
 
 注入的消息照常经过命令匹配和权限检查，回复会真的发到平台上。`conn.Client` 还可以列出和调用这个 Adapter 的平台动作。

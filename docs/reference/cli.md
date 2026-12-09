@@ -71,7 +71,10 @@ alonabot check [目录]
 alonabot build [目录]
 ```
 
-从源码生成组件入口、类型 Schema、配置与翻译资源，再编译到工程的 `bin/`。使用与项目 SDK 配套的 CLI。
+使用与工程 SDK 配套的 CLI。
+
+- 目录含 `plugin.yaml` 时，生成组件入口与资源后编译到工程的 `bin/`。
+- 目录中没有 `plugin.yaml` 时，CLI 将直接导入 `embedded` 的 `main` 包识别为库模式应用，扫描依赖中含 `plugin.yaml` 的组件，输出 `bin/<目录名>`。也可以用普通 `go build` 编译应用，见[嵌入与独立运行](../tutorial/embedded.md)。
 
 | 参数 | 含义 |
 | --- | --- |
@@ -107,7 +110,7 @@ alonabot pack [目录]
 
 ## 管理
 
-下面的命令连接正在运行的 Core，会从所选数据目录自动读取持久管理凭据。远程管理可设置环境变量 `ALONABOT_ADMIN_TOKEN`，或者加 `--token-file <文件>`。Core 不在缺省地址时加 `--admin-url <地址>`。
+在运行 Core 的主机或容器中执行以下命令。`--data-dir` 指定读取 `core_config.json` 和 `admin_token` 的目录。CLI 使用配置中的 `base_url` 设置请求 Host，缺省连接配置中的 `listen`。需要指定连接地址时，加 `--admin-url` 并填回环 URL。嵌入模式的示例见[开启 WebUI](../tutorial/embedded.md#开启-webui)。
 
 ### 组件
 
@@ -121,12 +124,12 @@ alonabot pack [目录]
 | `alonabot reload <ID>` | 让修改过的配置生效 |
 | `alonabot update <ID>` | 更新到最新版本 |
 | `alonabot rollback <ID> <代次ID>` | 恢复指定代次的程序、配置和数据库 |
-| `alonabot pin <ID>` | 固定版本，之后 `update` 只接受这个版本 |
+| `alonabot pin <ID> <版本>` | 固定版本，之后 `update` 只接受这个版本 |
 | `alonabot uninstall <ID>` | 卸载 |
 
 | 参数 | 用于 | 含义 |
 | --- | --- | --- |
-| `--yes` | 全部 | 确认执行。不加时只列出会受影响的内容 |
+| `--yes` | `install`、`disable`、`uninstall`、`update`、`rollback` | 确认执行。不加时只列出会受影响的内容 |
 | `--replace` | `install` | 替换已安装的同类组件（Agent、WebUI 各只能有一个） |
 | `--purge-data` | `uninstall` | 同时删除数据 |
 | `--purge` | `uninstall` | 同时删除数据和配置 |
@@ -148,7 +151,8 @@ alonabot pack [目录]
 | `alonabot adapter instance delete <账号名>` | 删除 |
 | `alonabot adapter instance list` | 查看账号及运行状态 |
 | `alonabot adapter actions <账号名> [操作]` | 查询实时操作与输入 Schema |
-| `alonabot adapter call <账号名> <操作> --params '{}'` | 调用操作 |
+| `alonabot adapter call <账号名> <操作> --params '{}'` | 调用账号操作 |
+| `alonabot adapter call <操作> --to <SID> --params '{}'` | 调用会话操作 |
 
 ### 配置文件
 
@@ -160,8 +164,8 @@ alonabot pack [目录]
 | `alonabot profile create <名字> [--from ID]` | 新建，`--from` 复制已有的 |
 | `alonabot profile rename <ID> <名字>` | 改名 |
 | `alonabot profile delete <ID>` | 删除 |
-| `alonabot profile assign <ID> <账号名> [会话]` | 让一个账号或一个会话使用它 |
-| `alonabot profile unassign <账号名> [会话]` | 取消 |
+| `alonabot profile assign <ID> <实例名或SID>` | 让账号或会话使用此配置文件 |
+| `alonabot profile unassign <实例名或SID>` | 取消指派 |
 | `alonabot profile set <ID> <插件ID> <配置项> <JSON值>` | 设置这个配置文件里的值 |
 | `alonabot profile unset <ID> <插件ID> <配置项>` | 恢复为基础值 |
 

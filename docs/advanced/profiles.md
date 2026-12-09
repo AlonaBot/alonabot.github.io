@@ -37,7 +37,7 @@ alonabot profile list
 alonabot profile set <ID> alonabot-plugin-todo limit 50
 
 # 让机器人账号 main 所在的某个群使用它
-alonabot profile assign <ID> main 'telegram:-100123456'
+alonabot profile assign <ID> 'main:group:-100123456'
 ```
 
 之后那个群里每人最多 50 条，其他群仍然是 20 条。
@@ -47,6 +47,8 @@ alonabot profile assign <ID> main 'telegram:-100123456'
 1. 单独指定给这个会话的。
 2. 指定给这个机器人账号的。
 3. `default`。
+
+在 `default` 上设置的工具与操作策略就是全局覆盖；其他 profile 可以保存各自的覆盖。
 
 ## 哪些配置项适合标记
 
@@ -82,7 +84,7 @@ alonabot profile assign <ID> main 'telegram:-100123456'
 | 模式 | 作用 |
 | --- | --- |
 | 全部 | 所有会话可用 |
-| 只允许所选会话 | 仅列表内的账号与完整会话 ID 可用 |
+| 只允许所选会话 | 仅列表中的完整会话 SID 可用 |
 | 屏蔽所选会话 | 拒绝列表内的会话 |
 
-规则同时应用于命令、Agent、事件与发送。话题使用完整会话 ID，分别配置。
+规则同时应用于命令、Agent、事件与发送。会话列表按完整 SID 匹配，话题用带 `#话题ID` 的 SID 单独配置。

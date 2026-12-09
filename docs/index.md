@@ -6,7 +6,7 @@ description: 部署机器人、开发 Go 插件、接入平台与 AI。
 
 AlonaBot 是轻量级、跨平台的 Go 聊天机器人框架。通过独立组件接入聊天平台、扩展业务和 AI 能力。
 
-开发示例使用 [`v0.6.0-dev.0` 源码锚点](quick-start.md)。部署稳定版请看 [稳定版安装指南](usage/install.md)。
+本站适用于 AlonaBot `v0.6.0`。部署机器人见[安装指南](usage/install.md)，编写插件见[快速上手](quick-start.md)。
 
 ## 选择入口
 

@@ -12,7 +12,7 @@ import MessageJourney from "@site/src/components/MessageJourney";
 
 <div className="doc-diagram-scroll"><ArchitectureDiagram className="doc-diagram" /></div>
 
-- **Core 负责消息路由。** 所有消息都经过它。
+- **Core 负责托管账号的消息路由。**
 - **Native 组件缺省以独立进程运行**，由 Core 启动；组件之间的调用经过 Core。同进程用法见下文。
 - **WebUI 提供管理页面与可选的后台进程**，由 Core 提供，通过 Core 的管理接口工作。
 
@@ -54,44 +54,6 @@ import MessageJourney from "@site/src/components/MessageJourney";
 
 ## 同进程模式
 
-除了上面的多进程方式，Core 和组件也可以放在同一个 Go 程序里运行。[`plugintest`](../tutorial/testing.md) 就是这样工作的，所以测试启动很快。终端对话用的那个 Adapter 也是这样装进 `alonabot` 里的。
+`alonabot run` 将开发组件作为独立进程启动。通过 `embedded.New()` 登记的组件和 Core 在同一个 Go 进程中运行，`plugintest` 也在进程内加载插件。两种运行入口都可启用终端对话。数据目录里安装的原生组件由 Core 作为独立进程启动。
 
-你也可以在自己的 `main.go` 里这样做，把机器人嵌入别的程序：
-
-```go
-package main
-
-import (
-	"log"
-
-	"github.com/AlonaBot/AlonaBot/embedded"
-	todo "example.com/alonabot-plugin-todo"
-)
-
-func main() {
-	if err := embedded.Run(
-		embedded.DataDir("./data"),
-		embedded.Plugin(todo.New()),
-	); err != nil {
-		log.Fatal(err)
-	}
-}
-```
-
-用配套的 `alonabot build` 生成并绑定组件资源，再编译程序。CLI 根据入口中的 `embedded` 导入识别库模式，并从组件源码收集 Schema、配置声明和语言文件。
-
-同进程模式下一个插件崩溃会带着整个程序退出，也没有自动重新加载，所以只适合测试、调试和嵌入。
-
-需要在启动后继续做别的事时，用 `embedded.Start` 取得 `*embedded.Core`，再调用 `Wait`；传入的 `ctx` 取消（比如收到 SIGTERM）后，所有组件在停止预算（缺省 10 秒）内停止：
-
-```go
-core, err := embedded.Start(ctx, embedded.DataDir(dir), embedded.Plugin(todo.New()))
-if err != nil {
-	return err
-}
-return core.Wait()
-```
-
-可用的选项有 `Plugin`、`Adapter`、`WebUI`、`DataDir`、`Args`、`Listen`、`LogLevel`、`LogFormat`。`alonabot build <main 所在目录>` 会扫描依赖里的组件（包括模块缓存中的第三方组件），输出 `<目录>/bin/<目录名>`。
-
-改了代码或资源后要重新 `alonabot build` 并重启程序。Handler 里的 panic 会被捕获并返回 `INTERNAL`；其他地方未捕获的 panic 会让整个程序退出。这样运行的组件不能在 WebUI 里更新、回退或卸载。
+用 [嵌入与独立运行](../tutorial/embedded.md) 在 `main` 里启动机器人，或让现有 Go 应用管理 Core 的生命周期。随宿主编译的组件由宿主更新。

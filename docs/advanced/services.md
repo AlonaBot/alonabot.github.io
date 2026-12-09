@@ -3,7 +3,7 @@ title: 插件之间协作
 description: 一个插件调用另一个插件的功能，或者广播通知。
 ---
 
-每个插件是独立的程序，不能直接调用对方的函数。协作有两种方式：
+Core 可以在独立进程中启动插件，也可以在同一个 Go 进程中加载插件。插件通过以下接口协作：
 
 | 方式 | 适合 | 特点 |
 | --- | --- | --- |
@@ -49,12 +49,13 @@ import (
 	"example.com/alonabot-plugin-weather/api"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/component"
 	"github.com/AlonaBot/AlonaBot/sdk/rpc"
 )
 
 func New() *sdk.Plugin {
-	p := sdk.NewPlugin()
-	rpc.Register(p, api.Query).Access(rpc.AccessPublic).
+	p := sdk.NewPlugin(component.Metadata{ID: "alonabot-plugin-weather"})
+	p.RPC(api.Query).Access(rpc.AccessPublic).
 		Handle(func(c *sdk.RPCContext, in api.QueryIn) (api.QueryOut, error) {
 			return api.QueryOut{Summary: "Sunny in " + in.City}, nil
 		})
@@ -75,7 +76,7 @@ import (
 
 func New() *sdk.Plugin {
 	p := sdk.NewPlugin()
-	p.Command("weather").Handle(func(c *sdk.CommandContext, city string) error {
+	p.Command("weather").Args("city").Handle(func(c *sdk.CommandContext, city string) error {
 		out, err := api.Query.Call(c, api.QueryIn{City: city})
 		if err != nil {
 			return err
@@ -114,11 +115,15 @@ Sunny in Tokyo
 	if errcode.Of(err) == errcode.Unavailable || errcode.Of(err) == errcode.NotFound {
 		return c.Reply("Weather is not available.")
 	}
+	if err != nil {
+		return err
+	}
+	return c.Reply(out.Summary)
 ```
 
 ### 流式 RPC 与发现
 
-用 `rpc.StreamJSON[In, Delta, Out]` 声明增量输出，通过 `rpc.RegisterStream` 登记。Handler 接收 `*sdk.RPCContext`、输入及 `func(Delta) error` 回调。回调报错时返回该错误，停止发送增量。调用方给 `Call` 传入增量回调，流结束后取得最终结果和错误。用 `rpc.Discover(c, rpc.Filter{...})` 按 Schema ID 和版本发现当前调用方可访问的 RPC，查询时不会唤醒提供方。
+用 `rpc.StreamJSON[In, Delta, Out]` 声明增量输出，通过 `p.RPCStream(stream)` 登记。Handler 接收 `*sdk.RPCContext`、输入及 `func(Delta) error` 回调。回调报错时返回该错误，停止发送增量。调用方给 `Call` 传入增量回调，流结束后取得最终结果和错误。用 `rpc.Discover(c, rpc.Filter{...})` 按 Schema ID 和版本发现当前调用方可访问的 RPC，查询时不会唤醒提供方。
 
 ## 广播
 
@@ -134,7 +139,7 @@ type ItemDone struct {
 	Text string `json:"text"`
 }
 
-var Done = pubsub.Define[ItemDone]("alonabot-plugin-todo/done")
+var Done = pubsub.Topic[ItemDone]("alonabot-plugin-todo/done")
 ```
 
 ```go title="alonabot-plugin-todo/plugin.go"
@@ -150,17 +155,16 @@ var Done = pubsub.Define[ItemDone]("alonabot-plugin-todo/done")
 ```go
 import (
 	"example.com/alonabot-plugin-todo/api"
-
-	"github.com/AlonaBot/AlonaBot/sdk/pubsub"
+	"github.com/AlonaBot/AlonaBot/sdk"
 )
 
-	pubsub.Subscribe(p, api.Done).Handle(func(c *sdk.SubscriptionContext, e api.ItemDone) error {
+	p.Subscribe(api.Done).Handle(func(c *sdk.SubscriptionContext, e api.ItemDone) error {
 		c.Logger().Info("item done", "user", e.User)
 		return nil
 	})
 ```
 
-订阅的回调按顺序一个一个执行，里面不要做耗时的事，积压会占用插件的接收预算，连命令都会被拒绝。回调里没有用户和默认会话，发消息时用 `sdk.Send(ctx, 会话, 内容)` 或 `sdk.SendText(ctx, 会话, 文本)` 写明会话。
+订阅回调按登记顺序执行。把耗时操作移出回调，避免积压占用插件的接收预算。
 
 ### 广播不保证送达
 
@@ -170,26 +174,19 @@ import (
 
 ## 注册 AI 工具
 
-在天气插件的 `New` 函数里注册工具，[Agent](../usage/agent.md) 就能在对话中查询天气。其他插件需要通过类型化 RPC 查询时，另用 `rpc.Register` 登记。两个 Handler 可以复用同一个查询函数。
+在天气插件的 `New` 函数里注册工具，[Agent](../usage/agent.md) 就能在对话中查询天气。其他插件需要通过类型化 RPC 查询时，另用 `p.RPC(method)` 登记。两个 Handler 可以复用同一个查询函数。
 
 ```go
 import "github.com/AlonaBot/AlonaBot/sdk/tool"
 
-tool.Register(p, tool.Tool[api.QueryIn, api.QueryOut]{
-	Descriptor: tool.Descriptor{
-		Name:          "query",
-		Description:   "Query the weather of a city",
-		DefaultPolicy: tool.DefaultAllow,
-		Effect:        tool.ReadOnly,
-		Access:        tool.AccessPublic,
-	},
-	Handler: func(_ *sdk.ToolContext, in api.QueryIn) (api.QueryOut, error) {
+p.Tool("query").Description("Query the weather of a city").
+	DefaultPolicy(tool.DefaultAllow).Effect(tool.ReadOnly).Access(tool.AccessPublic).
+	Handle(func(_ *sdk.ToolContext, in api.QueryIn) (api.QueryOut, error) {
 		return api.QueryOut{Summary: "Sunny in " + in.City}, nil
-	},
-})
+	})
 ```
 
-工具的完整名称为 `alonabot-plugin-weather/query`（`plugin_id/name`）。`DefaultAllow` 允许直接调用。写入（`tool.Write`）或删除（`tool.Destructive`）数据的工具应使用 `DefaultConfirm`。机器人主人可以在 WebUI 中调整默认策略。
+工具的完整名称为 `alonabot-plugin-weather/query`（`plugin_id/name`）。`DefaultAllow` 允许直接调用。写入（`tool.Write`）或删除（`tool.Destructive`）数据的工具应使用 `DefaultConfirm`。机器人主人可以在 WebUI 中调整默认策略。用 `.Access(tool.AccessAllowlist, "插件ID")` 限制调用方，`.Permission(...)` 检查用户权限，`.Reentrant()` 允许受控重入。每条工具登记以一次 `Handle` 结束，遗漏或重复时启动会报告工具名。
 
 ### 在插件里调用工具
 
@@ -197,7 +194,7 @@ tool.Register(p, tool.Tool[api.QueryIn, api.QueryOut]{
 
 - `tool.List(c)` — 列出当前会话可用的工具，`Effect` 是声明的类别
 - `tool.Invoke(c, "插件ID/工具名", args)` — 调用工具。策略为拒绝时返回 `PERMISSION_DENIED`；需要确认时框架先在当前会话发出带「允许」「拒绝」按钮的确认，拒绝返回 `PERMISSION_DENIED`，超时返回 `DEADLINE_EXCEEDED`
-- `tool.Confirm(c, operation, summary, effect)` — 检查插件操作的策略。缺省为 `allow`，`confirm` 会展示 `summary` 并等待确认，`deny` 返回 `PERMISSION_DENIED`。返回 nil 后再执行操作
+- `tool.Authorize(c, operation, summary, effect)` — 检查插件操作的策略。缺省为 `allow`，`confirm` 会展示 `summary` 并等待确认，`deny` 返回 `PERMISSION_DENIED`。返回 nil 后再执行操作
 
 这三个函数都要在 Handler 或它的延续调用里使用。平台不支持按钮时，需要确认的调用返回 `UNSUPPORTED`。
 
@@ -206,7 +203,7 @@ tool.Register(p, tool.Tool[api.QueryIn, api.QueryOut]{
 例如，在清理已完成待办的 Handler 内先检查 `todo.clear`。`clearCompleted` 是插件自己的删除函数。要每次询问，先在 WebUI 将 `todo.clear` 设为 `confirm`。
 
 ```go
-if err := tool.Confirm(c, "todo.clear", "Clear completed to-do items", tool.Destructive); err != nil {
+if err := tool.Authorize(c, "todo.clear", "Clear completed to-do items", tool.Destructive); err != nil {
     return err
 }
 return clearCompleted(c)
@@ -214,7 +211,7 @@ return clearCompleted(c)
 
 ### 每次操作都请求确认
 
-需要每次取得可信交互用户确认时，使用 `tool.ConfirmRequired(c, operation, summary, effect)`，即使策略为 `allow` 也展示确认。策略为 `deny` 时仍拒绝操作。确认成功后再执行副作用。
+需要每次取得可信交互用户确认时，使用 `tool.RequireConfirmation(c, operation, summary, effect)`，即使策略为 `allow` 也展示确认。策略为 `deny` 时仍拒绝操作。确认成功后再执行副作用。
 
 ## 由管理员管理组件
 
@@ -228,7 +225,7 @@ return clearCompleted(c)
 例如，在 `New` 中注册 `/components`，供 Core 管理员查看组件 ID 与版本。示例使用 `sdk/packages` 和 Go 标准库的 `strings`。
 
 ```go
-p.Command("components").Permission(sdk.Admin).Handle(func(c *sdk.CommandContext) error {
+p.Command("components").Permission(permission.Admin).Handle(func(c *sdk.CommandContext) error {
     installed, err := packages.List(c)
     if err != nil {
         return err
@@ -237,8 +234,8 @@ p.Command("components").Permission(sdk.Admin).Handle(func(c *sdk.CommandContext)
         return c.Reply("No installed components.")
     }
     lines := make([]string, 0, len(installed))
-    for _, component := range installed {
-        lines = append(lines, component.ID+" "+component.Version)
+    for _, item := range installed {
+        lines = append(lines, item.ID+" "+item.Version)
     }
     return c.Reply(strings.Join(lines, "\n"))
 })
@@ -249,8 +246,7 @@ p.Command("components").Permission(sdk.Admin).Handle(func(c *sdk.CommandContext)
 把两个插件都装进同一个测试：
 
 ```go
-h := plugintest.Start(t,
-	plugintest.Plugin(weather.New()),
-	plugintest.Plugin(todo.New()),
-)
+h := plugintest.New(t).Plugin(weather.New()).Plugin(todo.New()).Start()
+alice := plugintest.User{ID: "alice"}
+h.Text(plugintest.Private(alice.ID), alice, "/weather Tokyo").RequireReply(t, "Sunny in Tokyo")
 ```

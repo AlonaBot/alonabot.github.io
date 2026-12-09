@@ -21,7 +21,7 @@ On first local access, copy the displayed token and confirm you have saved it. Y
 | Bot accounts | Add, start, and stop accounts; scan codes or authorize through Adapter pages |
 | Profiles | Assign different settings to groups; see [Profiles](../advanced/profiles.md) |
 | Permissions | Set command access and rename commands |
-| Logs | View and search live logs |
+| Logs | View raw logs live and filter by trace ID |
 | Data | View and edit plugin data |
 | Settings | Core settings |
 
@@ -31,7 +31,7 @@ Use the [CLI](manage.md) to install and manage components without a browser.
 
 ## Edit plugin configuration
 
-Edit the form in plugin details and save. Reload the plugin to apply changes; the interface prompts you.
+Edit the form in plugin details and save it as pending. Select Apply. Core applies changes in place or restarts the component according to field policy and shows the result.
 
 Saved secrets display as set without revealing the value. Enter a new value to replace one.
 

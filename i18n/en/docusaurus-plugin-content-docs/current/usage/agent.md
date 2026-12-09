@@ -3,7 +3,7 @@ title: AI conversations (Agent)
 description: Chat with models and share model access across plugins.
 ---
 
-Agent is the official AI conversation component. Docker Compose includes it; for archives or the installation script, follow [Install official components](install.md#install-official-components). It provides:
+Agent `v0.5.0` is the official AI conversation component. Docker Compose includes it; for archives or the installation script, follow [Install official components](install.md#install-official-components). It provides:
 
 - Conversations with models, including calls to plugin tools.
 - Shared [model access for plugins](../advanced/llm.md), with centrally configured credentials.

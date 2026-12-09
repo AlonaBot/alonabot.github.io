@@ -5,7 +5,7 @@ description: Install the CLI, create a plugin, and chat with it in the terminal.
 
 Create a plugin that replies to `/hello` and talk to it in the terminal.
 
-The development guides use AlonaBot `v0.6.0-dev.0` (Core commit `787aafc`). Use that tag for the CLI and component SDK. See [Installation](usage/install.md) for stable deployments.
+Use AlonaBot `v0.6.0` for both the CLI and component SDK. See [Installation](usage/install.md) for deployment.
 
 ## 1. Install the CLI
 
@@ -13,10 +13,10 @@ Install [Go](https://go.dev/dl/) 1.27.1 or later and add the Go binary directory
 
 ```sh
 core_module=github.com/AlonaBot/AlonaBot
-go install "$core_module/cmd/alonabot@v0.6.0-dev.0"
+go install "$core_module/cmd/alonabot@v0.6.0"
 ```
 
-Run `go version -m "$(command -v alonabot)"` to check the binary’s module version. The `mod` line should show `v0.6.0-dev.0`.
+Run `go version -m "$(command -v alonabot)"` to check the binary’s module version. The `mod` line should show `v0.6.0`.
 
 ## 2. Create a plugin
 

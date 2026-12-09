@@ -3,6 +3,8 @@ title: Telegram
 description: Connect a Telegram bot.
 ---
 
+To send messages or deliver alerts directly, see [Running an adapter on its own](../tutorial/standalone-adapter.md).
+
 ## Connect
 
 After configuring an account, Core installs and enables the official Telegram Adapter at startup. First use requires internet access. [Reinstall manually](../usage/install.md#install-official-components) if you previously uninstalled it.

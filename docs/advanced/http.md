@@ -7,7 +7,7 @@ description: 给插件加管理页面，或者接收外部服务的回调。
 
 Handler 用 Go 标准库的 `net/http` 写，不需要自己监听端口。
 
-在构造插件或子插件时用 `web.Register` 登记路由。SDK 在启动时冻结这些声明。
+在构造插件或子插件时用 `p.HTTP(method, path).Handle(handler)` 登记路由。每条路由调用一次 `Handle`。遗漏或重复时，启动错误会指出请求方法和路径。
 
 ## 插件页面
 
@@ -18,7 +18,6 @@ import (
 	"net/http"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
-	"github.com/AlonaBot/AlonaBot/sdk/web"
 )
 
 const pageHTML = `<!doctype html>
@@ -48,30 +47,21 @@ const pageHTML = `<!doctype html>
 func New() *sdk.Plugin {
 	p := sdk.NewPlugin()
 
-	web.Register(p, web.Route{
-		Method:    http.MethodGet,
-		Path:      "/page",
-		PageTitle: "To-do",
-		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			w.Write([]byte(pageHTML))
-		}),
-	})
+	p.HTTP(http.MethodGet, "/page").PageTitle("To-do").Handle(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Write([]byte(pageHTML))
+	}))
 
-	web.Register(p, web.Route{
-		Method: http.MethodGet,
-		Path:   "/api/count",
-		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "application/json")
-			w.Write([]byte(`{"count": 3}`))
-		}),
-	})
+	p.HTTP(http.MethodGet, "/api/count").Handle(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{"count": 3}`))
+	}))
 
 	return p
 }
 ```
 
-`PageTitle: "To-do"` 把这个地址注册为插件页面，它会出现在 WebUI 的插件详情里，标题是 `To-do`。
+`PageTitle("To-do")` 把这个地址注册为插件页面，它会出现在 WebUI 的插件详情里，标题是 `To-do`。
 
 WebUI 装配扩展页 HTML，在业务脚本之前注入公共样式和脚本。页面只引用自己的业务资源，通过 `window.AlonaBot` 调用公共 API。使用整合发行随附或版本配套的独立 WebUI。
 
@@ -105,7 +95,7 @@ WebUI 提供 `window.AlonaBot`：
 - 页面里按 ⌘K / Ctrl+K 会转给 WebUI，打开全局搜索。
 - 在 WebUI 内打开扩展页以使用公共资源和桥接 API；页面相对路径通过 `document.baseURI` 解析。
 
-页面运行在沙箱里，加载图片、脚本这些资源时不带登录状态。页面自己的静态资源要用 `Auth: web.AuthStatic` 注册（只允许 GET 和 HEAD），否则浏览器会拿到 401；页面本身和数据接口保持缺省的登录要求，数据通过 `AlonaBot.request` 获取。
+页面运行在沙箱里，加载图片、脚本这些资源时不带登录状态。页面自己的静态资源要用 `Auth(web.AuthStatic)` 注册（只允许 GET 和 HEAD），否则浏览器会拿到 401；页面本身和数据接口保持缺省的登录要求，数据通过 `AlonaBot.request` 获取。
 
 ### 标题翻译
 
@@ -129,31 +119,29 @@ http://127.0.0.1:7650/plugins/alonabot-plugin-todo/page
 
 外部服务（比如 GitHub 的 webhook）没有管理界面的登录状态。给它用的接口要声明为公开，并且**自己验证请求的来源**：
 
-在 `New` 中登记路由。除 `sdk/web` 外，示例使用标准库 `net/http`、`io`、`crypto/hmac`、`crypto/sha256` 和 `encoding/hex`。
+在 `plugin_config_schema.json` 里声明必填的密钥字段 `webhook_secret`，填入与发送方相同的共享密钥。在 `New` 中登记路由。除 `sdk/web` 外，示例使用标准库 `net/http`、`io`、`crypto/hmac`、`crypto/sha256` 和 `encoding/hex`。
 
 ```go
-	web.Register(p, web.Route{
-		Method: http.MethodPost,
-		Path:   "/webhook",
-		Auth:   web.AuthCallbackSignature,
-		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			body, err := io.ReadAll(r.Body)
-			if err != nil {
-				http.Error(w, "bad request", http.StatusBadRequest)
-				return
-			}
-			if !validSignature(r.Header.Get("X-Hub-Signature-256"), body, p.Config().String("webhook_secret")) {
-				http.Error(w, "invalid signature", http.StatusUnauthorized)
-				return
-			}
-			// 处理 body ...
-			w.WriteHeader(http.StatusNoContent)
-		}),
-	})
+p.HTTP(http.MethodPost, "/webhook").Auth(web.AuthCallbackSignature).Handle(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	if !validSignature(r.Header.Get("X-Hub-Signature-256"), body, p.Config().String("webhook_secret")) {
+		http.Error(w, "invalid signature", http.StatusUnauthorized)
+		return
+	}
+	// 处理 body ...
+	w.WriteHeader(http.StatusNoContent)
+}))
 ```
 
 ```go
 func validSignature(header string, body []byte, secret string) bool {
+	if secret == "" {
+		return false
+	}
 	mac := hmac.New(sha256.New, []byte(secret))
 	mac.Write(body)
 	want := "sha256=" + hex.EncodeToString(mac.Sum(nil))
@@ -161,7 +149,7 @@ func validSignature(header string, body []byte, secret string) bool {
 }
 ```
 
-`Auth` 字段说明你用什么方式验证：
+`Auth` 方法说明你用什么方式验证：
 
 | 参数 | 验证方式 |
 | --- | --- |
@@ -173,10 +161,10 @@ func validSignature(header string, body []byte, secret string) bool {
 
 ## 在回调里发消息
 
-HTTP Handler 里没有 `c`，发消息用包级函数，并指明发到哪个会话：
+在 HTTP Handler 调用的函数中，用 `sdk/send` 指定目标会话 SID：
 
 ```go
-err := sdk.SendText(r.Context(), session, "New push to main.")
+return send.SendText(r.Context(), session, "New push to main.")
 ```
 
 ## 安全

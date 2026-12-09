@@ -21,7 +21,7 @@ type Vote struct {
 	Choice string `json:"choice"`
 }
 
-var vote = button.Define[Vote]("vote")
+var vote = button.Button[Vote]("vote")
 
 func New() *sdk.Plugin {
 	p := sdk.NewPlugin()
@@ -35,7 +35,7 @@ func New() *sdk.Plugin {
 	})
 
 	// 处理点击
-	button.On(p, vote).Handle(func(c *sdk.EventContext, v Vote) error {
+	p.OnButton(vote).Handle(func(c *sdk.ButtonContext, v Vote) error {
 		return c.Reply("You chose " + v.Choice + ".")
 	})
 
@@ -56,9 +56,9 @@ You chose coffee.
 
 三个步骤：
 
-1. **`button.Define[Vote]("vote")`** 声明一种按钮动作，`Vote` 是点击时带回来的数据。
+1. **`button.Button[Vote]("vote")`** 声明一种按钮动作，`Vote` 是点击时带回来的数据。
 2. **`vote.Button("Tea", Vote{...})`** 创建一个按钮，第一个参数是按钮上的字。
-3. **`button.On(p, vote).Handle(...)`** 处理点击，第二个参数就是创建按钮时放进去的数据。
+3. **`p.OnButton(vote).Handle(...)`** 处理点击，第二个参数就是创建按钮时放进去的数据。
 
 ## 按钮布局
 
@@ -88,9 +88,9 @@ type Confirm struct {
 	Owner string `json:"owner"`
 }
 
-var confirm = button.Define[Confirm]("confirm")
+var confirm = button.Button[Confirm]("confirm")
 
-	button.On(p, confirm).Handle(func(c *sdk.EventContext, v Confirm) error {
+	p.OnButton(confirm).Handle(func(c *sdk.ButtonContext, v Confirm) error {
 		if c.User() != v.Owner {
 			return nil
 		}
@@ -101,7 +101,7 @@ var confirm = button.Define[Confirm]("confirm")
 也可以像命令一样加权限和规则：
 
 ```go
-button.On(p, confirm).Permission(sdk.Admin).Handle(onConfirm)
+p.OnButton(confirm).Permission(permission.Admin).Handle(onConfirm)
 ```
 
 ## 点击后更新原消息
@@ -109,7 +109,7 @@ button.On(p, confirm).Permission(sdk.Admin).Handle(onConfirm)
 把原来那条消息改掉，比再发一条更清楚：
 
 ```go
-	button.On(p, vote).Handle(func(c *sdk.EventContext, v Vote) error {
+	p.OnButton(vote).Handle(func(c *sdk.ButtonContext, v Vote) error {
 		_, err := c.Edit(c.Event().Ref(), message.Text("You chose "+v.Choice+"."))
 		return err
 	})
@@ -134,7 +134,7 @@ button.On(p, confirm).Permission(sdk.Admin).Handle(onConfirm)
 
 ```go
 func TestPoll(t *testing.T) {
-	h := plugintest.Start(t, plugintest.Plugin(New()))
+	h := plugintest.New(t).Plugin(New()).Start()
 	alice := plugintest.User{ID: "alice"}
 
 	poll := h.Text(plugintest.Group("room"), alice, "/poll")

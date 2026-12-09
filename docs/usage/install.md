@@ -3,7 +3,7 @@ title: 安装
 description: 安装 AlonaBot，配置管理界面并长期运行。
 ---
 
-本页用于部署 稳定版。开发版 SDK 与配套 CLI 见[快速上手](../quick-start.md)。
+本页以 AlonaBot `v0.6.0` 为准。
 
 想直接部署机器人，建议使用 **Docker Compose**：首次启动预装并启用 WebUI、Agent 与 Builtin，打开管理界面后配置机器人账号，重启 Core 即可自动安装并启用对应的官方 Adapter。想开发插件，可以从[快速上手](../quick-start.md)开始。
 
@@ -65,7 +65,7 @@ Core 启动后，在另一终端[安装官方组件](#安装官方组件)。
 
 ## 手动
 
-从 [最新正式 Release](https://github.com/AlonaBot/AlonaBot/releases/latest) 下载对应系统和架构的归档：
+从 [`v0.6.0` Release](https://github.com/AlonaBot/AlonaBot/releases/tag/v0.6.0) 下载对应系统和架构的归档：
 
 | 系统 | 架构 | 格式 |
 | --- | --- | --- |
@@ -90,6 +90,17 @@ Core 启动后，在另一终端[安装官方组件](#安装官方组件)。
 - 手动：从[发行列表](https://github.com/AlonaBot/AlonaBot/releases)选择指定版本的归档。
 
 ## 安装官方组件
+
+与 Core `v0.6.0` 配套的官方组件版本如下。
+
+| 组件 | 版本 |
+| --- | --- |
+| OneBot 11 | `v0.5.0` |
+| Telegram | `v0.5.0` |
+| QQ | `v0.2.0` |
+| Builtin | `v0.2.0` |
+| WebUI | `v0.5.0` |
+| Agent | `v0.5.0` |
 
 官方 Telegram 和 OneBot 11 Adapter 支持按账号配置自动安装：在 `core_config.json` 的 `adapters` 中添加至少一个实例，启动或重启 Core，Core 会复用已安装的 Adapter；尚未安装时，从对应官方仓库的最新 Release 下载、安装并启用。首次下载需要联网。
 

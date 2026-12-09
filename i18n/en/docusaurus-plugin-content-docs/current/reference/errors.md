@@ -20,8 +20,10 @@ import "github.com/AlonaBot/AlonaBot/sdk/errcode"
 Return a coded error from your own code, such as a [service](../advanced/services.md) Handler:
 
 ```go
+if in.City == "" {
+    return out, errcode.InvalidArgument.Errorf("invalid city %q", in.City)
+}
 return out, errcode.NotFound.New("city not found")
-return out, errcode.InvalidArgument.Errorf("invalid city %q", in.City)
 ```
 
 Write error messages in English and exclude secrets.

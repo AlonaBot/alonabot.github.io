@@ -52,7 +52,7 @@ func New() *sdk.Plugin {
 }
 ```
 
-`p.Sub("items")` 返回一个子插件，上面能用的注册方法和 `p` 一样：`Command`、`Group`、`On`、`Every` 等。
+`p.Sub("items")` 返回一个子插件，上面能用的注册方法和 `p` 一样：`Command`、`Group`、`OnMessage`、`Every` 等。
 
 ## 子插件的配置
 
@@ -88,5 +88,9 @@ func Register(s *sdk.SubPlugin) {
 ## 给整个子插件设权限
 
 ```go
-admin := p.Sub("admin").Permission(sdk.Admin)
+admin := p.Sub("admin").Permission(permission.Admin)
+admin.OnButton(clear).Handle(clearItems)
+admin.OnButton(help).Permission(permission.Anyone).Handle(showHelp)
 ```
+
+缺省权限适用于子插件的命令、文本匹配、Raw、按钮及对应的延续。路由上的显式权限优先。示例中的清除按钮只允许管理员点击，帮助按钮允许所有人点击。

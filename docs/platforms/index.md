@@ -11,9 +11,11 @@ Adapter 负责平台连接与消息转换，插件通过统一 SDK 处理命令�
 | OneBot 11 | alonabot-adapter-onebot11 | [WebSocket 与访问令牌](onebot11.md) |
 | 自定义平台 | 自行开发或安装社区 Adapter | [编写 Adapter](../develop/adapter.md) |
 
+只需要收发消息或接收 Webhook 时，见[独立运行 Adapter](../tutorial/standalone-adapter.md)。
+
 ## 本地开发
 
-运行 `alonabot run` 后可在终端输入消息验证插件。输入 `#编号` 点击按钮，编辑结果显示为带 `(edited)` 的新行。
+没有配置平台账号时，在终端执行 `alonabot run` 会开启终端对话。需要强制开启时加 `--console`。输入 `#编号` 点击按钮，编辑结果显示为带 `(edited)` 的新行。
 
 ## 查询账号能力
 

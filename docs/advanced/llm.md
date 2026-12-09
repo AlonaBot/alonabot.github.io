@@ -8,15 +8,17 @@ description: 通过 Agent 使用大模型，不用自己管理密钥和接口。
 ## 生成文本
 
 ```go
-import "github.com/AlonaBot/AlonaBot/sdk/llm"
-
-	p.Command("ask").RawTail().Handle(func(c *sdk.CommandContext, question string) error {
-		resp, err := llm.Generate(c, llm.Request{Messages: []llm.Message{{Role: "user", Text: question}}})
-		if err != nil {
-			return err
-		}
-		return c.Reply(resp.Text)
-	})
+func New() *sdk.Plugin {
+    p := sdk.NewPlugin()
+    p.Command("ask").Args("question").RawTail().Handle(func(c *sdk.CommandContext, question string) error {
+        resp, err := llm.Generate(c, llm.Request{Messages: []llm.Message{{Role: llm.RoleUser, Text: question}}})
+        if err != nil {
+            return err
+        }
+        return c.Reply(resp.Text)
+    })
+    return p
+}
 ```
 
 ```text
@@ -30,9 +32,9 @@ The capital of France is Paris.
 	resp, err := llm.Generate(c, llm.Request{
 		System: "You are a concise assistant. Answer in one sentence.",
 		Messages: []llm.Message{
-			{Role: "user", Text: "What is Go?"},
-			{Role: "assistant", Text: "Go is a programming language created at Google."},
-			{Role: "user", Text: "Who created it?"},
+			{Role: llm.RoleUser, Text: "What is Go?"},
+			{Role: llm.RoleAssistant, Text: "Go is a programming language created at Google."},
+			{Role: llm.RoleUser, Text: "Who created it?"},
 		},
 		MaxOutputTokens: 200,
 	})
@@ -56,7 +58,7 @@ The capital of France is Paris.
 机器人主人没有安装 Agent 或没有配置模型时，调用返回错误。给用户一个明确的提示：
 
 ```go
-	resp, err := llm.Generate(c, llm.Request{Messages: []llm.Message{{Role: "user", Text: question}}})
+	resp, err := llm.Generate(c, llm.Request{Messages: []llm.Message{{Role: llm.RoleUser, Text: question}}})
 	if errcode.Of(err) == errcode.Unavailable {
 		return c.Reply("AI is not configured on this bot.")
 	}
@@ -76,6 +78,7 @@ The capital of France is Paris.
 import (
 	"encoding/json"
 
+	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/conversation"
 	"github.com/AlonaBot/AlonaBot/sdk/llm"
 )
@@ -98,14 +101,14 @@ func chat(c *sdk.CommandContext, text string) error {
 	}
 
 	// 提问
-	question := llm.Message{Role: "user", Text: text}
+	question := llm.Message{Role: llm.RoleUser, Text: text}
 	resp, err := llm.Generate(c, llm.Request{Messages: append(history, question)})
 	if err != nil {
 		return err
 	}
 
 	// 保存这一轮
-	answer := llm.Message{Role: "assistant", Text: resp.Text}
+	answer := llm.Message{Role: llm.RoleAssistant, Text: resp.Text}
 	q, _ := json.Marshal(question)
 	a, _ := json.Marshal(answer)
 	if _, err := conversation.Append(c, key, q, a); err != nil {
@@ -125,18 +128,15 @@ func chat(c *sdk.CommandContext, text string) error {
 
 ```go
 func TestAsk(t *testing.T) {
-	h := plugintest.Start(t,
-		plugintest.Plugin(New()),
-		plugintest.LLM(func(_ context.Context, req llm.Request) (llm.Response, error) {
-			return llm.Response{Text: "42", Model: "fake"}, nil
-		}),
-	)
+	h := plugintest.New(t).Plugin(New()).LLM(func(_ context.Context, _ llm.Request) (llm.Response, error) {
+		return llm.Response{Text: "42", Model: "fake"}, nil
+	}).Start()
 	alice := plugintest.User{ID: "alice"}
 	h.Text(plugintest.Private(alice.ID), alice, "/ask What is the answer?").RequireReply(t, "42")
 }
 ```
 
-想检查插件传给模型的内容，在这个函数里把 `req` 存下来再断言。
+想检查插件传给模型的内容，为回调的请求参数命名并存下来再断言。
 
 ## 工具循环
 

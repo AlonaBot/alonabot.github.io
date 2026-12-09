@@ -5,11 +5,13 @@ description: 把开发中的插件接到真实的 Telegram 机器人上。
 
 用已配置的 Telegram 账号运行待办插件，验证真实消息并继续热开发。
 
+从自己的 Go 程序启动 Core 来联调平台，见[嵌入与独立运行](../tutorial/embedded.md)。
+
 ## CLI 准备
 
-准备 [开发版 CLI](../quick-start.md) 与 Go 1.27.1，编译并运行插件。
+准备 [CLI](../quick-start.md) 与 Go 1.27.1，编译并运行插件。
 
-继续在待办插件工程目录操作，沿用该工程的 `./data`。在同级目录准备 `alonabot-adapter-telegram` 的源码，并使用与 CLI 一致的 SDK `v0.6.0-dev.0`。
+继续在待办插件工程目录操作，沿用该工程的 `./data`。在同级目录准备 Telegram Adapter `v0.5.0` 的源码。自己的待办插件使用 SDK `v0.6.0`。
 
 ## 1. 申请机器人
 
@@ -64,7 +66,7 @@ CLI 编译并加载指定的 Telegram Adapter，按设置启动账号。设置�
 
 ## 4. 把自己设为管理员
 
-使用 `sdk.Admin` 的命令需要发送者的 Telegram 用户 ID。若通过 Builtin 插件的 `/whoami` 查询，请加载用同一份 SDK 构建的 Builtin。用户标识格式如下：
+使用 `permission.Admin` 的命令需要发送者的 Telegram 用户 ID。若通过 Builtin 插件的 `/whoami` 查询，请加载用同一份 SDK 构建的 Builtin。用户标识格式如下：
 
 ```text
 telegram:123456789

@@ -7,6 +7,12 @@ For account setup, see [OneBot 11](onebot11.md). Platform packages live in `gith
 
 ## Platform packages
 
+Add OneBot 11 Adapter `v0.5.0` to your plugin module.
+
+```sh
+go get github.com/AlonaBot/alonabot-adapter-onebot11@v0.5.0 github.com/AlonaBot/AlonaBot@v0.6.0
+```
+
 | Package | Purpose |
 | --- | --- |
 | `perm` | Group owner, administrator, and friend permissions |
@@ -19,12 +25,13 @@ For account setup, see [OneBot 11](onebot11.md). Platform packages live in `gith
 ```go
 import (
     "github.com/AlonaBot/AlonaBot/sdk"
+    "github.com/AlonaBot/AlonaBot/sdk/permission"
     "github.com/AlonaBot/alonabot-adapter-onebot11/perm"
 )
 
 func New() *sdk.Plugin {
     p := sdk.NewPlugin()
-    p.Command("owner").Permission(sdk.PermissionName(perm.GroupOwner)).
+    p.Command("owner").Permission(permission.PermissionName(perm.GroupOwner)).
         Handle(func(c *sdk.CommandContext) error { return c.Reply("You own this group.") })
     return p
 }

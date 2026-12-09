@@ -69,18 +69,17 @@ func export(c *sdk.CommandContext) error {
 
 `media.Open` 返回一个 `io.ReadCloser`，图片内容在读的时候才从平台下载。用完要关闭。
 
-处理任意消息里的图片时，遍历消息内容：
+处理任意消息里的图片时，用 `GetSegments` 筛选图片片段。需要读取字节时，将对应片段的 `Source` 交给 `media.Open`：
 
 ```go
-	p.On(sdk.MessageCreated).Handle(func(c *sdk.EventContext, e *message.CreatedPayload) error {
-		for _, seg := range e.Chain {
-			if img, ok := seg.(message.ImageSegment); ok {
-				// 用 media.Open(c, img.Source) 读取
-				_ = img
-			}
-		}
-		return nil
-	})
+p.OnMessage().Handle(func(c *sdk.MessageContext) error {
+    images, err := c.GetSegments[message.ImageSegment]()
+    if err != nil {
+        return err
+    }
+    c.Logger().Info("images received", "count", len(images))
+    return nil
+})
 ```
 
 ## 编辑和撤回
@@ -104,7 +103,8 @@ func work(c *sdk.CommandContext) error {
 撤回：
 
 ```go
-_, err = c.Delete(sent.Ref())
+_, err := c.Delete(sent.Ref())
+return err
 ```
 
 `sent.Ref()` 是一个字符串，可以存进数据库，以后再用。用户发来的那条消息的标识是 `c.Event().Ref()`，可以用来引用回复：
@@ -144,69 +144,66 @@ func story(c *sdk.CommandContext) error {
 
 ## 发到别的会话
 
-`c.Reply` 和 `c.Send` 发到当前会话。发到别处用 `c.SendTo`：
+`c.SendTo` 用会话 SID 选择目标。SID 的第一段是机器人账号实例名，例如用 `main` 发到指定群：
 
 ```go
-_, err := c.SendTo("telegram:-100123456", message.Text("Hello"))
+sid := message.SID("main", message.ChatGroup, "-100123456", "")
+_, err := c.SendTo(sid, message.Text("Hello"))
+return err
 ```
 
-机器人有多个账号时，用 `sdk.Via` 指定用哪个发：
-
-```go
-_, err := c.SendTo(session, message.Text("Hello"), sdk.Via("main"))
-```
-
-会话标识的格式是「平台:会话 ID」。通常不用自己拼，用 `c.Session()` 取到后保存即可；需要拼时用 `message.SID("telegram", "-100123456", "")`。
-
-机器人主人可以限制插件能往哪些账号主动发消息。回复当前消息不受这个限制。
+发送到已有会话时可保存并复用 `c.Session()`。机器人主人可限制插件能用哪些账号主动发送。回复当前消息沿用入站账号。
 
 ## 交给其他插件读取
 
 媒体只能由上传它的插件读取。要交给另一个插件时，用 `media.Grant(c, token, 对方插件 ID, 会话...)` 签发一个新 token；新 token 只能和原来一样或更窄，不能扩大可用的会话或期限。
 
-例如，在当前会话授权 `alonabot-plugin-preview` 读取文件，再通过已有的 RPC 把 `sharedToken` 交给它。授权失败时直接返回错误。
+例如，授权 `alonabot-plugin-preview` 在当前会话读取和发送文件，再通过已有的 RPC 传递新 token。省略会话时只授予读取权限。
 
 ```go
-sharedToken, err := media.Grant(c, token, "alonabot-plugin-preview", c.Session())
-if err != nil {
-    return err
+func grantPreview(c *sdk.CommandContext, token string) (string, error) {
+    return media.Grant(c, token, "alonabot-plugin-preview", c.Session())
 }
 ```
 
 ## 读取合并转发
 
-收到合并转发的消息时，用 `c.ReadNodes(forward)` 展开（`forward` 是消息里的 `message.ForwardSegment`）。返回的每一项保留作者、时间和消息内容，可以继续嵌套；里面的图片和文件可以直接用 `media.Open(c, segment.Source)` 读取。后台任务里用 `sdk.ReadNodes(ctx, 会话, forward, sdk.Via(账号名))`。
-
-例如，从 Handler 展开已有的 `forward` 片段，把一级条目里的文本追加到 `lines`（`[]string`）。`Source` 可能为空，`Chain` 只在平台返回正文时含有消息片段。
+用 `c.GetSegments[message.ForwardSegment]()` 展开当前消息中的合并转发。每个片段的 `Items` 保留读到的作者、时间和消息链，可包含嵌套转发。部分读取失败时同时返回已读内容和错误：
 
 ```go
-items, err := c.ReadNodes(forward)
-if err != nil {
-    return err
-}
-for _, item := range items {
-    for _, segment := range item.Chain {
-        if text, ok := segment.(message.TextSegment); ok {
-            lines = append(lines, text.Text)
+func forwardedText(c *sdk.MessageContext) ([]string, error) {
+    forwards, err := c.GetSegments[message.ForwardSegment]()
+    var lines []string
+    for _, forward := range forwards {
+        for _, item := range forward.Items {
+            lines = append(lines, item.Chain.Text())
         }
     }
+    return lines, err
 }
 ```
+
+读取引用正文用 `c.GetSegments[message.ReferenceSegment]()`。平台提供引用内容时，`Snapshot.Chain` 保存正文与媒体，`Snapshot.Source` 和 `Snapshot.OccurredAt` 保存作者和时间。用 `media.Open` 读取其中的媒体字节。发送引用时只需要消息句柄。
 
 ## 发送 Markdown
 
 ```go
-md := message.Markdown("**Title**\n[Link](https://example.com)")
-_, err := c.Send(md)             // 平台支持时转换成富文本
-_, err = c.Send(md.PlainText())  // 明确发送纯文本
+func title(c *sdk.CommandContext, plain bool) error {
+    md := message.Markdown("**Title**\n[Link](https://example.com)")
+    if plain {
+        mdText := md.PlainText()
+        _, err := c.Send(mdText)
+        return err
+    }
+    _, err := c.Send(md)
+    return err
+}
 ```
 
 写法是 CommonMark 加删除线。平台不支持 Markdown，或者内容里有图片、HTML 时，`c.Send(md)` 返回 `UNSUPPORTED`，这时改发 `md.PlainText()`。
 
-## 查询格式与预检消息
+## 查询目标会话的格式
 
-`sdk.DescribeMessage(c, session, sdk.Via(instance))` 返回目标实例的 `Formats`、`Extensions` 和 `Combinations`。`sdk.CheckMessage(c, session, content, sdk.Via(instance))` 只读预检消息，返回 `SupportSupported`、`SupportUnsupported` 或 `SupportUnknown`，同时保留错误。Unknown 表示声明或元数据不足；实际发送仍会校验消息。
+`c.GetMessageFormats(sid)` 返回目标会话的 `Formats`、`Extensions` 和 `Combinations`。后台调用使用 `send.GetMessageFormats(ctx, sid)`。投递时检查错误和回执，部分成功时两者会同时返回。
 
-发送和编辑回执保留调用方原始片段下标，包括 Core 自动添加回复装饰的情况。存在 BeforeSend Hook 改写消息链时，需要严格映射可在发送或编辑时传入 `sdk.RequireOriginalSegmentIndexes()`；消息链被改写后，Core 在平台副作用发生前拒绝此次操作。返回错误时仍保留已有回执。
-
-入站 `message.ReferenceSegment.Snapshot` 可选携带 `ForwardItem`，提供原消息内容、来源和时间。Core 校验快照归属并授权其中媒体；出站引用省略快照。
+发送回执记录片段下标。需要严格对应发送时的原始片段时，传入 `send.Options{KeepSegmentIndexes: true}`。BeforeSend Hook 改写规范化后的消息链时，Core 在投递前返回 `FAILED_PRECONDITION`。

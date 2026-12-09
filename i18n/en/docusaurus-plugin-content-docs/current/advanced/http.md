@@ -7,7 +7,7 @@ Plugins can provide HTTP endpoints for management pages in WebUI and external ca
 
 Write Handlers with Go's standard `net/http` package. The framework listens on the port.
 
-Register routes with `web.Register` while constructing the plugin or subplugin. The SDK freezes the declarations at startup.
+Register routes with `p.HTTP(method, path).Handle(handler)` while constructing the plugin or subplugin. Call `Handle` once per route. If it is missing or called twice, startup reports the HTTP method and path.
 
 ## Plugin pages
 
@@ -18,7 +18,6 @@ import (
 	"net/http"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
-	"github.com/AlonaBot/AlonaBot/sdk/web"
 )
 
 const pageHTML = `<!doctype html>
@@ -48,30 +47,21 @@ const pageHTML = `<!doctype html>
 func New() *sdk.Plugin {
 	p := sdk.NewPlugin()
 
-	web.Register(p, web.Route{
-		Method:    http.MethodGet,
-		Path:      "/page",
-		PageTitle: "To-do",
-		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			w.Write([]byte(pageHTML))
-		}),
-	})
+	p.HTTP(http.MethodGet, "/page").PageTitle("To-do").Handle(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Write([]byte(pageHTML))
+	}))
 
-	web.Register(p, web.Route{
-		Method: http.MethodGet,
-		Path:   "/api/count",
-		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "application/json")
-			w.Write([]byte(`{"count": 3}`))
-		}),
-	})
+	p.HTTP(http.MethodGet, "/api/count").Handle(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{"count": 3}`))
+	}))
 
 	return p
 }
 ```
 
-`PageTitle: "To-do"` registers the route as a plugin page, shown in WebUI plugin details with the title `To-do`.
+`PageTitle("To-do")` registers the route as a plugin page, shown in WebUI plugin details with the title `To-do`.
 
 WebUI assembles extension HTML and injects shared styles and scripts before business scripts. Keep only business assets in the page and access the shared API through `window.AlonaBot`. Use the WebUI shipped with the integrated distribution or a matching standalone WebUI.
 
@@ -105,7 +95,7 @@ WebUI supplies the plugin name and search field above the page.
 - ⌘K / Ctrl+K inside the page is forwarded to the WebUI to open global search.
 - Open extension pages inside WebUI so the shared resources and bridge are available. Resolve page-relative paths against `document.baseURI`.
 
-Pages run in a sandbox, so images, scripts and other resources load without the login state. Register the page's own static assets with `Auth: web.AuthStatic` (GET and HEAD only), or the browser gets 401; keep the default login requirement on the page and its data routes and fetch data through `AlonaBot.request`.
+Pages run in a sandbox, so images, scripts and other resources load without the login state. Register the page's own static assets with `Auth(web.AuthStatic)` (GET and HEAD only), or the browser gets 401; keep the default login requirement on the page and its data routes and fetch data through `AlonaBot.request`.
 
 ### Translate page titles
 
@@ -132,28 +122,26 @@ External services such as GitHub webhooks have no management session. Declare th
 Register the route in `New` using `net/http`, `io`, `crypto/hmac`, `crypto/sha256`, and `encoding/hex` alongside `sdk/web`.
 
 ```go
-	web.Register(p, web.Route{
-		Method: http.MethodPost,
-		Path:   "/webhook",
-		Auth:   web.AuthCallbackSignature,
-		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			body, err := io.ReadAll(r.Body)
-			if err != nil {
-				http.Error(w, "bad request", http.StatusBadRequest)
-				return
-			}
-			if !validSignature(r.Header.Get("X-Hub-Signature-256"), body, p.Config().String("webhook_secret")) {
-				http.Error(w, "invalid signature", http.StatusUnauthorized)
-				return
-			}
-			// Process the verified payload.
-			w.WriteHeader(http.StatusNoContent)
-		}),
-	})
+p.HTTP(http.MethodPost, "/webhook").Auth(web.AuthCallbackSignature).Handle(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	if !validSignature(r.Header.Get("X-Hub-Signature-256"), body, p.Config().String("webhook_secret")) {
+		http.Error(w, "invalid signature", http.StatusUnauthorized)
+		return
+	}
+	// Process the verified payload.
+	w.WriteHeader(http.StatusNoContent)
+}))
 ```
 
 ```go
 func validSignature(header string, body []byte, secret string) bool {
+	if secret == "" {
+		return false
+	}
 	mac := hmac.New(sha256.New, []byte(secret))
 	mac.Write(body)
 	want := "sha256=" + hex.EncodeToString(mac.Sum(nil))
@@ -161,7 +149,7 @@ func validSignature(header string, body []byte, secret string) bool {
 }
 ```
 
-The `Auth` field declares your verification method:
+The `Auth` method declares your verification method:
 
 | Argument | Verification |
 | --- | --- |
@@ -173,10 +161,10 @@ The framework records this declaration; your Handler performs verification. Publ
 
 ## Send from a callback
 
-HTTP Handlers have no call context `c`. Use package-level functions and specify the destination session:
+In a function called by the HTTP handler, use `sdk/send` with the destination SID:
 
 ```go
-err := sdk.SendText(r.Context(), session, "New push to main.")
+return send.SendText(r.Context(), session, "New push to main.")
 ```
 
 ## Page security

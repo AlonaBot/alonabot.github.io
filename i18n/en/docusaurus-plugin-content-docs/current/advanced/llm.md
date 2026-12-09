@@ -8,15 +8,17 @@ Bot owners configure models and credentials in [Agent](../usage/agent.md). Plugi
 ## Generate text
 
 ```go
-import "github.com/AlonaBot/AlonaBot/sdk/llm"
-
-	p.Command("ask").RawTail().Handle(func(c *sdk.CommandContext, question string) error {
-		resp, err := llm.Generate(c, llm.Request{Messages: []llm.Message{{Role: "user", Text: question}}})
-		if err != nil {
-			return err
-		}
-		return c.Reply(resp.Text)
-	})
+func New() *sdk.Plugin {
+    p := sdk.NewPlugin()
+    p.Command("ask").Args("question").RawTail().Handle(func(c *sdk.CommandContext, question string) error {
+        resp, err := llm.Generate(c, llm.Request{Messages: []llm.Message{{Role: llm.RoleUser, Text: question}}})
+        if err != nil {
+            return err
+        }
+        return c.Reply(resp.Text)
+    })
+    return p
+}
 ```
 
 ```text
@@ -30,9 +32,9 @@ The capital of France is Paris.
 	resp, err := llm.Generate(c, llm.Request{
 		System: "You are a concise assistant. Answer in one sentence.",
 		Messages: []llm.Message{
-			{Role: "user", Text: "What is Go?"},
-			{Role: "assistant", Text: "Go is a programming language created at Google."},
-			{Role: "user", Text: "Who created it?"},
+			{Role: llm.RoleUser, Text: "What is Go?"},
+			{Role: llm.RoleAssistant, Text: "Go is a programming language created at Google."},
+			{Role: llm.RoleUser, Text: "Who created it?"},
 		},
 		MaxOutputTokens: 200,
 	})
@@ -56,7 +58,7 @@ The capital of France is Paris.
 Calls return an error when Agent is absent or no model is configured. Give the user a clear message:
 
 ```go
-	resp, err := llm.Generate(c, llm.Request{Messages: []llm.Message{{Role: "user", Text: question}}})
+	resp, err := llm.Generate(c, llm.Request{Messages: []llm.Message{{Role: llm.RoleUser, Text: question}}})
 	if errcode.Of(err) == errcode.Unavailable {
 		return c.Reply("AI is not configured on this bot.")
 	}
@@ -76,6 +78,7 @@ Pass earlier messages to the model for multi-turn conversations. `sdk/conversati
 import (
 	"encoding/json"
 
+	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/conversation"
 	"github.com/AlonaBot/AlonaBot/sdk/llm"
 )
@@ -98,14 +101,14 @@ func chat(c *sdk.CommandContext, text string) error {
 	}
 
 	// Ask the model
-	question := llm.Message{Role: "user", Text: text}
+	question := llm.Message{Role: llm.RoleUser, Text: text}
 	resp, err := llm.Generate(c, llm.Request{Messages: append(history, question)})
 	if err != nil {
 		return err
 	}
 
 	// Save this turn
-	answer := llm.Message{Role: "assistant", Text: resp.Text}
+	answer := llm.Message{Role: llm.RoleAssistant, Text: resp.Text}
 	q, _ := json.Marshal(question)
 	a, _ := json.Marshal(answer)
 	if _, err := conversation.Append(c, key, q, a); err != nil {
@@ -125,12 +128,9 @@ Use a fake model in tests, without credentials or network access:
 
 ```go
 func TestAsk(t *testing.T) {
-	h := plugintest.Start(t,
-		plugintest.Plugin(New()),
-		plugintest.LLM(func(_ context.Context, req llm.Request) (llm.Response, error) {
-			return llm.Response{Text: "42", Model: "fake"}, nil
-		}),
-	)
+	h := plugintest.New(t).Plugin(New()).LLM(func(_ context.Context, _ llm.Request) (llm.Response, error) {
+		return llm.Response{Text: "42", Model: "fake"}, nil
+	}).Start()
 	alice := plugintest.User{ID: "alice"}
 	h.Text(plugintest.Private(alice.ID), alice, "/ask What is the answer?").RequireReply(t, "42")
 }

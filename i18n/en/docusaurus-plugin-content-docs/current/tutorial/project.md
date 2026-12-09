@@ -17,13 +17,13 @@ This tutorial builds a todo plugin: `/todo add buy milk` adds an item, and `/tod
 
 ```sh
 core_module=github.com/AlonaBot/AlonaBot
-go get "$core_module@v0.6.0-dev.0"
+go get "$core_module@v0.6.0"
 go mod tidy
 ```
 
 ### Create with the CLI
 
-Use the [development CLI](../quick-start.md) to create the project outside any existing Go module:
+Use the [CLI](../quick-start.md) to create the project outside any existing Go module:
 
 ```sh
 alonabot init alonabot-plugin-todo
@@ -99,6 +99,8 @@ Try /todo add <text> or /todo list
 ```
 
 Running `alonabot run` without arguments in the project directory compiles the current plugin and opens terminal chat. Code changes reload automatically. Use this terminal for the following chapters.
+
+To run from `main` or add the plugin to a Go app, see [Embedding and standalone operation](embedded.md).
 
 ## Common commands
 

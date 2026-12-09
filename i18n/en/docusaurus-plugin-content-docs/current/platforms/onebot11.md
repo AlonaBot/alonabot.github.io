@@ -5,6 +5,8 @@ description: Connect QQ and other platforms through OneBot 11.
 
 OneBot 11 is a general bot protocol. AlonaBot communicates with QQ through an implementation such as NapCat or Lagrange.
 
+To send and receive messages over a forward or reverse WebSocket without Core, see [Running an adapter on its own](../tutorial/standalone-adapter.md).
+
 ## Connect
 
 After configuring an account, Core installs and enables the official OneBot 11 Adapter at startup. First use requires internet access. [Reinstall manually](../usage/install.md#install-official-components) if you previously uninstalled it.
