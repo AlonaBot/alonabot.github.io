@@ -18,7 +18,9 @@ Open the Agent configuration in WebUI:
 
 Supported APIs: OpenAI-compatible, OpenAI Responses, Anthropic Messages, Gemini, and Ollama. Most model services provide an OpenAI-compatible endpoint.
 
-Save and enable Agent. Reload it if already running. Test with `/ask hello`.
+WebUI saves and applies changes automatically. Once the settings take effect, enable Agent and test with `/ask hello`.
+
+List the media types the model accepts in `models[].input_modalities`: `image`, `file`, `video`, or `audio`. Text is implicit. Use `["image"]` for a vision model or `[]` for text only. On load, Agent automatically converts `image_input` values `true` and `false` to those respective lists. An existing `input_modalities` list takes precedence.
 
 ### Example: Connect an OpenAI-compatible service
 
@@ -26,7 +28,7 @@ Suppose your provider gives you the endpoint `https://llm.example.com/v1` and th
 
 1. Under **Providers**, add an OpenAI template. Use `example-provider` as **Name**, select `openai-compatible` as **Protocol**, enter the endpoint as **Base URL**, and enter the provider-issued **API key**.
 2. Under **Models**, add a model. Set **Name** to `example-chat-local`, **Provider** to `example-provider`, **Model ID** to `example-chat`, and **Model type** to `chat`.
-3. Set **Chat model** to `example-chat-local`. Save and enable or reload Agent, then send `/ask Explain a to-do list in one sentence` in chat.
+3. Set **Chat model** to `example-chat-local`. Once the settings take effect and Agent is enabled, send `/ask Explain a to-do list in one sentence` in chat.
 
 ## Conversation triggers
 
@@ -43,11 +45,14 @@ For groups, enable mentions or wake words to avoid responding to every message.
 | Command | Users | Action |
 | --- | --- | --- |
 | `/ask <prompt>` | Everyone | Ask a question |
-| `/reset` | Everyone | Clear the current conversation context |
+| `/new` (alias `/reset`) | Bot admins for shared groups; users for their own conversations | Clear conversation entries and compression checkpoints |
+| `/compact [focus]` | Bot admins for shared groups; users for their own conversations | Compact context manually, e.g. `/compact preserve file paths` |
 | `/agent on`, `/agent off` | Administrators | Toggle free conversation |
 | `/persona [name]` | Administrators | View or switch persona |
 | `/provider [name]` | Administrators | View or switch model |
 | `/profile [name]` | Administrators | View or switch the current session's profile |
+
+Groups share a conversation by default (`member_sessions: false`). Group owners and moderators also need bot administrator privileges to reset or compact a shared conversation. In private chats and per-member group sessions, users can manage their own conversations.
 
 ## Common settings
 

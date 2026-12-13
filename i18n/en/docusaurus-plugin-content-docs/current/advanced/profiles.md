@@ -75,6 +75,18 @@ Owners can disable a plugin within a profile. In sessions assigned to that profi
 
 The framework applies this automatically.
 
+## Message archive {#message-archive}
+
+Each profile, including `default`, starts with archiving off. **All installed plugins can read an enabled archive.** Before enabling it, review which plugins you trust and which accounts and sessions use the profile.
+
+Read the policy with `GET /api/v2/profiles/{id}/history` in the management API. Send the full policy with `PUT` to the same path. For example, enable archiving with a limit of 10,000 messages per session:
+
+```json
+{"enabled": true, "days": 30, "per_session": 10000}
+```
+
+Omitting `days` or setting it to zero keeps 30 days. Omitting `per_session` or setting it to zero leaves the count unlimited. The first limit reached applies. Core stores incoming and outgoing messages and edits in `history.sqlite`. Recalled messages leave only a deletion marker. Plugins query the archive with [sdk/history](services.md#message-history).
+
 ## Session access
 
 Open Platform & messaging in a WebUI profile and select an access mode:

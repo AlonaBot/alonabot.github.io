@@ -261,6 +261,19 @@ SDK 根据实例方法推导标准发送能力。用 `Registry.WithCapabilities`
 
 停止接收消息并等接收的协程结束后再返回。`Stop` 返回后不能再调用 `core.Deliver`。
 
+## 平台历史补拉 {#history-reader}
+
+支持[历史补拉](../advanced/services.md#message-history)的实例可实现 `sdk/adapter.HistoryReader`：
+
+```go
+type HistoryReader interface {
+    SupportsHistory(chatType message.ChatType) bool
+    PullHistory(context.Context, history.PullRequest) (*history.Page, error)
+}
+```
+
+`SupportsHistory` 对不支持的会话类型返回 `false`。`PullHistory` 按 `Session`、`[Since, Until)` 和 `Limit` 读取一页，将平台续页令牌放进 `NextToken`，下一次从 `Token` 读取。仅在平台明确证明覆盖完整时设置 `Coverage.Complete`。部分成功时同时返回页面和错误。
+
 ## 断线续传
 
 很多平台按顺序给消息编号，Adapter 重启后可以从上次的位置继续收。这个位置就是游标：

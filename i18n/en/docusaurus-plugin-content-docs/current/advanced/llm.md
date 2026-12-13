@@ -26,6 +26,33 @@ func New() *sdk.Plugin {
 The capital of France is Paris.
 ```
 
+## Send an image with a request
+
+Given PNG bytes in `data`, upload them with `sdk/media` and pass the reference in `llm.Message.Media`:
+
+```go
+ref, err := media.Upload(c, bytes.NewReader(data), "image/png")
+if err != nil {
+    return err
+}
+req := llm.Request{Messages: []llm.Message{{
+    Role: llm.RoleUser, Text: "What trends does the chart show?",
+    Media: []llm.MediaPart{{
+        Token: ref.Token, MIME: "image/png",
+        Size: uint64(len(data)), Filename: "chart.png",
+    }},
+}}}
+resp, err := llm.Generate(c, req)
+if err != nil {
+    return err
+}
+return c.Reply(resp.Text)
+```
+
+For an [incoming image](media.md), reuse `Source.Incoming.Token`. Each attachment requires `Token` and `MIME`. For a tool loop, use `agent.Run(c, agent.RunRequest{Input: req})` instead. Both calls automatically grant `@agent` read access. `BeforeRun` and `BeforeRequest` see only media metadata.
+
+[Configure a model](../usage/agent.md#configure-models) that accepts images. If the model lacks vision, Agent uses `image_caption_model` to describe the image. A missing caption model or a media type the provider cannot process yields `errcode.FailedPrecondition`.
+
 ## Models and generation parameters
 
 ```go

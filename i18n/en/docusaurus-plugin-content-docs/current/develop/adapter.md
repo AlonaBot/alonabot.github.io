@@ -261,6 +261,19 @@ Keep declarations aligned with implementation.
 
 Stop reception and wait for receiving goroutines before returning. All `core.Deliver` calls must finish before `Stop` returns.
 
+## Platform history retrieval {#history-reader}
+
+Instances that support [history pulls](../advanced/services.md#message-history) can implement `sdk/adapter.HistoryReader`:
+
+```go
+type HistoryReader interface {
+    SupportsHistory(chatType message.ChatType) bool
+    PullHistory(context.Context, history.PullRequest) (*history.Page, error)
+}
+```
+
+Return `false` from `SupportsHistory` for unsupported chat types. In `PullHistory`, fetch one page using `Session`, `[Since, Until)`, and `Limit`. Return the platform continuation token in `NextToken` and read it from `Token` on the next call. Set `Coverage.Complete` only with explicit platform evidence. Return partial pages alongside errors.
+
 ## Resume reception
 
 Platforms often number messages sequentially. Persist the last position as a cursor to resume after restarting:

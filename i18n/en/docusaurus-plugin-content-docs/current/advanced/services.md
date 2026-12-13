@@ -10,6 +10,30 @@ Core can launch plugins in separate processes or load them in-process. Use these
 | Typed RPC | Calls that need a result | Request-response; fails when the provider is not running |
 | Broadcast | Notifications that something happened | Fire-and-forget; no error if nobody receives it |
 
+## Query message history {#message-history}
+
+`sdk/history` reads the [shared archive enabled per profile](profiles.md#message-archive). Use `sdk/conversation` for private plugin entries. In a message handler, query the current session in ascending time and record key order:
+
+```go
+q := history.QueryRequest{Session: c.Session(), Limit: 20}
+page, err := history.Query(c, q)
+if err != nil {
+    return err
+}
+for _, record := range page.Records {
+    if !record.Deleted {
+        fmt.Println(record.Chain)
+    }
+}
+```
+
+- `Query` accepts `SenderID`, `Keyword`, `SegmentType`, and a half-open interval `[Since, Until)`. When `page.Next` is non-nil, set `q.After = page.Next` and repeat with unchanged filters. A disabled archive returns `errcode.FailedPrecondition`.
+- `history.Get(c, c.Session(), "42")` looks up a platform message ID. Recalled records have `Deleted` set and an empty chain. Missing records return `errcode.NotFound`.
+- `history.SupportsPull(c, c.Session())` checks the instance and chat type. If supported, call `history.Pull(c, history.PullRequest{Session: c.Session()})` for [one platform page](../develop/adapter.md#history-reader). Pass `NextToken` as `Token` for the next page. Pull works with archiving off and stores results when enabled. Unsupported chats return `errcode.Unsupported`. Check for a partial page even on error.
+- `history.ClearCurrent(c)` immediately clears archived content for the current chat. Core checks who initiated the active chat call and returns `errcode.PermissionDenied` for non-admins. Tool calls can only read the current session and cannot clear it.
+
+After pagination ends, check `page.Coverage.Complete` for platform-confirmed completeness. `Coverage.Gap` reports the count and first and last times of failed writes since startup or the last clear.
+
 ## Typed RPC
 
 For example, a weather plugin provides a lookup that a todo plugin calls.

@@ -129,6 +129,6 @@ p.OnConfigChanged(func(ctx context.Context, change config.Change) error {
 
 `config.Change` 包含 `Old`、`New`、`ChangedPaths`、`PreviousRevision` 和 `Revision`。需要更新运行资源时从 `change.New` 读取；回调报错时保留旧运行态，成功后 SDK 发布新快照。在途 Handler 沿用冻结的配置。
 
-字段默认策略为 `restart`。所有变化字段均为 hot 时执行一次热更新回调；混合变化通过重启共同生效。WebUI 先保存待应用值，再执行应用；显式 `alonabot reload` 仍走候选代次流程。
+字段默认策略为 `restart`。WebUI 自动保存并应用修改。一次提交的字段全为 `hot` 时执行一次热更新回调；混合变化通过重启共同生效。显式 `alonabot reload` 仍走候选代次流程。
 
 下一页：[存储数据](storage.md)。

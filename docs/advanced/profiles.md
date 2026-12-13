@@ -77,6 +77,18 @@ alonabot profile assign <ID> 'main:group:-100123456'
 
 这不需要插件做任何事。
 
+## 消息归档 {#message-archive}
+
+每个 Profile（含 `default`）独立控制归档，默认关闭。**开启后，所有已安装插件都能读取该归档。** 开启前请确认信任这些插件，再核对该 Profile 分配到的账号和会话。
+
+用管理 API `GET /api/v2/profiles/{id}/history` 查看策略，用 `PUT` 向同一路径提交完整策略。例如，开启归档并为每个会话最多保留一万条消息：
+
+```json
+{"enabled": true, "days": 30, "per_session": 10000}
+```
+
+`days` 省略或为零时保留 30 天，`per_session` 省略或为零时不限条数。两个上限取先达到者。Core 在 `history.sqlite` 中记录收发消息及编辑，撤回后只保留删除标记。插件用 [sdk/history](services.md#message-history) 查询。
+
 ## 会话访问
 
 在 WebUI 的配置文件中打开「平台与消息」，选择会话访问模式：
