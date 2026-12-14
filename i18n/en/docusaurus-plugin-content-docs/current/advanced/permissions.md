@@ -55,6 +55,28 @@ func list(c *sdk.CommandContext) error {
 
 Owners can change command permissions or disable commands in WebUI. Code declarations provide defaults.
 
+## Dynamic command availability
+
+To let everyone use `/compact` in private chats but only group administrators see and use it in groups, use `AvailableWhen` to narrow access after the static permission check:
+
+```go
+func registerCompact(p *sdk.Plugin) {
+    p.Command("compact").Permission(permission.User).
+        AvailableWhen(func(c *sdk.AvailabilityContext) (bool, error) {
+            return c.IsPrivate() || c.Has(permission.ChatAdmin), nil
+        }).
+        Handle(func(c *sdk.CommandContext) error {
+            return c.Reply("Compacted.")
+        })
+}
+```
+
+Core runs the check when listing commands for `/help` or a command query. A `false` result hides the command from that user. When a user types the command or an alias directly, Core checks again before dispatch. A `false` result denies execution without a reply.
+
+`AvailabilityContext` exposes only caller and session identity, with no event. Use `Rule` when you need the event: it filters events only at dispatch. Returning `false` silently skips the current Handler and lets other handlers continue, leaving the command list unchanged.
+
+Native platform menus cannot vary by session, so they omit commands with `AvailableWhen`. The WebUI command policy page marks these commands as dynamically available.
+
 ## Rules
 
 Rules return whether to handle a call and run before the Handler:

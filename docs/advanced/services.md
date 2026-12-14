@@ -188,6 +188,47 @@ p.Tool("query").Description("Query the weather of a city").
 
 工具的完整名称为 `alonabot-plugin-weather/query`（`plugin_id/name`）。`DefaultAllow` 允许直接调用。写入（`tool.Write`）或删除（`tool.Destructive`）数据的工具应使用 `DefaultConfirm`。机器人主人可以在 WebUI 中调整默认策略。用 `.Access(tool.AccessAllowlist, "插件ID")` 限制调用方，`.Permission(...)` 检查用户权限，`.Reentrant()` 允许受控重入。每条工具登记以一次 `Handle` 结束，遗漏或重复时启动会报告工具名。
 
+### AI 工具可见性
+
+Agent 开启工具搜索后，插件工具默认延后可见。模型起初只看到 `ToolSearch`，需要时再通过它查找工具、加载完整定义并调用。
+
+- `.Visible()` 让工具常驻可见，模型一开始就能看到完整定义。
+- `.Visible(check)` 在每次 `tool.List` 时按当前调用者和会话判断。只有返回 `true` 才常驻；返回 `false`、判断出错或超时、提供方休眠时，工具仍可通过 `ToolSearch` 找到并调用。
+
+管理员仍可通过工具策略禁用工具。判断应只读，避免在判断中调用 `tool.List`。
+
+例如，让天气查询工具在私聊中或调用者是机器人管理员时常驻。下面的注册函数使用 `sdk`、`sdk/visible` 和 `sdk/permission`：
+
+```go
+func registerWeather(p *sdk.Plugin) {
+    p.Tool("weather").Description("Query the weather of a city").
+        Visible(visible.Any(visible.Private(), visible.Has(permission.Admin))).
+        Handle(func(_ *sdk.ToolContext, in struct{ City string `json:"city"` }) (string, error) {
+            return "Sunny in " + in.City, nil
+        })
+}
+```
+
+`sdk/visible` 提供 `Private()`（私聊）、`Group()`（群聊）、`Has(p)`（满足权限）和 `FromAdapterIDs(ids...)`（匹配任一 Adapter ID）。用 `Any(...)` 要求至少一项满足，用 `All(...)` 要求全部满足。
+
+条件依赖插件自身状态时，手写 `sdk.VisibilityCheck`。例如，只在当前 Adapter 配有默认城市时让城市查询工具常驻：
+
+```go
+func registerCity(p *sdk.Plugin) {
+    cities := map[string]string{"telegram": "Tokyo"}
+    p.Tool("default_city").Description("Look up the default city for this adapter").
+        Visible(func(c *sdk.VisibilityContext) (bool, error) {
+            return cities[c.AdapterID()] != "", nil
+        }).
+        Handle(func(c *sdk.ToolContext, _ struct{}) (string, error) {
+            if city := cities[c.AdapterID()]; city != "" {
+                return city, nil
+            }
+            return "No default city configured.", nil
+        })
+}
+```
+
 ### 在插件里调用工具
 
 插件自己也可以按机器人主人设定的策略调用工具：

@@ -55,6 +55,28 @@ func list(c *sdk.CommandContext) error {
 
 机器人主人能在 WebUI 里改掉某个命令的权限，或者停用它，不需要你改代码。你在代码里写的是缺省值。
 
+## 命令动态可用性
+
+要让所有用户在私聊中使用 `/compact`，在群聊中只允许群管理员查看和使用它，在静态权限检查后用 `AvailableWhen` 进一步筛选：
+
+```go
+func registerCompact(p *sdk.Plugin) {
+    p.Command("compact").Permission(permission.User).
+        AvailableWhen(func(c *sdk.AvailabilityContext) (bool, error) {
+            return c.IsPrivate() || c.Has(permission.ChatAdmin), nil
+        }).
+        Handle(func(c *sdk.CommandContext) error {
+            return c.Reply("Compacted.")
+        })
+}
+```
+
+Core 在 `/help` 或命令查询列出命令时执行判断，返回 `false` 就对该用户隐藏命令。用户直接输入命令或别名时，Core 在派发前复查，返回 `false` 就拒绝执行且不回复。
+
+`AvailabilityContext` 只提供调用者和会话身份，没有事件。需要读取事件时用 `Rule`：它只在派发时过滤事件，返回 `false` 会静默跳过当前 Handler，让其他处理器继续处理，命令列表保持不变。
+
+平台原生命令菜单无法按会话区分，因此会省略带 `AvailableWhen` 的命令。WebUI 的命令策略页会为这些命令显示「动态可用」标记。
+
 ## 规则
 
 规则是一个返回「处理 / 不处理」的函数，在 Handler 之前执行：
