@@ -133,6 +133,6 @@ Hook 会拖慢每一条消息的处理，里面不要做耗时的事。
 | `RewriteResponse`、`RewriteStream` | 改写完整响应或流式增量 |
 | `BeforeToolCall`、`AfterToolCall` | 调整工具参数与结果 |
 
-通过插件对象与稳定 ID 注册，用 `Priority` 设置阶段内顺序。生成入口见[调用大模型](llm.md)。
+通过插件对象与稳定 ID 注册，用 `Priority` 设置阶段内顺序。回调接收 `*sdk.AgentHookContext`，可读取调用方、用户与会话身份。生成入口见[调用大模型](llm.md)。
 
 请求视图中的 `Persona` 是当前人格提示，`Injections` 按模型接收顺序排列。`Injection(pluginID, key)` 读取指定段，`SystemText()` 返回拼接后的系统提示。请求 Hook 可替换本次请求的人格。
