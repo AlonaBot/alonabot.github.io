@@ -188,6 +188,47 @@ p.Tool("query").Description("Query the weather of a city").
 
 The tool’s full name is `alonabot-plugin-weather/query` (`plugin_id/name`). `DefaultAllow` permits direct calls. Use `DefaultConfirm` for tools that write (`tool.Write`) or delete (`tool.Destructive`) data. Owners can override the default in WebUI. Use `.Access(tool.AccessAllowlist, "plugin-id")` to restrict callers, `.Permission(...)` to check user permissions, and `.Reentrant()` for controlled reentry. End each tool registration with one `Handle`. Startup reports the tool name if the handler is missing or registered twice.
 
+### AI tool visibility
+
+When Agent enables tool search, plugin tools are deferred by default. The model initially sees only `ToolSearch` and uses it to find a tool, load its full definition, and call it when needed.
+
+- `.Visible()` always shows the full tool definition up front.
+- `.Visible(check)` evaluates the current caller and session on each `tool.List` call. Only `true` shows the definition up front. If the check returns `false`, fails, or times out, or the provider is asleep, the model can still find and call the tool through `ToolSearch`.
+
+Administrators can still disable the tool through tool policy. Keep checks read-only and avoid calling `tool.List` inside them.
+
+For example, show the weather tool up front in private chats or when the caller is a bot administrator. This registration function uses `sdk`, `sdk/visible`, and `sdk/permission`:
+
+```go
+func registerWeather(p *sdk.Plugin) {
+    p.Tool("weather").Description("Query the weather of a city").
+        Visible(visible.Any(visible.Private(), visible.Has(permission.Admin))).
+        Handle(func(_ *sdk.ToolContext, in struct{ City string `json:"city"` }) (string, error) {
+            return "Sunny in " + in.City, nil
+        })
+}
+```
+
+`sdk/visible` provides `Private()` for private chats, `Group()` for group chats, `Has(p)` for a required permission, and `FromAdapterIDs(ids...)` for any matching Adapter ID. Use `Any(...)` to require at least one match or `All(...)` to require every check to pass.
+
+Write a custom `sdk.VisibilityCheck` when the condition depends on plugin state. For example, show the city lookup tool up front only when the plugin has a default city for the current Adapter:
+
+```go
+func registerCity(p *sdk.Plugin) {
+    cities := map[string]string{"telegram": "Tokyo"}
+    p.Tool("default_city").Description("Look up the default city for this adapter").
+        Visible(func(c *sdk.VisibilityContext) (bool, error) {
+            return cities[c.AdapterID()] != "", nil
+        }).
+        Handle(func(c *sdk.ToolContext, _ struct{}) (string, error) {
+            if city := cities[c.AdapterID()]; city != "" {
+                return city, nil
+            }
+            return "No default city configured.", nil
+        })
+}
+```
+
 ### Call tools from a plugin
 
 Plugins can also call tools under the policy the owner set:

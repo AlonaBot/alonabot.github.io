@@ -23,6 +23,7 @@ description: Terms used throughout the documentation.
 | **Chain** | Message content composed of segments |
 | **Segment** | Part of a message: text, image, or mention |
 | **Rule** | Function deciding whether a Handler should process a message |
+| **Dynamic command availability** (`AvailableWhen`) | Uses caller and session identity to decide whether to list a command and allow it to run |
 | **Permission** | Controls who can invoke a command |
 | **Bot administrator** | User listed in `admins`, with access to administrator commands |
 | **Management token** | Credential for WebUI and management commands, separate from bot administrator identity |
@@ -33,6 +34,7 @@ description: Terms used throughout the documentation.
 | **RPC** | Plugin functionality callable by other plugins |
 | **Broadcast** | Subscribable notification with best-effort delivery |
 | **Tool** | Separately registered capability available to AI during conversations |
+| **Tool visibility** (`Visible`) | Determines whether the model sees a full tool definition up front or loads it on demand when tool search is enabled |
 | **Hook** | Logic inserted into processing stages |
 | **Subplugin** | Feature-based organization within a plugin |
 | **Capability** | Platform feature, such as editing or buttons |
