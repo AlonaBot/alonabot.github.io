@@ -106,13 +106,14 @@ Callback contexts implement `context.Context` and can be passed to SDK clients:
 | Buttons | `ButtonContext` |
 | Rules | `RuleContext` |
 | Unary and streaming RPC | `RPCContext` |
+| AI Hook | `AgentHookContext` |
 | Static and dynamic tasks | `TaskContext` |
 | PubSub subscriptions | `SubscriptionContext` |
 | Incoming Hook | `PreEventContext`, `AccountPreEventContext` |
 | Outgoing Hooks | `BeforeSendContext`, `AfterSendContext` |
 | Continuations | `ContinuationContext` |
 
-Tasks and subscriptions send with explicit targets such as `SendTo`. Use `Wait` inside a continuation. The Context and its bound clients expire when the callback returns.
+RPC handlers and AI Hooks only read the caller, user, chat and platform ID (`AdapterID()`). They do not send messages; return the result to the caller instead. Tasks and subscriptions send with explicit targets such as `SendTo`. Use `Wait` inside a continuation. The Context and its bound clients expire when the callback returns.
 
 ## Errors
 

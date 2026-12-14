@@ -133,6 +133,6 @@ Keep Hooks fast: they add work to every message.
 | `RewriteResponse`, `RewriteStream` | Rewrite complete responses or streaming deltas |
 | `BeforeToolCall`, `AfterToolCall` | Adjust tool arguments and results |
 
-Register on the plugin with a stable ID and use `Priority` for ordering within a stage. See [Calling models](llm.md) for generation entry points.
+Register on the plugin with a stable ID and use `Priority` for ordering within a stage. Handlers receive `*sdk.AgentHookContext`, which exposes the caller, user and chat identity. See [Calling models](llm.md) for generation entry points.
 
 The request view exposes the current persona prompt in `Persona` and the injected sections in model order in `Injections`. Read one section with `Injection(pluginID, key)` or the assembled prompt with `SystemText()`. Request hooks can replace the persona for the current request.

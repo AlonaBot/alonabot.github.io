@@ -106,13 +106,14 @@ Added for console:local: buy milk
 | 按钮 | `ButtonContext` |
 | 规则 | `RuleContext` |
 | 普通与流式 RPC | `RPCContext` |
+| AI Hook | `AgentHookContext` |
 | 静态与动态任务 | `TaskContext` |
 | PubSub 订阅 | `SubscriptionContext` |
 | 入站 Hook | `PreEventContext`、`AccountPreEventContext` |
 | 出站 Hook | `BeforeSendContext`、`AfterSendContext` |
 | 延续 | `ContinuationContext` |
 
-任务和订阅用 `SendTo` 等显式目标操作发送消息；等待消息放在延续中调用 `Wait`。回调返回后，Context 及其绑定的客户端共同失效。
+RPC 与 AI Hook 只读取调用方、用户、会话和平台 ID（`AdapterID()`），不收发消息，结果返回给调用方处理。任务和订阅用 `SendTo` 等显式目标操作发送消息；等待消息放在延续中调用 `Wait`。回调返回后，Context 及其绑定的客户端共同失效。
 
 ## 出错时
 
