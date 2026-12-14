@@ -20,11 +20,7 @@ page, err := history.Query(c, q)
 if err != nil {
     return err
 }
-for _, record := range page.Records {
-    if !record.Deleted {
-        fmt.Println(record.Chain)
-    }
-}
+return c.Reply(fmt.Sprintf("Records on this page: %d", len(page.Records)))
 ```
 
 - `Query` accepts `SenderID`, `Keyword`, `SegmentType`, and a half-open interval `[Since, Until)`. When `page.Next` is non-nil, set `q.After = page.Next` and repeat with unchanged filters. A disabled archive returns `errcode.FailedPrecondition`.
@@ -32,7 +28,9 @@ for _, record := range page.Records {
 - `history.SupportsPull(c, c.Session())` checks the instance and chat type. If supported, call `history.Pull(c, history.PullRequest{Session: c.Session()})` for [one platform page](../develop/adapter.md#history-reader). Pass `NextToken` as `Token` for the next page. Pull works with archiving off and stores results when enabled. Unsupported chats return `errcode.Unsupported`. Check for a partial page even on error.
 - `history.ClearCurrent(c)` immediately clears archived content for the current chat. Core checks who initiated the active chat call and returns `errcode.PermissionDenied` for non-admins. Tool calls can only read the current session and cannot clear it.
 
-After pagination ends, check `page.Coverage.Complete` for platform-confirmed completeness. `Coverage.Gap` reports the count and first and last times of failed writes since startup or the last clear.
+Local `Query` results exclude recalled messages. `page.Next == nil` means you have read all matching local records. `page.Coverage.Gap` reports how many archive writes failed since startup or the last clear and when the first and last failures occurred.
+
+For platform history, use `page.NextToken` to continue `Pull`. Check `page.Coverage.Complete` to see whether the platform confirmed full coverage.
 
 ## Typed RPC
 

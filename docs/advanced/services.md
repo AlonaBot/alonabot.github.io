@@ -20,11 +20,7 @@ page, err := history.Query(c, q)
 if err != nil {
     return err
 }
-for _, record := range page.Records {
-    if !record.Deleted {
-        fmt.Println(record.Chain)
-    }
-}
+return c.Reply(fmt.Sprintf("本页共 %d 条记录", len(page.Records)))
 ```
 
 - `Query` 可按 `SenderID`、`Keyword`、`SegmentType` 和时间范围 `[Since, Until)` 筛选。`page.Next` 非空时设置 `q.After = page.Next`，保持筛选条件再查。归档关闭时返回 `errcode.FailedPrecondition`。
@@ -32,7 +28,9 @@ for _, record := range page.Records {
 - `history.SupportsPull(c, c.Session())` 检查实例和会话类型。支持时用 `history.Pull(c, history.PullRequest{Session: c.Session()})` 向[平台补拉一页](../develop/adapter.md#history-reader)，下一页把 `NextToken` 传给 `Token`。归档关闭时也可补拉，开启时结果会写入归档。平台不支持时返回 `errcode.Unsupported`；出错时也要检查返回的部分页面。
 - `history.ClearCurrent(c)` 立即清除当前会话的归档正文。Core 校验当前聊天调用的发起人，非机器人管理员收到 `errcode.PermissionDenied`。工具调用仅可读取当前会话，无权清除。
 
-翻到末页后，查看 `page.Coverage.Complete` 判断平台是否确认覆盖完整。`Coverage.Gap` 汇总启动或上次清除以来的写入失败次数及首次、最近失败时间。
+本地查询 `Query` 自动排除已撤回的记录。`page.Next == nil` 表示已读完本地匹配的记录。`page.Coverage.Gap` 汇总启动或上次清除以来的归档写入失败次数及首次、最近失败时间。
+
+平台补拉 `Pull` 使用 `page.NextToken` 续拉。查看 `page.Coverage.Complete` 判断平台是否确认覆盖完整。
 
 ## 类型化 RPC
 

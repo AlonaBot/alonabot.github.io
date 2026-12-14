@@ -51,7 +51,9 @@ return c.Reply(resp.Text)
 
 For an [incoming image](media.md), reuse `Source.Incoming.Token`. Each attachment requires `Token` and `MIME`. For a tool loop, use `agent.Run(c, agent.RunRequest{Input: req})` instead. Both calls automatically grant `@agent` read access. `BeforeRun` and `BeforeRequest` see only media metadata.
 
-[Configure a model](../usage/agent.md#configure-models) that accepts images. If the model lacks vision, Agent uses `image_caption_model` to describe the image. A missing caption model or a media type the provider cannot process yields `errcode.FailedPrecondition`.
+The [model configuration](../usage/agent.md#configure-models) accepts four values for `input_modalities`: `image`, `file`, `video`, and `audio`. `llm.Generate` and `agent.Run` currently process only image attachments and return `errcode.FailedPrecondition` for other attachment types.
+
+Agent sends images directly only when the message role is `user` and the model declares `image` support. Otherwise, Agent uses `image_caption_model` to describe the image and returns `errcode.FailedPrecondition` if no suitable caption model is available.
 
 ## Models and generation parameters
 

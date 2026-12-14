@@ -51,7 +51,9 @@ return c.Reply(resp.Text)
 
 处理[收到的图片](media.md#接收图片)时，可直接使用 `Source.Incoming.Token`。每个附件必填 `Token` 和 `MIME`。需要工具循环时，改用 `agent.Run(c, agent.RunRequest{Input: req})`。两个入口都会自动授予 `@agent` 读取权限，`BeforeRun` 和 `BeforeRequest` 只看到媒体元数据。
 
-按[模型配置](../usage/agent.md#配置模型)选择支持图片的模型。模型无法直接看图时，Agent 用 `image_caption_model` 转述；缺少可用的转述模型，或 Provider 无法处理请求的媒体类型时，返回 `errcode.FailedPrecondition`。
+[模型配置](../usage/agent.md#配置模型)中的 `input_modalities` 接受 `image`、`file`、`video`、`audio` 四种值。`llm.Generate` 和 `agent.Run` 目前只处理图片附件，其他类型返回 `errcode.FailedPrecondition`。
+
+只有消息角色为 `user` 且模型声明支持 `image` 时，Agent 才直接传图。其他情况下，Agent 用 `image_caption_model` 转述图片；缺少可用的转述模型时，返回 `errcode.FailedPrecondition`。
 
 ## 模型与生成参数
 

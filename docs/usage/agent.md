@@ -18,9 +18,11 @@ Agent `v0.5.0` 是官方的 AI 对话组件。Docker Compose 已预装；使用�
 
 支持的接口类型：OpenAI 兼容接口、OpenAI Responses、Anthropic Messages、Gemini、Ollama。市面上大部分模型服务都提供 OpenAI 兼容接口。
 
-WebUI 自动保存并应用配置。确认已生效后，启用 Agent，发 `/ask 你好` 测试。
+插件详情页的 Agent 配置表单会自动保存并应用更改。使用独立的模型管理页时，先启用 Agent，再在弹窗中点击**保存**。启用 Agent 且配置生效后，发 `/ask 你好` 测试。
 
 在 `models[].input_modalities` 中列出模型接受的媒体类型：`image`、`file`、`video`、`audio`。文本默认支持。例如，能看图的模型填 `["image"]`，纯文本模型填 `[]`。Agent 加载配置时自动将 `image_input` 的 `true`、`false` 分别转换为这两个列表；已有新列表时保留新列表。
+
+`llm.Generate` 和 `agent.Run` 目前只处理图片附件。只有消息角色为 `user` 且模型声明支持 `image` 时，Agent 才直接传图；其他情况下由 `image_caption_model` 转述图片。缺少可用的转述模型时，或传入非图片附件时，调用返回 `errcode.FailedPrecondition`。
 
 ### 示例：接入 OpenAI 兼容服务
 
@@ -51,6 +53,8 @@ WebUI 自动保存并应用配置。确认已生效后，启用 Agent，发 `/as
 | `/persona [名字]` | 管理员 | 查看或切换人格 |
 | `/provider [名字]` | 管理员 | 查看或切换模型 |
 | `/profile [名字]` | 管理员 | 查看或切换当前会话的配置文件 |
+
+使用 `/compact` 前，将当前聊天模型的 `context_window` 设为大于最大输出 Token 数的值，默认值 `0` 会触发配置错误。`summary` 模式可指定保留重点；`truncate` 模式不接受保留重点，直接发送 `/compact`。
 
 群聊默认共享会话（`member_sessions: false`）。群主或群管理员也需要机器人管理员权限才能重置或压缩共享会话。私聊和按成员分开的群聊中，每个人都可以操作自己的会话。
 

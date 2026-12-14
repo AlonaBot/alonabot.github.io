@@ -18,9 +18,11 @@ Open the Agent configuration in WebUI:
 
 Supported APIs: OpenAI-compatible, OpenAI Responses, Anthropic Messages, Gemini, and Ollama. Most model services provide an OpenAI-compatible endpoint.
 
-WebUI saves and applies changes automatically. Once the settings take effect, enable Agent and test with `/ask hello`.
+The Agent configuration form on the plugin details page saves and applies changes automatically. To use the separate model management page, enable Agent first, then click **Save** in the dialog. Once Agent is enabled and the settings take effect, test with `/ask hello`.
 
 List the media types the model accepts in `models[].input_modalities`: `image`, `file`, `video`, or `audio`. Text is implicit. Use `["image"]` for a vision model or `[]` for text only. On load, Agent automatically converts `image_input` values `true` and `false` to those respective lists. An existing `input_modalities` list takes precedence.
+
+`llm.Generate` and `agent.Run` currently process only image attachments. Agent sends images directly only when the message role is `user` and the model declares `image` support. Otherwise, Agent uses `image_caption_model` to describe the image. If a required caption model is unavailable or an attachment is not an image, the call returns `errcode.FailedPrecondition`.
 
 ### Example: Connect an OpenAI-compatible service
 
@@ -51,6 +53,8 @@ For groups, enable mentions or wake words to avoid responding to every message.
 | `/persona [name]` | Administrators | View or switch persona |
 | `/provider [name]` | Administrators | View or switch model |
 | `/profile [name]` | Administrators | View or switch the current session's profile |
+
+Before using `/compact`, set the current chat model's `context_window` above its maximum output token count. The default value of `0` triggers a configuration error. In `summary` mode, you can specify what to preserve. In `truncate` mode, send `/compact` without a focus argument.
 
 Groups share a conversation by default (`member_sessions: false`). Group owners and moderators also need bot administrator privileges to reset or compact a shared conversation. In private chats and per-member group sessions, users can manage their own conversations.
 
