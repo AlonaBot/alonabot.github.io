@@ -26,6 +26,11 @@ description: plugin_config_schema.json 里可以写的全部类型和属性。
 | `text` | 文字 | 多行输入 | `String(key)` |
 | `int` | 整数 | 数字输入 | `Int(key)`，返回 `int64` |
 | `float` | 浮点数 | 数字输入 | `Float(key)`，返回 `float64` |
+| `int` 开启 `slider.range` | `[下界, 上界]` | 双端滑块 | `IntRange(key)`，返回两个 `int64` |
+| `float` 开启 `slider.range` | `[下界, 上界]` | 双端滑块 | `FloatRange(key)`，返回两个 `float64` |
+| `date` | `YYYY-MM-DD` | 日期选择器 | `Date(key)`，返回当天 UTC 零点的 `time.Time` |
+| `time` | `HH:MM`（24 小时制，精确到分钟） | 时间选择器 | `TimeOfDay(key)`，返回距零点的 `time.Duration` |
+| `datetime` | 带 UTC 偏移的 RFC 3339 字符串，精确到秒 | 日期时间选择器 | `DateTime(key)`，返回保留偏移的 `time.Time` |
 | `bool` | 布尔值 | 开关 | `Bool(key)` |
 | `list` | 一组文字 | 可增删的行；有 `options` 时是多选 | `Strings(key)` |
 | `list` 带 `items` | 一组对象 | 可增删的行，每行是一组子项 | `Objects(key)` |
@@ -33,6 +38,8 @@ description: plugin_config_schema.json 里可以写的全部类型和属性。
 | `dict` | 任意键值 | 键值对编辑 | `Dict(key)` |
 | `template` | 多选一，每个选项有自己的子项 | 选择后显示对应的子项 | `Template(key)` |
 | `template_list` | 一组 `template` | 可增删的行 | `TemplateList(key)` |
+
+WebUI 按浏览器时区显示和选择 `datetime`，保存时写入对应的偏移。例如，`2026-12-15T09:00:00+08:00` 在 UTC 时区显示为当天 `01:00:00`。目前无法设置日期上下限。
 
 ## 属性
 
@@ -43,12 +50,13 @@ description: plugin_config_schema.json 里可以写的全部类型和属性。
 | `hint` | 全部 | 标题下面的说明文字 |
 | `obvious_hint` | 全部 | 为 `true` 时醒目地显示 `hint` |
 | `default` | 除 `object` 外 | 没有设置时的值 |
-| `required` | `string`、`text`、`list`、`dict`、`template`、`template_list` | 为 `true` 时不能为空 |
+| `required` | `string`、`text`、`date`、`time`、`datetime`、`list`、`dict`、`template`、`template_list` | 为 `true` 时不能为空 |
 | `secret` | `string`、`text` | 为 `true` 时是密钥，不能同时写 `default` 或 `options` |
 | `options` | `string`、不带 `items` 的 `list` | 可选的值 |
 | `labels` | 同上 | 各选项显示的文字，和 `options` 按顺序对应 |
 | `options_from` | 同上 | 选项来自运行时，见[动态选项](#动态选项) |
 | `slider` | `int`、`float` | `{"min": 0, "max": 100, "step": 5}`，显示成滑块，并限制取值范围 |
+| `slider.range` | `int`、`float` | 设为 `true` 时，用双端滑块选择区间，见[范围滑块与日期时间](#范围滑块与日期时间) |
 | `editor_mode` | `string`、`text` | 为 `true` 时用代码编辑器输入 |
 | `editor_language` | `string`、`text` | 代码编辑器的语言，缺省 `json` |
 | `condition` | 全部 | `{"另一项的键": 值}`，另一项等于这个值时才显示。只影响显示 |
@@ -66,13 +74,59 @@ description: plugin_config_schema.json 里可以写的全部类型和属性。
 | 类型 | 值 |
 | --- | --- |
 | `string`、`text` | `""` |
-| `int`、`float` | `0` |
+| 单值 `int`、`float` | `0` |
+| 开启 `slider.range` 的 `int`、`float` | `[min, max]` |
+| `date`、`time`、`datetime` | `""`，SDK 返回对应 Go 类型的零值 |
 | `bool` | `false` |
 | `list`、`template_list` | 空 |
 | `dict` | 空 |
 | `template` | 没有选择，`Key()` 返回 `""` |
 
 ## 例子
+
+### 范围滑块与日期时间
+
+```json
+{
+  "length": {
+    "type": "int",
+    "slider": { "min": 0, "max": 200, "step": 10, "range": true },
+    "default": [20, 80]
+  },
+  "ratio": {
+    "type": "float",
+    "slider": { "min": 0, "max": 1, "step": 0.1, "range": true },
+    "default": [0.1, 0.3]
+  },
+  "start": { "type": "date", "default": "2026-12-01" },
+  "remind_at": { "type": "time", "default": "08:30" },
+  "deadline": { "type": "datetime", "default": "2026-12-15T09:00:00+08:00" }
+}
+```
+
+区间须满足 `min ≤ 下界 ≤ 上界 ≤ max`，上下界可以相等。声明中的区间或日期时间默认值无效时，schema 校验失败。加载配置时，若上下界逆序或任一端越界，整个区间恢复默认值，框架不会对调两端。日期时间格式错误时也恢复默认值。
+
+将 `c.Config()` 的返回值传给下面的函数。混用单值和区间读取方法（如 `Int` 和 `IntRange`）会触发 `panic`，错误信息包含字段路径。
+
+```go
+package reminder
+
+import (
+	"fmt"
+
+	"github.com/AlonaBot/AlonaBot/sdk/config"
+)
+
+func printSettings(values config.Values) {
+	minLength, maxLength := values.IntRange("length")
+	minRatio, maxRatio := values.FloatRange("ratio")
+	start := values.Date("start")
+	remindAt := values.TimeOfDay("remind_at")
+	deadline := values.DateTime("deadline")
+	fmt.Println(minLength, maxLength, minRatio, maxRatio)
+	fmt.Println(start, remindAt, deadline)
+}
+```
 
 ### 下拉选项
 

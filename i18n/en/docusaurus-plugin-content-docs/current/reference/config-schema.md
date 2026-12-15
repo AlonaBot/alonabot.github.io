@@ -26,6 +26,11 @@ Keys accept letters, numbers, `_`, and `-`.
 | `text` | Text | Multiline | `String(key)` |
 | `int` | Integer | Number input | `Int(key)`, returns `int64` |
 | `float` | Number | Number input | `Float(key)`, returns `float64` |
+| `int` with `slider.range` enabled | `[lower, upper]` | Dual-handle slider | `IntRange(key)` returns two `int64` values |
+| `float` with `slider.range` enabled | `[lower, upper]` | Dual-handle slider | `FloatRange(key)` returns two `float64` values |
+| `date` | `YYYY-MM-DD` | Date picker | `Date(key)` returns a `time.Time` at midnight UTC on that date |
+| `time` | `HH:MM` (24-hour clock, minute precision) | Time picker | `TimeOfDay(key)` returns a `time.Duration` since midnight |
+| `datetime` | RFC 3339 string with a UTC offset, to the second | Date and time picker | `DateTime(key)` returns a `time.Time` with the stored offset |
 | `bool` | Boolean | Toggle | `Bool(key)` |
 | `list` | Strings | Editable rows, or multiselect with `options` | `Strings(key)` |
 | `list` with `items` | Objects | Editable rows of child fields | `Objects(key)` |
@@ -33,6 +38,8 @@ Keys accept letters, numbers, `_`, and `-`.
 | `dict` | Arbitrary key-value pairs | Key-value editor | `Dict(key)` |
 | `template` | One option with its own fields | Selection with matching fields | `Template(key)` |
 | `template_list` | Templates | Editable rows | `TemplateList(key)` |
+
+The WebUI displays and edits `datetime` in the browser’s time zone and saves the corresponding offset. For example, a browser set to UTC shows `2026-12-15T09:00:00+08:00` as `01:00:00` on the same date. Minimum and maximum dates are currently unsupported.
 
 ## Properties
 
@@ -43,12 +50,13 @@ Keys accept letters, numbers, `_`, and `-`.
 | `hint` | All | Help text below label |
 | `obvious_hint` | All | Highlight `hint` when true |
 | `default` | Except `object` | Value when unset |
-| `required` | `string`, `text`, `list`, `dict`, `template`, `template_list` | Require a nonempty value |
+| `required` | `string`, `text`, `date`, `time`, `datetime`, `list`, `dict`, `template`, `template_list` | Require a nonempty value |
 | `secret` | `string`, `text` | Sensitive value; excludes `default` and `options` |
 | `options` | `string`, `list` without `items` | Allowed values |
 | `labels` | Same | Display labels in option order |
 | `options_from` | Same | Runtime choices; see [Dynamic options](#dynamic-options) |
 | `slider` | `int`, `float` | ` {"min": 0, "max": 100, "step": 5}`; slider and allowed range |
+| `slider.range` | `int`, `float` | Set to `true` to select an interval with two handles. See [Range sliders, dates, and times](#range-sliders-dates-and-times). |
 | `editor_mode` | `string`, `text` | Use a code editor |
 | `editor_language` | `string`, `text` | Editor language; defaults to `json` |
 | `condition` | All | `{"other_key": value}`; show when the other field matches; affects display only |
@@ -66,13 +74,59 @@ Fields always have a value. Unset fields use `default`; without one:
 | Type | Value |
 | --- | --- |
 | `string`、`text` | `""` |
-| `int`、`float` | `0` |
+| Single-value `int`, `float` | `0` |
+| `int`, `float` with `slider.range` enabled | `[min, max]` |
+| `date`, `time`, `datetime` | `""`; the SDK returns the zero value of the corresponding Go type |
 | `bool` | `false` |
 | `list`, `template_list` | Empty |
 | `dict` | Empty |
 | `template` | No selection; `Key()` returns `""` |
 
 ## Examples
+
+### Range sliders, dates, and times
+
+```json
+{
+  "length": {
+    "type": "int",
+    "slider": { "min": 0, "max": 200, "step": 10, "range": true },
+    "default": [20, 80]
+  },
+  "ratio": {
+    "type": "float",
+    "slider": { "min": 0, "max": 1, "step": 0.1, "range": true },
+    "default": [0.1, 0.3]
+  },
+  "start": { "type": "date", "default": "2026-12-01" },
+  "remind_at": { "type": "time", "default": "08:30" },
+  "deadline": { "type": "datetime", "default": "2026-12-15T09:00:00+08:00" }
+}
+```
+
+Both bounds may be equal: `min ≤ lower ≤ upper ≤ max`. Schema validation rejects invalid range, date, time, or datetime defaults. When loading configuration, the framework resets the entire range to its default if the bounds are reversed or either falls outside the slider limits. It never swaps the bounds. Malformed dates and times also revert to their defaults.
+
+Pass the result of `c.Config()` to this function. Using a single-value accessor such as `Int` for a range, or `IntRange` for a single value, causes a panic that includes the field path.
+
+```go
+package reminder
+
+import (
+	"fmt"
+
+	"github.com/AlonaBot/AlonaBot/sdk/config"
+)
+
+func printSettings(values config.Values) {
+	minLength, maxLength := values.IntRange("length")
+	minRatio, maxRatio := values.FloatRange("ratio")
+	start := values.Date("start")
+	remindAt := values.TimeOfDay("remind_at")
+	deadline := values.DateTime("deadline")
+	fmt.Println(minLength, maxLength, minRatio, maxRatio)
+	fmt.Println(start, remindAt, deadline)
+}
+```
 
 ### Dropdown
 
