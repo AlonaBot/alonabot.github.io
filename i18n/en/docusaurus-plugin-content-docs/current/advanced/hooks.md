@@ -132,7 +132,21 @@ Keep Hooks fast: they add work to every message.
 | `BeforeRun`, `BeforeRequest` | Adjust runs and model input |
 | `RewriteResponse`, `RewriteStream` | Rewrite complete responses or streaming deltas |
 | `BeforeToolCall`, `AfterToolCall` | Adjust tool arguments and results |
+| `BeforeCompact`, `AfterCompact` | Add summary priorities and observe published checkpoints |
 
 Register on the plugin with a stable ID and use `Priority` for ordering within a stage. Handlers receive `*sdk.AgentHookContext`, which exposes the caller, user and chat identity. See [Calling models](llm.md) for generation entry points.
 
 The request view exposes the current persona prompt in `Persona` and the injected sections in model order in `Injections`. Read one section with `Injection(pluginID, key)` or the assembled prompt with `SystemText()`. Request hooks can replace the persona for the current request.
+
+### Context compaction
+
+Automatic compaction and manual `/compact` use the same hooks. Manual requests set `Meta.Session` and leave `RunID` empty. Register handlers with stable, nonempty IDs:
+
+```go
+p.AgentHook(hook.BeforeCompact, "memory").Optional().Handle(focus)
+p.AgentObserver(hook.AfterCompact, "memory").Handle(remember)
+```
+
+1. After selecting records, Agent calls `BeforeCompact` in hook order. `hook.CompactInput.Records` contains text, media placeholders, and tool summaries. `Focus` holds the user's priorities and `Contributions` lists earlier plugins' additions. Model fallback may trigger another selection and another call.
+2. Return `hook.CompactPatch{AppendFocus: "Preserve delivery paths"}` to append a paragraph labeled with the plugin ID after the user's focus and `compression_prompt`. An empty string adds nothing. A required hook error stops compaction; `.Optional()` allows it to continue. `CompactTrim` drops records and ignores added priorities. Internal summary requests skip `BeforeRequest` and `OnResponse`.
+3. Once a checkpoint is published, Agent calls `AfterCompact` synchronously. `hook.CompactOutcome.Records` contains only the records removed from context. `Summary` is empty for trimming. Invalidated checkpoints trigger no notification. Observer errors leave published checkpoints intact.

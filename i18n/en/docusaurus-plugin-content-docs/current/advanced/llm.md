@@ -26,6 +26,35 @@ func New() *sdk.Plugin {
 The capital of France is Paris.
 ```
 
+## Send an image with a request
+
+Given PNG bytes in `data`, upload them with `sdk/media` and pass the reference in `llm.Message.Media`:
+
+```go
+ref, err := media.Upload(c, bytes.NewReader(data), "image/png")
+if err != nil {
+    return err
+}
+req := llm.Request{Messages: []llm.Message{{
+    Role: llm.RoleUser, Text: "What trends does the chart show?",
+    Media: []llm.MediaPart{{
+        Token: ref.Token, MIME: "image/png",
+        Size: uint64(len(data)), Filename: "chart.png",
+    }},
+}}}
+resp, err := llm.Generate(c, req)
+if err != nil {
+    return err
+}
+return c.Reply(resp.Text)
+```
+
+For an [incoming image](media.md), reuse `Source.Incoming.Token`. Each attachment requires `Token` and `MIME`. For a tool loop, use `agent.Run(c, agent.RunRequest{Input: req})` instead. Both calls automatically grant `@agent` read access. `BeforeRun` and `BeforeRequest` see only media metadata.
+
+The [model configuration](../usage/agent.md#configure-models) accepts four values for `input_modalities`: `image`, `file`, `video`, and `audio`. `llm.Generate` and `agent.Run` currently process only image attachments and return `errcode.FailedPrecondition` for other attachment types.
+
+Agent sends images directly only when the message role is `user` and the model declares `image` support. Otherwise, Agent uses `image_caption_model` to describe the image and returns `errcode.FailedPrecondition` if no suitable caption model is available.
+
 ## Models and generation parameters
 
 ```go

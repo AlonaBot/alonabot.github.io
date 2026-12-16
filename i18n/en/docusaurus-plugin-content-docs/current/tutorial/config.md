@@ -131,4 +131,4 @@ p.OnConfigChanged(func(ctx context.Context, change config.Change) error {
 
 `config.Change` includes `Old`, `New`, `ChangedPaths`, `PreviousRevision`, and `Revision`. Update any runtime resources from `change.New`; on error keep the old runtime state. SDK publishes the new snapshot after success. In-flight handlers keep their frozen configuration.
 
-The default policy is `restart`. All changed fields must be hot for a single hot callback; mixed changes take effect together through a restart. WebUI saves Pending values and applies them separately. Explicit `alonabot reload` still uses a candidate generation.
+The default policy is `restart`. WebUI saves and applies edits automatically. If all fields in a submission are `hot`, Core invokes one hot callback. Mixed changes take effect together through a restart. Explicit `alonabot reload` still uses a candidate generation.

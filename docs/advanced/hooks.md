@@ -132,7 +132,21 @@ Hook 会拖慢每一条消息的处理，里面不要做耗时的事。
 | `BeforeRun`、`BeforeRequest` | 调整运行与模型输入 |
 | `RewriteResponse`、`RewriteStream` | 改写完整响应或流式增量 |
 | `BeforeToolCall`、`AfterToolCall` | 调整工具参数与结果 |
+| `BeforeCompact`、`AfterCompact` | 追加摘要重点、观察已发布的压缩检查点 |
 
 通过插件对象与稳定 ID 注册，用 `Priority` 设置阶段内顺序。回调接收 `*sdk.AgentHookContext`，可读取调用方、用户与会话身份。生成入口见[调用大模型](llm.md)。
 
 请求视图中的 `Persona` 是当前人格提示，`Injections` 按模型接收顺序排列。`Injection(pluginID, key)` 读取指定段，`SystemText()` 返回拼接后的系统提示。请求 Hook 可替换本次请求的人格。
+
+### 上下文压缩
+
+自动压缩和手动 `/compact` 使用相同的钩子。手动触发时 `Meta.Session` 标识会话，`RunID` 为空。用稳定的非空 ID 注册处理函数：
+
+```go
+p.AgentHook(hook.BeforeCompact, "memory").Optional().Handle(focus)
+p.AgentObserver(hook.AfterCompact, "memory").Handle(remember)
+```
+
+1. 选定待压缩记录后，Agent 按顺序调用 `BeforeCompact`。`hook.CompactInput` 的 `Records` 用文本表示消息、媒体占位符和工具摘要；`Focus` 是用户指定的重点，`Contributions` 是前序插件的贡献。切换备用模型时可能重新选取记录并再次调用。
+2. 返回 `hook.CompactPatch{AppendFocus: "保留交付路径"}`，Agent 会在用户重点和 `compression_prompt` 后按插件 ID 标注追加内容。空字符串跳过追加。必需钩子失败会中止本次压缩，`.Optional()` 允许继续。`CompactTrim` 直接裁剪，忽略追加重点。内部摘要请求跳过 `BeforeRequest` 和 `OnResponse`。
+3. 检查点发布后，Agent 同步调用 `AfterCompact`。`hook.CompactOutcome.Records` 仅含实际移出上下文的记录，裁剪时 `Summary` 为空。检查点作废时跳过通知；观察者失败时保留已发布的检查点。

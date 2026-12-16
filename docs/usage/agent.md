@@ -18,7 +18,11 @@ Agent `v0.5.0` 是官方的 AI 对话组件。Docker Compose 已预装；使用�
 
 支持的接口类型：OpenAI 兼容接口、OpenAI Responses、Anthropic Messages、Gemini、Ollama。市面上大部分模型服务都提供 OpenAI 兼容接口。
 
-保存配置后启用 Agent；已经运行的 Agent 需要重新加载。发 `/ask 你好` 测试。
+插件详情页的 Agent 配置表单会自动保存并应用更改。使用独立的模型管理页时，先启用 Agent，再在弹窗中点击**保存**。启用 Agent 且配置生效后，发 `/ask 你好` 测试。
+
+在 `models[].input_modalities` 中列出模型接受的媒体类型：`image`、`file`、`video`、`audio`。文本默认支持。例如，能看图的模型填 `["image"]`，纯文本模型填 `[]`。Agent 加载配置时自动将 `image_input` 的 `true`、`false` 分别转换为这两个列表；已有新列表时保留新列表。
+
+`llm.Generate` 和 `agent.Run` 目前只处理图片附件。只有消息角色为 `user` 且模型声明支持 `image` 时，Agent 才直接传图；其他情况下由 `image_caption_model` 转述图片。缺少可用的转述模型时，或传入非图片附件时，调用返回 `errcode.FailedPrecondition`。
 
 ### 示例：接入 OpenAI 兼容服务
 
@@ -26,7 +30,7 @@ Agent `v0.5.0` 是官方的 AI 对话组件。Docker Compose 已预装；使用�
 
 1. 在 **Providers** 添加 OpenAI 模板。**Name** 填 `example-provider`，**Protocol** 选 `openai-compatible`，**Base URL** 填接口地址，**API key** 填服务商发放的密钥。
 2. 在 **Models** 添加模型。**Name** 填 `example-chat-local`，**Provider** 选 `example-provider`，**Model ID** 填 `example-chat`，**Model type** 选 `chat`。
-3. 把 **Chat model** 设为 `example-chat-local`。保存并启用或重新加载 Agent 后，在聊天里发送 `/ask 用一句话解释什么是待办清单`。
+3. 把 **Chat model** 设为 `example-chat-local`。配置生效且 Agent 已启用后，在聊天里发送 `/ask 用一句话解释什么是待办清单`。
 
 ## 怎么触发
 
@@ -43,11 +47,16 @@ Agent `v0.5.0` 是官方的 AI 对话组件。Docker Compose 已预装；使用�
 | 命令 | 谁能用 | 作用 |
 | --- | --- | --- |
 | `/ask <内容>` | 所有人 | 提问 |
-| `/reset` | 所有人 | 清空当前对话的上下文 |
+| `/new`（别名 `/reset`） | 共享群会话仅限机器人管理员，个人会话由本人操作 | 清空对话记录和压缩检查点 |
+| `/compact [保留重点]` | 共享群会话仅限机器人管理员，个人会话由本人操作 | 手动压缩上下文，例如 `/compact 保留文件路径` |
 | `/agent on`、`/agent off` | 管理员 | 开关自由对话 |
 | `/persona [名字]` | 管理员 | 查看或切换人格 |
 | `/provider [名字]` | 管理员 | 查看或切换模型 |
 | `/profile [名字]` | 管理员 | 查看或切换当前会话的配置文件 |
+
+使用 `/compact` 前，将当前聊天模型的 `context_window` 设为大于最大输出 Token 数的值，默认值 `0` 会触发配置错误。`summary` 模式可指定保留重点；`truncate` 模式不接受保留重点，直接发送 `/compact`。
+
+群聊默认共享会话（`member_sessions: false`）。群主或群管理员也需要机器人管理员权限才能重置或压缩共享会话。私聊和按成员分开的群聊中，每个人都可以操作自己的会话。
 
 ## 常用配置项
 

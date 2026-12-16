@@ -26,6 +26,35 @@ func New() *sdk.Plugin {
 The capital of France is Paris.
 ```
 
+## 随请求发送图片
+
+假设 `data` 是 PNG 字节。用 `sdk/media` 上传，再把引用放进 `llm.Message.Media`：
+
+```go
+ref, err := media.Upload(c, bytes.NewReader(data), "image/png")
+if err != nil {
+    return err
+}
+req := llm.Request{Messages: []llm.Message{{
+    Role: llm.RoleUser, Text: "图中有哪些趋势？",
+    Media: []llm.MediaPart{{
+        Token: ref.Token, MIME: "image/png",
+        Size: uint64(len(data)), Filename: "chart.png",
+    }},
+}}}
+resp, err := llm.Generate(c, req)
+if err != nil {
+    return err
+}
+return c.Reply(resp.Text)
+```
+
+处理[收到的图片](media.md#接收图片)时，可直接使用 `Source.Incoming.Token`。每个附件必填 `Token` 和 `MIME`。需要工具循环时，改用 `agent.Run(c, agent.RunRequest{Input: req})`。两个入口都会自动授予 `@agent` 读取权限，`BeforeRun` 和 `BeforeRequest` 只看到媒体元数据。
+
+[模型配置](../usage/agent.md#配置模型)中的 `input_modalities` 接受 `image`、`file`、`video`、`audio` 四种值。`llm.Generate` 和 `agent.Run` 目前只处理图片附件，其他类型返回 `errcode.FailedPrecondition`。
+
+只有消息角色为 `user` 且模型声明支持 `image` 时，Agent 才直接传图。其他情况下，Agent 用 `image_caption_model` 转述图片；缺少可用的转述模型时，返回 `errcode.FailedPrecondition`。
+
 ## 模型与生成参数
 
 ```go

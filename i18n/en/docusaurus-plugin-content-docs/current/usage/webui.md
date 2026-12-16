@@ -31,7 +31,9 @@ Use the [CLI](manage.md) to install and manage components without a browser.
 
 ## Edit plugin configuration
 
-Edit the form in plugin details and save it as pending. Select Apply. Core applies changes in place or restarts the component according to field policy and shows the result.
+Plugin details, the quick inspector, and profile AI settings save and apply changes automatically. Switches and dropdowns submit immediately. Text and number fields submit when you leave the field or pause typing for 800 ms.
+
+Core applies changes in place or restarts the component automatically according to field policy. Check the status in the form. If a change fails, the form retains your input so you can correct it and retry.
 
 Saved secrets display as set without revealing the value. Enter a new value to replace one.
 
