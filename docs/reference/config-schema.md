@@ -41,6 +41,48 @@ description: plugin_config_schema.json 里可以写的全部类型和属性。
 
 WebUI 按浏览器时区显示和选择 `datetime`，保存时写入对应的偏移。例如，`2026-12-15T09:00:00+08:00` 在 UTC 时区显示为当天 `01:00:00`。目前无法设置日期上下限。
 
+## 结构体绑定 {#bind}
+
+`Config.Bind(dst any) error` 只读结构体里声明的字段。传入非空的具名或匿名结构体指针。默认值、校验规则和密钥仍在 Schema 里声明。
+
+把下文的[分组](#分组)和[一组对象](#一组对象)合在一份配置里，可以这样读：
+
+```go
+type Feed struct {
+    Name string
+    URL  string
+}
+var settings struct {
+    UserLimit uint16 `config:"limits.per_user"`
+    Limits struct {
+        PerChat int
+    }
+    Feeds []Feed
+    Local string `config:"-"`
+}
+if err := c.Config().Bind(&settings); err != nil {
+    return err
+}
+```
+
+字段路径优先用 `config` 标签，其次用 `json` 标签第一个逗号前的名称，最后把 Go 字段名转成蛇形命名（`UserID` → `user_id`，`BaseURL` → `base_url`）。大小写和连字符用 `config:"API-Key"` 原样指定；相邻缩写可写 `json:"api_url,omitempty"`。未导出字段和选中标签名为 `-` 的字段保留原值。
+
+路径从当前对象出发，只能穿过对象。列表下标、字典键和模板选择由 Go 代码处理。即使在子视图调用 `WithOverrides`，覆盖路径也要从根开始写。
+
+| Schema | Go 字段 |
+| --- | --- |
+| `string`、`text`、`bool` | 对应 `string` 或 `bool`，可用具名类型；密钥沿用访问器能读取的已授权值 |
+| `int` | 能容纳该值的有符号或无符号整数，含具名类型 |
+| `float` | `float64`，或能精确表示该值的 `float32` |
+| 数值范围 | `[2]T`，上下界分别按对应数值类型检查 |
+| `date`、`datetime`、`time` | 日期和时间戳用 `time.Time`，当天时刻用从午夜起算的 `time.Duration`；空值为对应 Go 零值 |
+| `object` | 嵌套结构体或只读的 `config.Config` 子视图 |
+| `list` | 字符串列表用 `[]string`；对象列表用 `[]Feed` 或 `[]config.Config` |
+| `dict` | `map[string]json.RawMessage` 或值能逐项无损解码的字符串键 Map；`any` 中的数字用 `json.Number` |
+| `template`、`template_list` | `config.Template` 或 `[]config.Template`，先用 `Key()` 判断选择，再绑定内部字段 |
+
+每次绑定读取一份快照。修改返回的切片、Map 和原始字节不会影响快照。即使最后一个列表元素转换失败，整个目标结构体也会保留原值。
+
 ## 属性
 
 | 属性 | 用于 | 含义 |
@@ -117,7 +159,7 @@ import (
 	"github.com/AlonaBot/AlonaBot/sdk/config"
 )
 
-func printSettings(values config.Values) {
+func printSettings(values config.Config) {
 	minLength, maxLength := values.IntRange("length")
 	minRatio, maxRatio := values.FloatRange("ratio")
 	start := values.Date("start")
@@ -221,9 +263,15 @@ switch storage.Key() {
 case "local":
     c.Logger().Info("local storage", "path", storage.String("path"))
 case "s3":
-    c.Logger().Info("S3 storage", "bucket", storage.String("bucket"))
+    var account struct{ Bucket, SecretKey string }
+    if err := storage.Bind(&account); err != nil {
+        return err
+    }
+    c.Logger().Info("S3 storage", "bucket", account.Bucket)
 }
 ```
+
+未选择模板时，`Key()` 为空，绑定内部字段会返回错误。若声明的是 `template_list`，遍历 `c.Config().TemplateList("providers")`，对每一项分别判断 `Key()`；同一列表里的选择可以不同。
 
 ### 条件显示
 
@@ -365,6 +413,15 @@ p.ConfigOptions("lists", func(ctx context.Context, q options.Query) (options.Pag
 - 修正后 `required` 的项仍然为空：插件启动失败，错误信息里指出是哪一项。
 
 每次修正都会记在日志里，并在管理界面上提示。
+
+### 排查绑定错误 {#bind-errors}
+
+绑定读取的是已经准备好的值，不会再补默认值来掩盖路径或类型错误。
+
+- `undeclared field`：核对 Schema 和当前视图。在 `Object("limits")` 上写 `per_user`，不要再写 `limits.per_user`。
+- `integer overflows uint16`：核对符号和范围，或改用更宽的类型。`float32` 会丢精度时改用 `float64`。
+- `feeds.2.url` 指第三项的 `url`，检查该项和 Go 字段类型。下标只出现在诊断里，不能写进读取路径。
+- 模板键为空表示未选择。先判断键，再绑定内部字段。不要在排障日志里打印配置或密钥值。
 
 ## 改名和删除配置项
 

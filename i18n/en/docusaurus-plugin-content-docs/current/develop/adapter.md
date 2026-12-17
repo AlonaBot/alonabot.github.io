@@ -45,6 +45,8 @@ type Instance interface {
 
 Core calls `Start` once per configured account. `Registry` declares platform capabilities and binds handlers to the instance type.
 
+`req.Config` is a read-only snapshot of this account’s fields declared in `adapter_config_schema.json`. Both Core and standalone bots supply it. Use [`Bind`](../reference/config-schema.md#bind) or an accessor such as `req.Config.String("name")`. `req.ConfigJSON` also includes undeclared keys. Neither representation is safe to log.
+
 ## Complete example
 
 ```go title="adapter.go"
@@ -52,7 +54,6 @@ package component
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"sync/atomic"
@@ -82,7 +83,7 @@ func (demo) Start(ctx context.Context, req adapter.StartRequest, core adapter.Co
 	var config struct {
 		Name string `json:"name"`
 	}
-	if err := json.Unmarshal(req.ConfigJSON, &config); err != nil {
+	if err := req.Config.Bind(&config); err != nil {
 		return nil, err
 	}
 
