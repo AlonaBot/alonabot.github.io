@@ -9,11 +9,14 @@ This example uses a timer to demonstrate event delivery and sending. Replace it 
 
 ## Create a project
 
-Use the [CLI](../quick-start.md) to create the project outside any existing Go module.
+Use Go 1.27.1 or later. Set `CORE_REV` to a Core tag or commit that supports component protocol 3. Use the same revision for the CLI, adapter and test plugin. Development builds of the CLI do not pin the SDK in new projects, so the example sets the version explicitly. Start outside any Go module:
 
 ```sh
+go install "github.com/AlonaBot/AlonaBot/cmd/alonabot@${CORE_REV}"
 alonabot init alonabot-adapter-demo --role adapter --adapter-id demo
 cd alonabot-adapter-demo
+go get "github.com/AlonaBot/AlonaBot@${CORE_REV}"
+go mod tidy
 ```
 
 The `alonabot-adapter-demo/` project contains:
@@ -29,23 +32,18 @@ The `alonabot-adapter-demo/` project contains:
 
 ## Adapter and Instance interfaces
 
-Implement two interfaces from `sdk/adapter`:
+Declare the platform and account startup function with `adapter.New(namespace, Start)`. The SDK infers the instance type from `Start`. An instance only needs these methods:
 
 ```go
-type Adapter[I Instance] interface {
-	Registry() *Registry[I]
-	Start(ctx context.Context, req StartRequest, core Core) (I, error)
-}
-
 type Instance interface {
-	Account() Account
-	Stop(ctx context.Context) error
+    Account() adapter.Account
+    Stop(context.Context) error
 }
 ```
 
-Core calls `Start` once per configured account. `Registry` declares platform capabilities and binds handlers to the instance type.
+Use `Use` to combine ordinary registration functions that take a `*adapter.Registry[*Instance]`. Registrations freeze at startup. Core calls `Start(ctx *adapter.Context)` separately for each account. Use that context for time-limited startup requests; give background receiving its own context, cancel it in `Stop`, and wait for receiving to finish.
 
-`req.Config` is a read-only snapshot of this account’s fields declared in `adapter_config_schema.json`. Both Core and standalone bots supply it. Use [`Bind`](../reference/config-schema.md#bind) or an accessor such as `req.Config.String("name")`. `req.ConfigJSON` also includes undeclared keys. Neither representation is safe to log.
+`ctx.Config()` exposes only fields declared in `adapter_config_schema.json`. Managed and standalone accounts can read values directly or [bind a struct](../reference/config-schema.md#bind) with `ctx.Config().Bind(&cfg)`. `ctx.ConfigJSON` also contains undeclared keys. Never log either value: both can include credentials. `ctx.InstanceID` and `ctx.Cursor` carry the instance identity and saved receive position. `ctx.DataDir` is the component data directory (separate files by instance ID), and `ctx.Core` provides services for events, cursors, and authorized media.
 
 ## Complete example
 
@@ -53,108 +51,91 @@ Core calls `Start` once per configured account. `Registry` declares platform cap
 package component
 
 import (
-	"context"
-	"fmt"
-	"log/slog"
-	"sync/atomic"
-	"time"
+    "context"
+    "fmt"
+    "log/slog"
+    "sync/atomic"
+    "time"
 
-	"github.com/AlonaBot/AlonaBot/sdk/adapter"
-	"github.com/AlonaBot/AlonaBot/sdk/errcode"
-	"github.com/AlonaBot/AlonaBot/sdk/message"
+    "github.com/AlonaBot/AlonaBot/sdk/adapter"
+    "github.com/AlonaBot/AlonaBot/sdk/errcode"
+    "github.com/AlonaBot/AlonaBot/sdk/message"
 )
 
-const adapterID = "demo"
+const Demo = adapter.Namespace("demo")
 
-type demo struct{}
-
-// New is the project entry point.
-func New() adapter.Adapter[*instance] { return demo{} }
-
-// Registry registers the platform's inbound message capability.
-func (demo) Registry() *adapter.Registry[*instance] {
-	return adapter.NewRegistry[*instance](adapterID).WithCapabilities(
-		message.Capability{Name: "message.created", Version: 1, Supported: true},
-	)
+func New() adapter.Adapter[*instance] {
+    return adapter.New(Demo, Start).Use(registerEvents)
 }
 
-func (demo) Start(ctx context.Context, req adapter.StartRequest, core adapter.Core) (*instance, error) {
-	// 1. Read account configuration
-	var config struct {
-		Name string `json:"name"`
-	}
-	if err := req.Config.Bind(&config); err != nil {
-		return nil, err
-	}
+func registerEvents(r *adapter.Registry[*instance]) {
+    r.WithCapabilities(message.Capability{Name: "message.created", Version: 1, Supported: true})
+}
 
-	// 2. Receive messages. A real Adapter connects to the platform here.
-	receive, cancel := context.WithCancel(context.Background())
-	inst := &instance{id: req.InstanceID, name: config.Name, cancel: cancel, done: make(chan struct{})}
-	go inst.receive(receive, core)
-	return inst, nil
+func Start(ctx *adapter.Context) (*instance, error) {
+    var cfg struct {
+        Name string `json:"name"`
+    }
+    if err := ctx.Config().Bind(&cfg); err != nil {
+        return nil, err
+    }
+
+    receive, cancel := context.WithCancel(context.Background())
+    i := &instance{id: ctx.InstanceID, name: cfg.Name, cancel: cancel, done: make(chan struct{})}
+    go i.receive(receive, ctx)
+    return i, nil
 }
 
 type instance struct {
-	id, name string
-	cancel   context.CancelFunc
-	done     chan struct{}
-	sequence atomic.Uint64
+    id, name string
+    cancel   context.CancelFunc
+    done     chan struct{}
+    sequence atomic.Uint64
 }
 
-// receive simulates an incoming message every 10 seconds.
-func (i *instance) receive(ctx context.Context, core adapter.Core) {
-	defer close(i.done)
-	ticker := time.NewTicker(10 * time.Second)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-		}
-		id := fmt.Sprint(i.sequence.Add(1))
-		chain := message.Chain{message.Text("/hello")}
-		accepted, err := core.Deliver(ctx, adapter.MessageCreated(message.Event{
-			ID:                id,
-			Source:            message.SourceAdapter,
-			OccurredAt:        time.Now(),
-			AdapterID:         adapterID,
-			AdapterInstanceID: i.id,
-			AccountID:         i.id,
-			Session:           message.SID(i.id, message.ChatPrivate, "alice", ""),
-			ChatType:          message.ChatPrivate,
-			Actor:             &message.Actor{ExternalUserID: "alice", AdapterInstanceID: i.id},
-			Message:           &message.PlatformMessage{PlatformMessageID: id, Chain: chain},
-		}, message.CreatedPayload{PlatformMessageID: id, Chain: chain, ToMe: true}), nil)
-		if err != nil {
-			slog.Error("deliver failed", "error", err)
-		} else if !accepted {
-			slog.Warn("event dropped by Core", "event_id", id)
-		}
-	}
+func (i *instance) receive(ctx context.Context, account *adapter.Context) {
+    defer close(i.done)
+    ticker := time.NewTicker(10 * time.Second)
+    defer ticker.Stop()
+    for {
+        select {
+        case <-ctx.Done():
+            return
+        case now := <-ticker.C:
+            id := fmt.Sprint(i.sequence.Add(1))
+            chat := account.Chat("alice", message.ChatPrivate).Actor("alice", "Alice").At(now)
+            incoming := adapter.MessageCreated(chat.Base(), message.CreatedPayload{
+                PlatformMessageID: id,
+                Chain: message.Chain{message.Text("/hello")},
+                ToMe: true,
+            })
+            accepted, err := account.Emit(ctx, incoming)
+            if err != nil {
+                slog.Error("deliver failed", "error", err)
+            } else if !accepted {
+                slog.Warn("event dropped by Core", "platform_message_id", id)
+            }
+        }
+    }
 }
 
 func (i *instance) Account() adapter.Account {
-	return adapter.Account{ID: i.id, DisplayName: i.name}
+    return adapter.Account{ID: i.id, DisplayName: i.name}
 }
 
-// SendText logs one text send and returns its physical receipt.
 func (i *instance) SendText(_ context.Context, to string, segment message.TextSegment) (*message.SendResult, *errcode.Error) {
-	slog.Info("send", "to", to, "text", (message.Chain{segment}).Text())
-	id := fmt.Sprint(i.sequence.Add(1))
-	receipt := adapter.NewReceipt(to)
-	receipt.Add(message.PartResult{
-		SegmentIndexes:     []uint32{0},
-		Status:             message.PartAccepted,
-		PlatformMessageIDs: []string{id},
-	})
-	return receipt.Result(time.Now(), nil)
+    slog.Info("send", "to", to, "text", segment.Text)
+    return adapter.Accepted(fmt.Sprint(i.sequence.Add(1))), nil
 }
 
-func (i *instance) Stop(context.Context) error {
-	i.cancel()
-	<-i.done
-	return nil
+func (i *instance) Stop(ctx context.Context) error {
+    i.cancel()
+    select {
+    case <-i.done:
+        return nil
+    case <-ctx.Done():
+        return ctx.Err()
+    }
 }
 ```
 
@@ -183,9 +164,11 @@ Configure at least one account in `data/core_config.json` to start the Adapter:
 }
 ```
 
-Run alongside the [quick-start](../quick-start.md) plugin:
+Use the [quick-start](../quick-start.md) `/hello` plugin in a sibling directory. Skip `init` if it already exists. Pin the same SDK before running both components:
 
 ```sh
+alonabot init ../alonabot-plugin-hello
+(cd ../alonabot-plugin-hello && go get "github.com/AlonaBot/AlonaBot@${CORE_REV}" && go mod tidy)
 alonabot run . ../alonabot-plugin-hello
 ```
 
@@ -197,7 +180,7 @@ private alice ← Hello AlonaBot
 
 Call flow: Adapter delivers `/hello` → Core routes it to the plugin → plugin replies → Core calls the instance’s `SendText`.
 
-To run the adapter on its own or register it with an in-process Core, see [Embedding and standalone operation](../tutorial/embedded.md).
+For a standalone adapter process connected to Core, call `adapter.Run(demo.New())`, or compose `adapter.New(Demo, Start).Use(registerEvents).Run()` directly. For a host-owned bot or in-process Core, see [Embedding and standalone operation](../tutorial/embedded.md).
 
 ## Debug third-party source
 
@@ -220,26 +203,17 @@ Saving either project recompiles and restarts that component. Use a separate dat
 
 ## Adapter methods
 
-### Deliver messages: core.Deliver
+### Report events: Emit and EmitBatch
 
-Convert inbound messages to `message.Event` with these fields:
+Build a `message.Event` from the platform update. The example builds a chat, sender, and timestamp with `ctx.Chat(...).Actor(...).At(...)`, then uses `adapter.MessageCreated` to set the platform message ID, content, and `ToMe`. The SDK fills the platform, account, instance, and actor-instance identity. Do not infer identity or permissions from message text. You can also fill the event struct directly using `message.SID(instance, chatType, chatID, topicID)` and the platform payload.
 
-| Field | Meaning |
-| --- | --- |
-| `ID` | Event identifier, unique within the account |
-| `Type` | Event type; `message.created` for a new message |
-| `Session` | Construct with `message.SID(instanceID, chatType, sessionID, topicID)` |
-| `ChatType` | `message.ChatPrivate`, `message.ChatGroup`, or `message.ChatChannel` |
-| `Actor.ExternalUserID` | Sender's platform user ID |
-| `Payload` | Event data; `ToMe` indicates a private message, mention, or reply to the bot |
+Use `Emit` for one event and `EmitBatch` for multiple events from the same platform update, with an optional cursor. See [Resume reception](#resume-reception).
 
-Use platform-verified identity information. Core checks permissions against this user ID.
+### Send messages: segment, chain, or plan
 
-The last argument to `Deliver` is a cursor; see [Resume reception](#resume-reception).
+An instance can implement individual senders such as `TextSender`. For whole chains, implement `ChainSender` and record physical operations with `NewReceipt`. When a logical send needs several requests, implement `SendPlanner` and return ordered `SendOperation` values with zero-based input indexes and execution callbacks. Whole-chain senders and planners declare standard formats with `Registry.Support`, without implementing individual senders.
 
-### Send messages: SendText and SendChain
-
-Implement standard interfaces such as `adapter.TextSender` and `adapter.ImageSender` for formats the platform can send. The SDK dispatches segments and aggregates physical receipts. For a platform that sends the whole chain itself, implement `adapter.ChainSender` and record each platform operation with `adapter.NewReceipt`. In `PartResults`, `SegmentIndexes` identifies the original zero-based segment positions. On partial failure, return completed operations together with the original error. A timeout may occur after the platform accepted the message, so automatic retries can duplicate it.
+The SDK tries a plan first, then whole-chain sending, then individual segments. A message only takes one path; failure never triggers a fallback. Group operations before sending and read or upload media only when its operation executes. Use `OpenMedia`, `ReadMedia`, or `MediaURL` with that operation's context. On failure or cancellation, the receipt retains accepted messages and the error, and marks remaining operations as not attempted. Use `adapter.Accepted()` for a confirmed submission without a message ID, not an unknown outcome.
 
 ### Declare capabilities: Registry
 
@@ -260,7 +234,7 @@ Keep declarations aligned with implementation.
 
 ### Stop: Stop
 
-Stop reception and wait for receiving goroutines before returning. All `core.Deliver` calls must finish before `Stop` returns.
+Stop reception and wait for receiving goroutines before returning. All `Emit / EmitBatch` calls must finish before `Stop` returns.
 
 ## Platform history retrieval {#history-reader}
 
@@ -280,12 +254,13 @@ Return `false` from `SupportsHistory` for unsupported chat types. In `PullHistor
 Platforms often number messages sequentially. Persist the last position as a cursor to resume after restarting:
 
 ```go
-accepted, err := core.Deliver(ctx, event, []byte(strconv.FormatInt(updateID, 10)))
+next := []byte(strconv.FormatInt(updateID, 10))
+admissions, err := core.EmitBatch(ctx, events, adapter.Cursor(next))
 ```
 
-Read the saved position from `req.Cursor` at the next start.
+Submit multiple events from the same platform update together, in order. Use Emit for one event or SaveCursor for a cursor without events. Omit Cursor to keep the stored value; adapter.Cursor(nil) explicitly clears it. Read the saved position from the instance context's Cursor at startup.
 
-Choose the cursor format yourself; Core stores it. Pass `nil` when unnecessary.
+Core validates the whole batch, then commits its conversation, menu membership, and cursor changes in a single transaction. Admissions correspond to the input order. A false entry did not reach the queue, but the cursor already committed. Do not replay the batch. A process exit after commit and before queue processing can still lose events. A standalone Bot saves the cursor only after all callbacks succeed.
 
 ## Validate accounts at startup
 
@@ -299,7 +274,79 @@ Define permissions such as `demo.group_owner` with `permission.Platform`, regist
 
 ## Platform-specific events and segments
 
-Declare extensions in a shared package with `event.Event[T](name, version)` and `message.ExtensionFormat[T](name, version)`. Register events with `Registry.Events`. Bind an extension to the instance sender with `Registry.Messages(adapter.Handle(definition, (*instance).SendExtension))`. The SDK derives the Schema from the payload type. Plugins can subscribe using `p.On(definition)` and send the segment with the extension definition’s `Segment(payload)`.
+Declare conversation events with `event.Chat[T](name, version)` or sessionless account events with `event.Account[T](name, version)` in a shared package. Register them with `Registry.Events`. Use the same definition's `New` method to make an event with a typed payload, then send it with `Emit` or `EmitBatch`. Plugins subscribe through `p.On` or `p.OnAccount`. The SDK derives the schema from the payload type.
+
+Define an extension format in a shared package. Senders call `Face(payload)`; the adapter registers and decodes using `FaceDef`:
+
+```go
+var FaceDef, Face = message.Define[FacePayload](OneBot11).
+    Name("face").
+    Description("Send a native QQ emoji").
+    Example(FacePayload{ID: "76"}).
+    Export()
+```
+
+Use `r.Messages(FaceDef.Handle((*Instance).SendFace))` for a standalone sender. Existing whole-chain implementations declare both directions with `FaceDef.Directions(true, true)`. For native conversion, pass `FaceDef.Encode(encodeFace).DecodeFrom("face", decodeFace)` to both `Registry.Messages` and `codec.Register`. A format with only `DecodeFrom` can be received but not sent.
+
+Pass a native segment discriminator to `message.NewCodec`. Each input can produce zero, one, or many outputs, retaining its original index. Unknown native types fail by default. A platform may explicitly convert or retain them with `OnUnknown`, but raw extension formats still need a direction declaration. Core validates and authorizes media, references, and buttons in nested payloads.
+
+## Declare and discover an action
+
+Extend the complete example with a chat query. Add `"github.com/AlonaBot/AlonaBot/sdk/action"` to its imports, then call `Use(registerEvents, registerActions)` in `New`. The demo returns the configured account name and the actual chat ID; no extra endpoint or client allowlist is required.
+
+```go
+type InspectChat struct {
+    IncludeName bool `json:"include_name" description:"Include the configured account name"`
+}
+
+type ChatDetails struct {
+    ChatID string `json:"chat_id"`
+    Name string `json:"name,omitempty"`
+}
+
+// InspectDef registers demo.inspect_chat v1; Inspect is the typed call.
+var InspectDef, Inspect = action.Chat[InspectChat, ChatDetails](Demo).
+    Description("Read the current chat ID and optional account name").
+    Example(InspectChat{IncludeName: true}).
+    Effect(action.ReadOnly).
+    Export()
+
+func registerActions(r *adapter.Registry[*instance]) {
+    r.Actions(InspectDef.Handle((*instance).inspect))
+}
+
+func (i *instance) inspect(_ context.Context, to adapter.ChatTarget, p InspectChat) (ChatDetails, error) {
+    result := ChatDetails{ChatID: to.ChatID} // Core validates the SID; the caller does not supply a chat ID in the payload.
+    if p.IncludeName {
+        result.Name = i.name
+    }
+    return result, nil
+}
+```
+
+The local name comes from the parameter type, including any suffix such as `Params`. Use `.Name("inspect_chat")` for shared or anonymous types or to preserve an existing identifier. `.Version(2)` declares a new version, not an automatic fallback. For account actions use `action.Account` and omit `adapter.ChatTarget` from the handler. Place shared definitions and payloads in a public package to keep the plugin independent of the platform connection.
+
+In a command handler, `demo.Inspect(c, demo.InspectChat{IncludeName: true})` uses the current chat. For another SID use `demo.Demo.Client(c).To(sid)` instead of `c`. The caller retains its original permissions. When a platform can return partial data, register a `HandleResult` handler and use `InspectDef.CallRaw`. A non-nil result retains `Raw` and `Value` even alongside an error; no body is different from a decoded zero.
+
+For an optional feature, ask the running instance rather than assuming every account implements it:
+
+```go
+func inspectAvailable(c *sdk.CommandContext) (bool, error) {
+    client, err := c.Adapter() // Use c.AdapterFor(sid) or c.AdapterFor(instanceID) for another target.
+    if err != nil {
+        return false, err
+    }
+    catalog, err := client.Discover()
+    if err != nil {
+        return false, err
+    }
+    op, found := catalog.Action("demo.inspect_chat", 1)
+    return found && op.Status == message.SupportSupported &&
+        op.Availability != message.SupportUnsupported, nil
+}
+```
+
+Import `sdk` and `sdk/message` from the Core module. `Actions()`, `Messages()`, `Events()`, and `Permissions()` list this instance’s authorized catalog. Match actions and formats by name **and version**. `Inbound` and `Outbound` distinguish extension directions; `Combinations()` describes send constraints. Unknown availability is not permission. Execution rechecks the account, target, permissions and current Agent policy. After an instance restart, obtain another client and discover again.
 
 ## Platform command menus
 

@@ -76,9 +76,11 @@ Use [profiles](../advanced/profiles.md) to assign different models, personas, an
 
 ## Tool calls and confirmation
 
-Models can call plugin tools, such as weather lookups or adding todos. Before running a tool that modifies data, the bot sends a confirmation button. **The user must confirm before execution.**
+In addition to plugin and MCP tools, the model can use actions declared by the current adapter instance, such as looking up group information. With tool search enabled, Agent sees names and short descriptions first and loads full parameters on demand. Later turns reuse tools and inspected formats from retained history for the same chat, account, and profile. Switching targets starts a new discovery; `/new` clears the working set.
 
-Use the WebUI permissions page to choose which tools run directly, require confirmation, or are disabled.
+**Platform actions default to Allow**, including muting users, leaving groups, querying accounts, and actions with unspecified effects. The bot's platform privileges are not the same as the requesting user's. Before enabling Agent, use **Profiles → Tools** in WebUI to set **Deny** for actions that must not run and **Confirm** for actions that need review. Settings distinguish platforms, actions, and versions. A background task cannot execute a Confirm action when no trusted user can approve it. Core still checks the instance, chat access, and parent call; platform permissions still apply.
+
+For cards or platform-native emoji, the model inspects the format and version with `GetMessageFormat`, then passes `type`, `version`, and `payload` to `SendMessage`. No per-format sending tool is needed.
 
 ## Memory
 

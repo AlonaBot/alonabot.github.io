@@ -7,10 +7,10 @@ For account setup, see [OneBot 11](onebot11.md). Platform packages live in `gith
 
 ## Platform packages
 
-Add OneBot 11 Adapter `v0.5.0` to your plugin module.
+Use the adapter and Core revisions built for component protocol 3. Replace both revision placeholders with the matching tags or commit hashes before running this command in your plugin module:
 
 ```sh
-go get github.com/AlonaBot/alonabot-adapter-onebot11@v0.5.0 github.com/AlonaBot/AlonaBot@v0.6.0
+go get "github.com/AlonaBot/alonabot-adapter-onebot11@${ADAPTER_REV}" "github.com/AlonaBot/AlonaBot@${CORE_REV}"
 ```
 
 | Package | Purpose |
@@ -43,26 +43,24 @@ func New() *sdk.Plugin {
 | `perm.GroupAdmin` | Group administrator |
 | `perm.PrivateFriend` | Private chat with a friend |
 
-## Bind the current account
+## Query the current group
 
 ```go
 import (
-    "encoding/json"
-
     "github.com/AlonaBot/AlonaBot/sdk"
     "github.com/AlonaBot/alonabot-adapter-onebot11/client"
 )
 
-func friendList(c *sdk.CommandContext) (json.RawMessage, error) {
-    platform, err := client.From(c)
+func groupName(c *sdk.CommandContext) error {
+    group, err := client.GetGroupInfo(c, client.GetGroupInfoParams{NoCache: true})
     if err != nil {
-        return nil, err
+        return err
     }
-    return platform.Call("get_friend_list", struct{}{})
+    return c.Reply(group.GroupName)
 }
 ```
 
-The client uses the current event's account and trusted call context, preserving complete platform results and errors. Query methods also provide typed results: `Value` holds the parsed value and `Raw` retains the original JSON.
+For another group pass `client.OneBot11.Client(c).To(sid)` as the first argument. To read the current account’s friends use `client.GetFriendList(c, client.GetFriendListParams{})`. `client.GetGroupInfoDef.CallRaw` preserves the original JSON and any partial result. Check both the error and whether the result is nil.
 
 ## Query account operations
 

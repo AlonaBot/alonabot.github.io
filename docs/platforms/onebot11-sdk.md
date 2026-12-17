@@ -7,10 +7,10 @@ description: 在插件中使用 OneBot 11 权限、事件和平台客户端。
 
 ## 平台包
 
-在插件工程中添加 OneBot 11 Adapter `v0.5.0` 的依赖。
+选择同一套组件协议 3 的 Adapter 与主仓版本。将下面的两个版本变量设为配套的标签或提交哈希，再在插件工程执行：
 
 ```sh
-go get github.com/AlonaBot/alonabot-adapter-onebot11@v0.5.0 github.com/AlonaBot/AlonaBot@v0.6.0
+go get "github.com/AlonaBot/alonabot-adapter-onebot11@${ADAPTER_REV}" "github.com/AlonaBot/AlonaBot@${CORE_REV}"
 ```
 
 | 包 | 用途 |
@@ -43,26 +43,24 @@ func New() *sdk.Plugin {
 | `perm.GroupAdmin` | 群管理员 |
 | `perm.PrivateFriend` | 好友私聊 |
 
-## 绑定当前账号
+## 查询当前群
 
 ```go
 import (
-    "encoding/json"
-
     "github.com/AlonaBot/AlonaBot/sdk"
     "github.com/AlonaBot/alonabot-adapter-onebot11/client"
 )
 
-func friendList(c *sdk.CommandContext) (json.RawMessage, error) {
-    platform, err := client.From(c)
+func groupName(c *sdk.CommandContext) error {
+    group, err := client.GetGroupInfo(c, client.GetGroupInfoParams{NoCache: true})
     if err != nil {
-        return nil, err
+        return err
     }
-    return platform.Call("get_friend_list", struct{}{})
+    return c.Reply(group.GroupName)
 }
 ```
 
-客户端使用当前事件的账号与可信调用上下文，保留平台完整结果和错误。查询接口也提供类型化结果，其 `Value` 保存解析值，`Raw` 保留原始 JSON。
+指定其他群时将首参换成 `client.OneBot11.Client(c).To(sid)`。查询当前账号的好友用 `client.GetFriendList(c, client.GetFriendListParams{})`。需要原始 JSON 时调用 `client.GetGroupInfoDef.CallRaw`，先检查错误和结果是否为空，再取 `Raw` 或 `Value`，不要丢弃平台同时返回的部分结果。
 
 ## 查询账号操作
 
