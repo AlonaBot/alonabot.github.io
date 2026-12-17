@@ -100,6 +100,14 @@ html[data-theme="dark"] {
   width: 100%;
 }
 
+@media (max-width: 996px) {
+  /* SDK 类型名和包路径不能折行时，只在表格内部横向滚动。 */
+  .markdown table {
+    display: block;
+    overflow-x: auto;
+  }
+}
+
 .markdown blockquote {
   border-left-color: var(--alona-accent);
 }
