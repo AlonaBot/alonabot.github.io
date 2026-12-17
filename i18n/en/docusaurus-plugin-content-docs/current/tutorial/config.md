@@ -38,6 +38,35 @@ Use `c.Config()` inside a Handler:
 Added: buy milk (limit 20)
 ```
 
+For nested settings, use a dotted path for one value or bind the fields you need together. For example, declare these limits instead of the single `limit` field above:
+
+```json title="plugin_config_schema.json"
+{
+  "limits": {
+    "type": "object",
+    "items": {
+      "per_user": { "type": "int", "default": 20 },
+      "per_chat": { "type": "int", "default": 100 }
+    }
+  }
+}
+```
+
+Inside a Handler, `c.Config().Int("limits.per_user")` returns `20` by default. To read both limits from one snapshot:
+
+```go
+var limits struct {
+    PerUser int
+    PerChat int
+}
+if err := c.Config().Object("limits").Bind(&limits); err != nil {
+    return err
+}
+return c.Reply(fmt.Sprintf("Per user: %d, per chat: %d", limits.PerUser, limits.PerChat))
+```
+
+`Object("limits")` makes field names relative to that object. `PerUser` maps to `per_user`. You can omit fields you don't use. See [struct binding](../reference/config-schema.md#bind) for tags, lists and templates. The remaining examples use the original `limit` field.
+
 ## Change a value
 
 During development, values are stored in `data/plugins/alonabot-plugin-todo/config.json`:
@@ -69,7 +98,7 @@ The WebUI lists leftover fields from removed or renamed options so owners can cl
 | `list` | `Strings(key)` | List of strings |
 | `object` | `Object(key)` | Nested configuration; read children with the same accessors |
 
-An undeclared key or a mismatched accessor, such as `String` for an `int`, terminates the plugin with an error naming the key. This exposes incorrect access during development.
+An undeclared path or a mismatched accessor, such as `String` for an `int`, causes a panic with the field path. `Bind` returns an error instead and leaves the destination unchanged.
 
 For field properties and additional types such as lists, selections, and templates, see [Configuration schema](../reference/config-schema.md).
 
@@ -112,8 +141,6 @@ Outside a Handler, use `p.Config()`, for example to establish a connection durin
 }
 ```
 
-Next: [Storing data](storage.md).
-
 ## Apply changes without restarting
 
 For fields read directly by handlers, declare `"reload":"hot"` and register `OnConfigChanged` in `New`. This example adds to the existing plugin `p` and imports `sdk/config`:
@@ -124,11 +151,19 @@ For fields read directly by handlers, declare `"reload":"hot"` and register `OnC
 
 ```go
 p.OnConfigChanged(func(ctx context.Context, change config.Change) error {
-    // Handlers read the new snapshot through c.Config().
+    var next struct{ Limit int }
+    if err := change.New.Bind(&next); err != nil {
+        return err
+    }
+    // Use next.Limit when updating resources that depend on the limit.
     return nil
 })
 ```
 
 `config.Change` includes `Old`, `New`, `ChangedPaths`, `PreviousRevision`, and `Revision`. Update any runtime resources from `change.New`; on error keep the old runtime state. SDK publishes the new snapshot after success. In-flight handlers keep their frozen configuration.
 
+`Bind` never retains the destination pointer. Rebind in the callback or in the next Handler. `p.Config()` reads base values; `c.Config()` includes the current [profile](../advanced/profiles.md). A saved subplugin view resolves the current base once per bind. Nested views from an earlier bind keep that snapshot.
+
 The default policy is `restart`. WebUI saves and applies edits automatically. If all fields in a submission are `hot`, Core invokes one hot callback. Mixed changes take effect together through a restart. Explicit `alonabot reload` still uses a candidate generation.
+
+Next: [Storing data](storage.md).

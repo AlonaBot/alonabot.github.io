@@ -38,6 +38,35 @@ Handler 里用 `c.Config()`：
 Added: buy milk (limit 20)
 ```
 
+换成分组的限额后，只取一个值可以写点分路径，需要一起使用的字段可以绑定到结构体。例如，把上面的 `limit` 换成：
+
+```json title="plugin_config_schema.json"
+{
+  "limits": {
+    "type": "object",
+    "items": {
+      "per_user": { "type": "int", "default": 20 },
+      "per_chat": { "type": "int", "default": 100 }
+    }
+  }
+}
+```
+
+Handler 里用 `c.Config().Int("limits.per_user")` 就能取到每人的上限，默认是 `20`。要一次读出两项：
+
+```go
+var limits struct {
+    PerUser int
+    PerChat int
+}
+if err := c.Config().Object("limits").Bind(&limits); err != nil {
+    return err
+}
+return c.Reply(fmt.Sprintf("Per user: %d, per chat: %d", limits.PerUser, limits.PerChat))
+```
+
+`Object("limits")` 把读取起点移到该对象下，`PerUser` 对应 `per_user`。结构体可以省略不用的字段。标签、列表和模板的写法见[结构体绑定](../reference/config-schema.md#bind)。下文继续使用原来的 `limit`。
+
 ## 修改配置的值
 
 开发时，配置的值放在 `data/plugins/alonabot-plugin-todo/config.json`：
@@ -69,7 +98,7 @@ Added: buy milk (limit 3)
 | `list` | `Strings(key)` | 一组文字 |
 | `object` | `Object(key)` | 一组子配置项，再用同样的方法读里面的值 |
 
-读取没有声明过的键，或者用错了方法（比如对 `int` 用 `String`），插件会直接报错退出，错误信息里有键名。这样写错的地方在开发时就能发现。
+直接读取未声明的路径，或用错方法（如对 `int` 用 `String`）会触发 panic，错误里包含字段路径。`Bind` 遇到这类错误会返回 `error`，目标结构体保持原值。
 
 每一项还可以写的属性，以及列表、下拉选项、模板等更多类型，见[配置项参考](../reference/config-schema.md)。
 
@@ -122,12 +151,18 @@ Handler 直接读取的字段可以声明 `"reload":"hot"`，并在 `New` 中登
 
 ```go
 p.OnConfigChanged(func(ctx context.Context, change config.Change) error {
-    // Handler 通过 c.Config() 读取更新后的快照。
+    var next struct{ Limit int }
+    if err := change.New.Bind(&next); err != nil {
+        return err
+    }
+    // 如果已有资源依赖上限，在这里用 next.Limit 更新。
     return nil
 })
 ```
 
 `config.Change` 包含 `Old`、`New`、`ChangedPaths`、`PreviousRevision` 和 `Revision`。需要更新运行资源时从 `change.New` 读取；回调报错时保留旧运行态，成功后 SDK 发布新快照。在途 Handler 沿用冻结的配置。
+
+`Bind` 不会保留目标指针。配置变更后，在回调或下一次 Handler 中重新绑定。`p.Config()` 读基础值，`c.Config()` 包含当前[配置文件覆盖](../advanced/profiles.md)。保存的子插件视图在每次绑定时读取一次当前基础配置；上次绑定得到的子视图仍指向旧快照。
 
 字段默认策略为 `restart`。WebUI 自动保存并应用修改。一次提交的字段全为 `hot` 时执行一次热更新回调；混合变化通过重启共同生效。显式 `alonabot reload` 仍走候选代次流程。
 

@@ -45,6 +45,8 @@ type Instance interface {
 
 Core 为每个已配置的账号调用一次 `Start`。`Registry` 声明平台能力，并将处理器绑定到实例类型。
 
+`req.Config` 只读当前账号在 `adapter_config_schema.json` 中声明的字段，Core 托管和独立 Bot 的写法相同。可以用 [`Bind`](../reference/config-schema.md#bind)，也可以直接用 `req.Config.String("name")`。`req.ConfigJSON` 还保留未声明的键。两者都可能包含密钥，不要写进日志。
+
 ## 完整代码
 
 ```go title="adapter.go"
@@ -52,7 +54,6 @@ package component
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"sync/atomic"
@@ -82,7 +83,7 @@ func (demo) Start(ctx context.Context, req adapter.StartRequest, core adapter.Co
 	var config struct {
 		Name string `json:"name"`
 	}
-	if err := json.Unmarshal(req.ConfigJSON, &config); err != nil {
+	if err := req.Config.Bind(&config); err != nil {
 		return nil, err
 	}
 

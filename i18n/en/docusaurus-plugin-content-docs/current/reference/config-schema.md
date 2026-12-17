@@ -41,6 +41,48 @@ Keys accept letters, numbers, `_`, and `-`.
 
 The WebUI displays and edits `datetime` in the browser’s time zone and saves the corresponding offset. For example, a browser set to UTC shows `2026-12-15T09:00:00+08:00` as `01:00:00` on the same date. Minimum and maximum dates are currently unsupported.
 
+## Struct binding {#bind}
+
+`Config.Bind(dst any) error` reads only the fields you declare. Pass a non-nil pointer to a named or anonymous struct. Keep defaults, validation and secrets in the schema.
+
+The example combines the [limits](#groups) and [feeds](#object-lists) declarations below:
+
+```go
+type Feed struct {
+    Name string
+    URL  string
+}
+var settings struct {
+    UserLimit uint16 `config:"limits.per_user"`
+    Limits struct {
+        PerChat int
+    }
+    Feeds []Feed
+    Local string `config:"-"`
+}
+if err := c.Config().Bind(&settings); err != nil {
+    return err
+}
+```
+
+The field name comes from the `config` tag first, then the name before the comma in a `json` tag, and finally the field name in snake case (`UserID` → `user_id`, `BaseURL` → `base_url`). Use `config:"API-Key"` for an exact key or `json:"api_url,omitempty"` for adjacent acronyms. Unexported fields and fields whose selected tag names them `-` keep their values.
+
+Paths are relative to the current object and cross objects only. Index slices, look up dictionary keys and select templates in Go. `WithOverrides` still takes paths from the root, even on a nested view.
+
+| Schema | Go field |
+| --- | --- |
+| `string`, `text`, `bool` | `string` or `bool`, including named types. Secrets use the same authorized values as the accessors. |
+| `int` | Signed or unsigned integers, including named types, if the value fits. |
+| `float` | `float64` or an exact `float32`. |
+| Numeric ranges | `[2]T` with both bounds checked against the corresponding numeric type. |
+| `date`, `datetime`, `time` | `time.Time` for dates and timestamps, `time.Duration` since midnight for clock times. Empty fields use the Go zero value. |
+| `object` | A nested struct or a read-only `config.Config` view. |
+| `list` | `[]string` for strings; `[]Feed` or `[]config.Config` for objects. |
+| `dict` | `map[string]json.RawMessage` or a string-keyed map whose values decode without loss. Numbers in `any` use `json.Number`. |
+| `template`, `template_list` | `config.Template` or `[]config.Template`. Check `Key()` before binding the selected fields. |
+
+Each bind reads one snapshot. Returned slices, maps and raw bytes can be changed without affecting it. An error leaves the entire destination unchanged, even if the last list element failed.
+
 ## Properties
 
 | Property | Applies to | Meaning |
@@ -117,7 +159,7 @@ import (
 	"github.com/AlonaBot/AlonaBot/sdk/config"
 )
 
-func printSettings(values config.Values) {
+func printSettings(values config.Config) {
 	minLength, maxLength := values.IntRange("length")
 	minRatio, maxRatio := values.FloatRange("ratio")
 	start := values.Date("start")
@@ -221,9 +263,15 @@ switch storage.Key() {
 case "local":
     c.Logger().Info("local storage", "path", storage.String("path"))
 case "s3":
-    c.Logger().Info("S3 storage", "bucket", storage.String("bucket"))
+    var account struct{ Bucket, SecretKey string }
+    if err := storage.Bind(&account); err != nil {
+        return err
+    }
+    c.Logger().Info("S3 storage", "bucket", account.Bucket)
 }
 ```
+
+An unselected template has an empty `Key()`. Binding its inner fields fails. With `template_list`, loop over `c.Config().TemplateList("providers")` and switch on each item’s `Key()` separately. Different entries may choose different templates.
 
 ### Conditional display
 
@@ -365,6 +413,15 @@ During loading, the framework converts and validates values against the schema:
 - A required field that remains empty fails startup with the field identified in the error.
 
 Corrections are logged and shown in management.
+
+### Troubleshoot binding errors {#bind-errors}
+
+Binding reads already prepared values; it does not fix invalid paths or conversions by inserting defaults.
+
+- `undeclared field`: check the schema and the view. On `Object("limits")`, use `per_user` instead of `limits.per_user`.
+- `integer overflows uint16`: check the sign and range or use a wider type. For a lossy `float32` conversion, use `float64`.
+- `feeds.2.url` refers to the third feed. Fix the element or its Go field type. The index is for diagnostics, not a valid input path.
+- A blank template key means no option was selected. Check the key before binding. Avoid logging configuration data, including values of secret fields.
 
 ## Rename or remove fields
 

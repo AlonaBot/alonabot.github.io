@@ -3,7 +3,7 @@ title: 错误码
 description: SDK 返回的错误码和常见原因。
 ---
 
-SDK 的函数出错时，返回的 `error` 里带有一个错误码。用 `errcode.Of` 取出来判断：
+SDK 返回带错误码的 `error` 时，用 `errcode.Of` 取出错误码：
 
 ```go
 import "github.com/AlonaBot/AlonaBot/sdk/errcode"
@@ -15,7 +15,7 @@ import "github.com/AlonaBot/AlonaBot/sdk/errcode"
 	return err
 ```
 
-`errcode.Of` 对不是 SDK 产生的错误返回 `0`。
+没有错误码时，`errcode.Of` 返回 `0`。例如，`Config.Bind` 返回的是本地映射错误，需根据[字段路径和目标类型排查](config-schema.md#bind-errors)。
 
 自己的代码里要返回带错误码的错误（比如在[服务](../advanced/services.md)的 Handler 里）：
 

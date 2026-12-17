@@ -3,7 +3,7 @@ title: Error codes
 description: SDK error codes and common causes.
 ---
 
-SDK errors carry a code. Inspect it with `errcode.Of`:
+For coded SDK errors, inspect the code with `errcode.Of`:
 
 ```go
 import "github.com/AlonaBot/AlonaBot/sdk/errcode"
@@ -15,7 +15,7 @@ import "github.com/AlonaBot/AlonaBot/sdk/errcode"
 	return err
 ```
 
-`errcode.Of` returns `0` for errors originating outside the SDK.
+`errcode.Of` returns `0` for errors without a code. For example, `Config.Bind` returns a local mapping error. Use the [field path and target type](config-schema.md#bind-errors) to diagnose it.
 
 Return a coded error from your own code, such as a [service](../advanced/services.md) Handler:
 
