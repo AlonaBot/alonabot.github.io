@@ -119,7 +119,7 @@ type Poke struct {
     TargetID string `json:"target_id"`
 }
 
-var poke = event.Event[Poke]("example.poke", 1)
+var poke = event.Chat[Poke]("example.poke", 1)
 
 func registerPoke(p *sdk.Plugin) {
     p.On(poke).Handle(func(c *sdk.EventContext, e *Poke) error {

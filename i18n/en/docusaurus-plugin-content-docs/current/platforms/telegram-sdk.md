@@ -7,10 +7,10 @@ For account setup, see [Telegram](telegram.md). Use the AlonaBot SDK for common 
 
 ## Import platform packages
 
-Add Telegram Adapter `v0.5.0` to your plugin module.
+Use the adapter and Core revisions built for component protocol 3. Replace both revision placeholders with the matching tags or commit hashes before running this command in your plugin module:
 
 ```sh
-go get github.com/AlonaBot/alonabot-adapter-telegram@v0.5.0 github.com/AlonaBot/AlonaBot@v0.6.0
+go get "github.com/AlonaBot/alonabot-adapter-telegram@${ADAPTER_REV}" "github.com/AlonaBot/AlonaBot@${CORE_REV}"
 ```
 
 | Package | Purpose |
@@ -47,7 +47,7 @@ import (
 )
 
 func chatInfo(c *sdk.CommandContext) error {
-    chat, err := tg.GetChat(c, c.Session())
+    chat, err := tg.GetChat(c, tg.Empty{})
     if err != nil {
         return err
     }
@@ -55,7 +55,7 @@ func chatInfo(c *sdk.CommandContext) error {
 }
 ```
 
-The same package provides member management, pinning, and reactions. Message actions take a message handle that determines the account. Pass a SID containing the instance name to chat actions, or the instance name itself to account actions.
+`tg.GetChat` and `tg.GetChatMemberCount` both accept `tg.Empty{}` but keep distinct platform identifiers. Pass `tg.Telegram.Client(c).To(sid)` for a specific chat. For a message handle use `tg.SetMessageReactionRef(c, ref, params)`: the handle selects the target instead of the current conversation. `tg.GetChatDef.CallRaw` returns the raw JSON alongside the decoded value and any platform error.
 
 ## Query account operations
 

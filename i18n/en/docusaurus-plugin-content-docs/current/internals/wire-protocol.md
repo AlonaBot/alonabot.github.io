@@ -58,6 +58,6 @@ Calls with side effects, such as sending messages, are never retried automatical
 
 ## Versioning
 
-AlonaBot `v0.6.0` uses component protocol 2.0. Core checks the protocol major version and required capabilities before installing, starting, or rolling back a process component.
+AlonaBot uses component protocol **3.0**. Core checks the protocol major version and required capabilities before installing, starting, or rolling back a process component. Plugins, adapters, Agent, and WebUI packages with backends must use this major version. A static WebUI only depends on the Admin API version.
 
 Peers exchange versions during the handshake. Different major versions reject the connection; different minor versions negotiate the lower one. A major-version mismatch during the handshake returns `FAILED_PRECONDITION: protocol major version mismatch`.

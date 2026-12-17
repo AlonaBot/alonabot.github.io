@@ -7,10 +7,10 @@ description: 在插件中使用 Telegram 权限、事件与平台动作。
 
 ## 导入平台包
 
-在插件工程中添加 Telegram Adapter `v0.5.0` 的依赖。
+选择同一套组件协议 3 的 Adapter 与主仓版本。将下面的两个版本变量设为配套的标签或提交哈希，再在插件工程执行：
 
 ```sh
-go get github.com/AlonaBot/alonabot-adapter-telegram@v0.5.0 github.com/AlonaBot/AlonaBot@v0.6.0
+go get "github.com/AlonaBot/alonabot-adapter-telegram@${ADAPTER_REV}" "github.com/AlonaBot/AlonaBot@${CORE_REV}"
 ```
 
 | 包 | 用途 |
@@ -47,7 +47,7 @@ import (
 )
 
 func chatInfo(c *sdk.CommandContext) error {
-    chat, err := tg.GetChat(c, c.Session())
+    chat, err := tg.GetChat(c, tg.Empty{})
     if err != nil {
         return err
     }
@@ -55,7 +55,7 @@ func chatInfo(c *sdk.CommandContext) error {
 }
 ```
 
-同一包还提供成员管理、置顶和消息回应等动作。消息动作传入消息句柄，账号随句柄选择；会话动作传入包含实例名的 SID，账号动作直接传实例名。
+`tg.GetChat` 与 `tg.GetChatMemberCount` 都接收 `tg.Empty{}`，但平台标识独立。指定会话时把首参换成 `tg.Telegram.Client(c).To(sid)`。若已取得消息句柄，使用 `tg.SetMessageReactionRef(c, ref, params)`，目标随句柄选择，不沿用当前会话。`tg.GetChatDef.CallRaw` 可同时取得原始 JSON、解码值及平台错误。
 
 ## 查询账号操作
 

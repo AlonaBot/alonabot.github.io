@@ -48,6 +48,8 @@ Profile selection order:
 2. The profile assigned to the bot account.
 3. `default`。
 
+Policies set in the default profile act as global overrides. Other profiles can have their own policies. Platform actions appear as separate operation rows under **Profiles → Tools**, keyed by platform, action and version. For defaults and what to review before enabling Agent, see [Tool calls and confirmation](../usage/agent.md#tool-calls-and-confirmation).
+
 ## Choose fields to override
 
 Use overrides for values read during message handling: limits, toggles, reply styles, and model selection.

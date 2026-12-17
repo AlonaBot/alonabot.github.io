@@ -9,11 +9,14 @@ Adapter 负责和一个聊天平台通信：把平台上的消息转成统一格
 
 ## 创建工程
 
-沿用[快速上手](../quick-start.md)中的CLI，在已有 Go module 之外创建工程。
+使用 Go 1.27.1 或更高版本。把 `CORE_REV` 设为支持组件协议 3 的 Core 标签或提交哈希，CLI、Adapter 和测试插件使用同一版本。开发版 CLI 不会自动给新工程写入 SDK 版本，因此这里显式指定。在已有 Go module 之外创建工程：
 
 ```sh
+go install "github.com/AlonaBot/AlonaBot/cmd/alonabot@${CORE_REV}"
 alonabot init alonabot-adapter-demo --role adapter --adapter-id demo
 cd alonabot-adapter-demo
+go get "github.com/AlonaBot/AlonaBot@${CORE_REV}"
+go mod tidy
 ```
 
 工程 `alonabot-adapter-demo/` 包含：
@@ -29,23 +32,18 @@ cd alonabot-adapter-demo
 
 ## Adapter 与 Instance 接口
 
-Adapter 要实现 `sdk/adapter` 包里的两个接口：
+使用 `adapter.New(namespace, Start)` 声明平台和账号启动函数。SDK 从 `Start` 的返回值推导实例类型。实例只需实现：
 
 ```go
-type Adapter[I Instance] interface {
-	Registry() *Registry[I]
-	Start(ctx context.Context, req StartRequest, core Core) (I, error)
-}
-
 type Instance interface {
-	Account() Account
-	Stop(ctx context.Context) error
+    Account() adapter.Account
+    Stop(context.Context) error
 }
 ```
 
-Core 为每个已配置的账号调用一次 `Start`。`Registry` 声明平台能力，并将处理器绑定到实例类型。
+用 `Use` 组合接受 `*adapter.Registry[*Instance]` 的普通注册函数。启动时冻结注册内容，运行期间不会动态改变。Core 为每个账号独立调用 `Start(ctx *adapter.Context)`。在启动阶段通过当前上下文使用限时平台请求；后台接收使用由 `Stop` 取消并等待的独立上下文。
 
-`req.Config` 只读当前账号在 `adapter_config_schema.json` 中声明的字段，Core 托管和独立 Bot 的写法相同。可以用 [`Bind`](../reference/config-schema.md#bind)，也可以直接用 `req.Config.String("name")`。`req.ConfigJSON` 还保留未声明的键。两者都可能包含密钥，不要写进日志。
+`ctx.Config()` 只读取 `adapter_config_schema.json` 声明的字段。托管账号和独立 Bot 都可以直接取值，或用 `ctx.Config().Bind(&cfg)` 一次[绑定结构体](../reference/config-schema.md#bind)。`ctx.ConfigJSON` 还保留未声明的键。两者都可能含有凭据，不要写入日志。`ctx.InstanceID` 和 `ctx.Cursor` 是本实例的身份与已保存接收位置，`ctx.DataDir` 为组件数据目录，多账号文件按实例名分开，`ctx.Core` 提供事件、游标和已授权的媒体服务。
 
 ## 完整代码
 
@@ -53,108 +51,91 @@ Core 为每个已配置的账号调用一次 `Start`。`Registry` 声明平台�
 package component
 
 import (
-	"context"
-	"fmt"
-	"log/slog"
-	"sync/atomic"
-	"time"
+    "context"
+    "fmt"
+    "log/slog"
+    "sync/atomic"
+    "time"
 
-	"github.com/AlonaBot/AlonaBot/sdk/adapter"
-	"github.com/AlonaBot/AlonaBot/sdk/errcode"
-	"github.com/AlonaBot/AlonaBot/sdk/message"
+    "github.com/AlonaBot/AlonaBot/sdk/adapter"
+    "github.com/AlonaBot/AlonaBot/sdk/errcode"
+    "github.com/AlonaBot/AlonaBot/sdk/message"
 )
 
-const adapterID = "demo"
+const Demo = adapter.Namespace("demo")
 
-type demo struct{}
-
-// New 是工程的入口。
-func New() adapter.Adapter[*instance] { return demo{} }
-
-// Registry 登记平台的入站消息能力。
-func (demo) Registry() *adapter.Registry[*instance] {
-	return adapter.NewRegistry[*instance](adapterID).WithCapabilities(
-		message.Capability{Name: "message.created", Version: 1, Supported: true},
-	)
+func New() adapter.Adapter[*instance] {
+    return adapter.New(Demo, Start).Use(registerEvents)
 }
 
-func (demo) Start(ctx context.Context, req adapter.StartRequest, core adapter.Core) (*instance, error) {
-	// 1. 读取这个账号的设置
-	var config struct {
-		Name string `json:"name"`
-	}
-	if err := req.Config.Bind(&config); err != nil {
-		return nil, err
-	}
+func registerEvents(r *adapter.Registry[*instance]) {
+    r.WithCapabilities(message.Capability{Name: "message.created", Version: 1, Supported: true})
+}
 
-	// 2. 开始接收消息。真实的 Adapter 在这里连接平台。
-	receive, cancel := context.WithCancel(context.Background())
-	inst := &instance{id: req.InstanceID, name: config.Name, cancel: cancel, done: make(chan struct{})}
-	go inst.receive(receive, core)
-	return inst, nil
+func Start(ctx *adapter.Context) (*instance, error) {
+    var cfg struct {
+        Name string `json:"name"`
+    }
+    if err := ctx.Config().Bind(&cfg); err != nil {
+        return nil, err
+    }
+
+    receive, cancel := context.WithCancel(context.Background())
+    i := &instance{id: ctx.InstanceID, name: cfg.Name, cancel: cancel, done: make(chan struct{})}
+    go i.receive(receive, ctx)
+    return i, nil
 }
 
 type instance struct {
-	id, name string
-	cancel   context.CancelFunc
-	done     chan struct{}
-	sequence atomic.Uint64
+    id, name string
+    cancel   context.CancelFunc
+    done     chan struct{}
+    sequence atomic.Uint64
 }
 
-// receive 每 10 秒假装收到一条消息。
-func (i *instance) receive(ctx context.Context, core adapter.Core) {
-	defer close(i.done)
-	ticker := time.NewTicker(10 * time.Second)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-		}
-		id := fmt.Sprint(i.sequence.Add(1))
-		chain := message.Chain{message.Text("/hello")}
-		accepted, err := core.Deliver(ctx, adapter.MessageCreated(message.Event{
-			ID:                id,
-			Source:            message.SourceAdapter,
-			OccurredAt:        time.Now(),
-			AdapterID:         adapterID,
-			AdapterInstanceID: i.id,
-			AccountID:         i.id,
-			Session:           message.SID(i.id, message.ChatPrivate, "alice", ""),
-			ChatType:          message.ChatPrivate,
-			Actor:             &message.Actor{ExternalUserID: "alice", AdapterInstanceID: i.id},
-			Message:           &message.PlatformMessage{PlatformMessageID: id, Chain: chain},
-		}, message.CreatedPayload{PlatformMessageID: id, Chain: chain, ToMe: true}), nil)
-		if err != nil {
-			slog.Error("deliver failed", "error", err)
-		} else if !accepted {
-			slog.Warn("event dropped by Core", "event_id", id)
-		}
-	}
+func (i *instance) receive(ctx context.Context, account *adapter.Context) {
+    defer close(i.done)
+    ticker := time.NewTicker(10 * time.Second)
+    defer ticker.Stop()
+    for {
+        select {
+        case <-ctx.Done():
+            return
+        case now := <-ticker.C:
+            id := fmt.Sprint(i.sequence.Add(1))
+            chat := account.Chat("alice", message.ChatPrivate).Actor("alice", "Alice").At(now)
+            incoming := adapter.MessageCreated(chat.Base(), message.CreatedPayload{
+                PlatformMessageID: id,
+                Chain: message.Chain{message.Text("/hello")},
+                ToMe: true,
+            })
+            accepted, err := account.Emit(ctx, incoming)
+            if err != nil {
+                slog.Error("deliver failed", "error", err)
+            } else if !accepted {
+                slog.Warn("event dropped by Core", "platform_message_id", id)
+            }
+        }
+    }
 }
 
 func (i *instance) Account() adapter.Account {
-	return adapter.Account{ID: i.id, DisplayName: i.name}
+    return adapter.Account{ID: i.id, DisplayName: i.name}
 }
 
-// SendText 记录一次文本发送并返回物理回执。
 func (i *instance) SendText(_ context.Context, to string, segment message.TextSegment) (*message.SendResult, *errcode.Error) {
-	slog.Info("send", "to", to, "text", (message.Chain{segment}).Text())
-	id := fmt.Sprint(i.sequence.Add(1))
-	receipt := adapter.NewReceipt(to)
-	receipt.Add(message.PartResult{
-		SegmentIndexes:     []uint32{0},
-		Status:             message.PartAccepted,
-		PlatformMessageIDs: []string{id},
-	})
-	return receipt.Result(time.Now(), nil)
+    slog.Info("send", "to", to, "text", segment.Text)
+    return adapter.Accepted(fmt.Sprint(i.sequence.Add(1))), nil
 }
 
-func (i *instance) Stop(context.Context) error {
-	i.cancel()
-	<-i.done
-	return nil
+func (i *instance) Stop(ctx context.Context) error {
+    i.cancel()
+    select {
+    case <-i.done:
+        return nil
+    case <-ctx.Done():
+        return ctx.Err()
+    }
 }
 ```
 
@@ -183,9 +164,11 @@ Adapter 需要至少一个账号才会启动。在 `data/core_config.json` 里�
 }
 ```
 
-和[快速上手](../quick-start.md)里的插件一起运行：
+在同级目录准备[快速上手](../quick-start.md)中的 `/hello` 插件。已有该工程时跳过 `init`，确认 SDK 版本一致后一起运行：
 
 ```sh
+alonabot init ../alonabot-plugin-hello
+(cd ../alonabot-plugin-hello && go get "github.com/AlonaBot/AlonaBot@${CORE_REV}" && go mod tidy)
 alonabot run . ../alonabot-plugin-hello
 ```
 
@@ -195,9 +178,9 @@ alonabot run . ../alonabot-plugin-hello
 private alice ← Hello AlonaBot
 ```
 
-调用链为：Adapter 交付 `/hello` → Core 路由到插件 → 插件回复 → Core 调用 实例的 `SendText`。
+调用链为：Adapter 交付 `/hello` → Core 路由到插件 → 插件回复 → Core 调用实例的 `SendText`。
 
-用 Go 单独运行 Adapter 或将其注册到同进程 Core，见[嵌入与独立运行](../tutorial/embedded.md)。
+连接 Core 的独立适配器进程可调用 `adapter.Run(demo.New())`，也可在构建时直接组合 `adapter.New(Demo, Start).Use(registerEvents).Run()`。宿主内直连 Bot 与同进程 Core 参见[嵌入与独立运行](../tutorial/embedded.md)。
 
 ## 从第三方源码调试
 
@@ -220,26 +203,17 @@ alonabot adapter instance create alonabot-adapter-qq qq-main --config ./qq-accou
 
 ## Adapter 方法
 
-### 交付消息：core.Deliver
+### 上报事件：Emit 与 EmitBatch
 
-收到平台的消息后，转成 `message.Event` 交给 Core。必须填对的字段：
+接收平台消息后构造 `message.Event`。上例以 `ctx.Chat(...).Actor(...).At(...)` 构造会话、发件人和真实时间，通过 `adapter.MessageCreated` 填入消息 ID、内容和是否发给机器人的 `ToMe`。SDK 补齐平台、账号、实例和 Actor 的实例归属；不能从消息正文推断身份或权限。也可直接填写结构体，提供 `message.SID(实例名, 会话类型, 会话ID, 话题ID)` 和实际载荷。
 
-| 字段 | 含义 |
-| --- | --- |
-| `ID` | 这个事件的标识，同一个账号内不重复 |
-| `Type` | 事件类型，新消息是 `message.created` |
-| `Session` | 会话标识，用 `message.SID(实例名, 会话类型, 会话ID, 话题ID)` 生成 |
-| `ChatType` | `message.ChatPrivate`、`message.ChatGroup` 或 `message.ChatChannel` |
-| `Actor.ExternalUserID` | 发消息的用户在平台上的 ID |
-| `Payload` | 事件内容。`ToMe` 表示这条消息是不是发给机器人的（私聊、被 @、回复机器人） |
+单条上报用 `Emit`。平台更新有多个事件时，用 `EmitBatch` 将事件和可选游标一次交付；见下面的[断线续传](#断线续传)。
 
-身份信息必须来自平台，**不能用消息内容里自称的身份**。Core 根据这里的用户 ID 判断权限。
+### 发送消息：单段、整链和计划
 
-`Deliver` 的最后一个参数是「游标」，见下面的[断线续传](#断线续传)。
+实例可实现单段 Sender，例如 `TextSender`。平台若一次接收整链，实现 `ChainSender` 并用 `NewReceipt` 记录物理回执。若一条逻辑消息需要多次请求，实现 `SendPlanner`，提交有序的 `SendOperation`，为每步填写原片段的零基下标和执行回调。整链与计划通过 `Registry.Support` 声明支持的标准格式，不需要额外实现单段方法。
 
-### 发送消息：SendText 与 SendChain
-
-按平台支持的格式实现 `adapter.TextSender`、`adapter.ImageSender` 等标准接口。SDK 分派片段并汇总物理回执。平台自行发送整条消息链时，实现 `adapter.ChainSender`，用 `adapter.NewReceipt` 记录各次平台操作。`PartResults` 的 `SegmentIndexes` 对应原始消息链下标，从零开始。部分失败时同时返回已完成的操作与原始错误。平台可能已在超时前收到了消息，自动重试可能导致重复发送。
+SDK 优先执行计划，其次整链，最后逐段发送。每条消息只走一条路径，失败不换模式重发。计划先分组，仅在执行本步时通过 `OpenMedia`、`ReadMedia` 或 `MediaURL` 读取和上传本步媒体；传入本步的 context。首项失败或取消后，回执保留已接受的消息和当前错误，并标记余项未尝试。平台已接受但不提供 ID 时使用 `adapter.Accepted()`，不要把它记为投递未知。
 
 ### 声明能力：Registry
 
@@ -260,7 +234,7 @@ SDK 根据实例方法推导标准发送能力。用 `Registry.WithCapabilities`
 
 ### 停止：Stop
 
-停止接收消息并等接收的协程结束后再返回。`Stop` 返回后不能再调用 `core.Deliver`。
+停止接收消息并等接收的协程结束后再返回。`Stop` 返回后不能再调用 `Emit / EmitBatch`。
 
 ## 平台历史补拉 {#history-reader}
 
@@ -280,12 +254,13 @@ type HistoryReader interface {
 很多平台按顺序给消息编号，Adapter 重启后可以从上次的位置继续收。这个位置就是游标：
 
 ```go
-accepted, err := core.Deliver(ctx, event, []byte(strconv.FormatInt(updateID, 10)))
+next := []byte(strconv.FormatInt(updateID, 10))
+admissions, err := core.EmitBatch(ctx, events, adapter.Cursor(next))
 ```
 
-下次启动时，从 `req.Cursor` 读取上次保存的进度。
+一次平台更新产生多条事件时，按原顺序合为一个批次。单条事件用 Emit，只有游标时用 SaveCursor。省略 Cursor 保留原值；显式传 adapter.Cursor(nil) 清空。下次启动从实例上下文的 Cursor 读取已保存进度。
 
-游标的内容由你决定，Core 只负责保存。不需要时传 `nil`。
+Core 先验证整个批次，再在同一事务保存会话、菜单成员状态和游标。admissions 按输入顺序返回入队结果。某项为 false 表示它未获接纳，但游标已提交，不要重放整批。事务提交后、队列处理前退出仍可能丢失事件。独立 Bot 在所有回调成功后才保存游标。
 
 ## 启动时检查账号
 
@@ -299,7 +274,79 @@ accepted, err := core.Deliver(ctx, event, []byte(strconv.FormatInt(updateID, 10)
 
 ## 平台特有的事件和消息片段
 
-在共享包中使用 `event.Event[T](名称, 版本)` 和 `message.ExtensionFormat[T](名称, 版本)` 定义扩展。通过 `Registry.Events` 登记事件，通过 `Registry.Messages(adapter.Handle(definition, (*instance).SendExtension))` 将扩展片段绑定到实例发送方法。SDK 根据载荷类型推导 Schema。插件可将事件定义传给 `p.On(definition)` 订阅，用片段定义的 `Segment(payload)` 构造出站片段。
+在共享包中用 `event.Chat[T](名称, 版本)` 声明会话事件，用 `event.Account[T](名称, 版本)` 声明无会话的账号事件。适配器用 `Registry.Events` 登记，通过同一定义的 `New` 构造带类型化载荷的事件，再用 `Emit` 或 `EmitBatch` 发出。插件用 `p.On` 或 `p.OnAccount` 订阅。SDK 从载荷类型推导 Schema。
+
+在共享包定义平台片段，发送方直接调用 `Face(payload)`，适配器通过 `FaceDef` 注册或解码：
+
+```go
+var FaceDef, Face = message.Define[FacePayload](OneBot11).
+    Name("face").
+    Description("发送 QQ 原生表情").
+    Example(FacePayload{ID: "76"}).
+    Export()
+```
+
+单段实现使用 `r.Messages(FaceDef.Handle((*Instance).SendFace))`。现有整链实现使用 `FaceDef.Directions(true, true)` 表示既可接收也可发送。使用原生编解码时，`FaceDef.Encode(encodeFace).DecodeFrom("face", decodeFace)` 产生一份注册，交给 `Registry.Messages` 和 `codec.Register`。仅使用 `DecodeFrom` 的格式只提供接收能力，不能用于发送。
+
+`message.NewCodec` 由平台提供原生判别键。每项输入可转换为零、一个或多个结果，SDK 保留输入下标。未登记的原生类型默认报错；适配器可显式设置 `OnUnknown` 来转换或保留原文，原文类型还须在注册表声明方向。嵌套载荷的媒体、引用和按钮继续由 Core 验证和授权。
+
+## 声明和发现平台动作
+
+给上面的示例加一个会话查询。导入 `"github.com/AlonaBot/AlonaBot/sdk/action"`，将 `New` 里的模块改为 `Use(registerEvents, registerActions)`。示例返回账号配置的名称和实际会话 ID，无需另写 Core 端点或客户端公开名单。
+
+```go
+type InspectChat struct {
+    IncludeName bool `json:"include_name" description:"Include the configured account name"`
+}
+
+type ChatDetails struct {
+    ChatID string `json:"chat_id"`
+    Name string `json:"name,omitempty"`
+}
+
+// InspectDef 登记 demo.inspect_chat v1，Inspect 供插件直接调用。
+var InspectDef, Inspect = action.Chat[InspectChat, ChatDetails](Demo).
+    Description("Read the current chat ID and optional account name").
+    Example(InspectChat{IncludeName: true}).
+    Effect(action.ReadOnly).
+    Export()
+
+func registerActions(r *adapter.Registry[*instance]) {
+    r.Actions(InspectDef.Handle((*instance).inspect))
+}
+
+func (i *instance) inspect(_ context.Context, to adapter.ChatTarget, p InspectChat) (ChatDetails, error) {
+    result := ChatDetails{ChatID: to.ChatID} // 由 Core 核对会话，不从参数里重复取群号。
+    if p.IncludeName {
+        result.Name = i.name
+    }
+    return result, nil
+}
+```
+
+默认名称取参数类型的 snake_case，保留 `Params` 等后缀。复用参数类型、使用匿名类型或需要保留已有标识时写 `.Name("inspect_chat")`。`.Version(2)` 声明新版本，不自动降级。账号动作改用 `action.Account`，处理函数去掉 `adapter.ChatTarget`。正式项目把共享定义和载荷放在公开包，插件不依赖平台连接实现。
+
+命令回调可直接用 `demo.Inspect(c, demo.InspectChat{IncludeName: true})` 查询当前会话；切换目标时将 `c` 换成 `demo.Demo.Client(c).To(sid)`，不改变调用者权限。平台能返回部分数据时用 `HandleResult` 绑定，在插件中调用 `InspectDef.CallRaw`。即使报错，非空结果仍保留 `Raw` 和 `Value`；没有响应体和解码出的零值不同。
+
+可选能力先从运行实例查询，不假定每个账号都提供：
+
+```go
+func inspectAvailable(c *sdk.CommandContext) (bool, error) {
+    client, err := c.Adapter() // 也可用 c.AdapterFor(sid) 或 c.AdapterFor(instanceID) 指定其他目标。
+    if err != nil {
+        return false, err
+    }
+    catalog, err := client.Discover()
+    if err != nil {
+        return false, err
+    }
+    op, found := catalog.Action("demo.inspect_chat", 1)
+    return found && op.Status == message.SupportSupported &&
+        op.Availability != message.SupportUnsupported, nil
+}
+```
+
+示例导入主模块的 `sdk` 和 `sdk/message`。`Actions()`、`Messages()`、`Events()`、`Permissions()` 分别列出当前实例已授权的目录。动作和格式按**名称与版本**查找，扩展格式用 `Inbound`、`Outbound` 区分收发方向，`Combinations()` 描述组合限制。可用性未知不代表授权，执行时仍会核对账号、目标、权限和最新 Agent 策略。实例重启后要重新取得客户端并发现。
 
 ## 平台命令菜单
 

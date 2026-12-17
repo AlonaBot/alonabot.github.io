@@ -58,6 +58,6 @@ Core 调用插件的 Handler、插件调用 Core 发消息，用的都是 REQUES
 
 ## 版本
 
-AlonaBot `v0.6.0` 使用组件协议 2.0。Core 在安装、启动和回退前检查进程组件的协议主版本与所需能力。
+AlonaBot 使用组件协议 **3.0**。Core 在安装、启动和回退前检查进程组件的协议主版本与所需能力。插件、Adapter、Agent 和带后台进程的 WebUI 都需使用该主版本；静态 WebUI 仅受 Admin API 版本约束。
 
 握手时双方交换版本号。主版本不同则拒绝连接；次版本不同时用较低的那个。实际握手的主版本不匹配时，Core 返回 `FAILED_PRECONDITION: protocol major version mismatch`。
