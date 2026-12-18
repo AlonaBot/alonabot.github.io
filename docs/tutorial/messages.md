@@ -7,9 +7,11 @@ Handler 的第一个参数 `c` 是调用上下文（`*sdk.CommandContext`），�
 
 ## 回复
 
+在[添加待办的处理函数](commands.md)里，`args.Text` 保存待办的完整文本。
+
 ```go
 // 只回文字
-if err := c.Reply("Added: " + text); err != nil {
+if err := c.Reply("Added: " + args.Text); err != nil {
     return err
 }
 
@@ -42,11 +44,11 @@ sent, err := c.Send(message.Chain{
 一次调用里可以回复多次：
 
 ```go
-func add(c *sdk.CommandContext, text string) error {
+func add(c *sdk.CommandContext, args AddArgs) error {
 	if err := c.Reply("Saving..."); err != nil {
 		return err
 	}
-	return c.Reply("Added: " + text)
+	return c.Reply("Added: " + args.Text)
 }
 ```
 
@@ -79,9 +81,9 @@ Handler 返回 `(message.Content, error)` 时，框架自动发送返回的内�
 给待办清单加上「谁的待办」：
 
 ```go
-	todo.Command("add").Description("Add a to-do item").RawTail().
-		Handle(func(c *sdk.CommandContext, text string) error {
-			return c.Reply(fmt.Sprintf("Added for %s: %s", c.User(), text))
+	todo.Command("add").Description("Add a to-do item").
+		Handle(func(c *sdk.CommandContext, args AddArgs) error {
+			return c.Reply(fmt.Sprintf("Added for %s: %s", c.User(), args.Text))
 		})
 ```
 
@@ -139,16 +141,7 @@ func done(c *sdk.CommandContext, number int) error {
 slog.Info("item added", "user", c.User())
 ```
 
-自己用 `go` 启动的协程不会自动归到这次调用。在启动前取出 `c.Logger()`，在协程里用它写日志：
-
-```go
-logger := c.Logger()
-go func() {
-	logger.Info("report generated")
-}()
-```
-
-`iter.Pull` 的迭代函数也在另一个协程里运行，同样用 `c.Logger()`。
+回调中启动的协程（包括 `iter.Pull` 的迭代协程）会自动关联当前调用，直接用 `slog` 记录日志。回调返回或取消后，派生协程的日志只保留组件来源。
 
 日志用英文写。不要用 `fmt.Println`：插件的标准输出有别的用途，往里写内容会让插件出错。终端对话时屏幕上只显示警告和错误，完整日志在 `data/logs/` 里。
 

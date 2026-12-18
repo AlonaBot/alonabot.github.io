@@ -23,13 +23,13 @@ Declare each configuration field as a key in `plugin_config_schema.json`:
 
 ## Read values
 
-Use `c.Config()` inside a Handler:
+Reuse `AddArgs` from [Commands](commands.md) and read the limit with `c.Config()` in the handler:
 
 ```go
-	todo.Command("add").Description("Add a to-do item").RawTail().
-		Handle(func(c *sdk.CommandContext, text string) error {
+	todo.Command("add").Description("Add a to-do item").
+		Handle(func(c *sdk.CommandContext, args AddArgs) error {
 			limit := c.Config().Int("limit")
-			return c.Reply(fmt.Sprintf("Added: %s (limit %d)", text, limit))
+			return c.Reply(fmt.Sprintf("Added: %s (limit %d)", args.Text, limit))
 		})
 ```
 

@@ -65,11 +65,7 @@ import (
 const Demo = adapter.Namespace("demo")
 
 func New() adapter.Adapter[*instance] {
-    return adapter.New(Demo, Start).Use(registerEvents)
-}
-
-func registerEvents(r *adapter.Registry[*instance]) {
-    r.WithCapabilities(message.Capability{Name: "message.created", Version: 1, Supported: true})
+    return adapter.New(Demo, Start)
 }
 
 func Start(ctx *adapter.Context) (*instance, error) {
@@ -180,7 +176,7 @@ private alice ← Hello AlonaBot
 
 调用链为：Adapter 交付 `/hello` → Core 路由到插件 → 插件回复 → Core 调用实例的 `SendText`。
 
-连接 Core 的独立适配器进程可调用 `adapter.Run(demo.New())`，也可在构建时直接组合 `adapter.New(Demo, Start).Use(registerEvents).Run()`。宿主内直连 Bot 与同进程 Core 参见[嵌入与独立运行](../tutorial/embedded.md)。
+连接 Core 的独立适配器进程可调用 `adapter.Run(demo.New())`，也可在构建时直接组合 `adapter.New(Demo, Start).Run()`。宿主内直连 Bot 与同进程 Core 参见[嵌入与独立运行](../tutorial/embedded.md)。
 
 ## 从第三方源码调试
 
@@ -211,26 +207,13 @@ alonabot adapter instance create alonabot-adapter-qq qq-main --config ./qq-accou
 
 ### 发送消息：单段、整链和计划
 
-实例可实现单段 Sender，例如 `TextSender`。平台若一次接收整链，实现 `ChainSender` 并用 `NewReceipt` 记录物理回执。若一条逻辑消息需要多次请求，实现 `SendPlanner`，提交有序的 `SendOperation`，为每步填写原片段的零基下标和执行回调。整链与计划通过 `Registry.Support` 声明支持的标准格式，不需要额外实现单段方法。
+实例可实现单段 Sender，例如 `TextSender`。平台若一次接收整链，实现 `ChainSender` 并用 `NewReceipt` 记录物理回执。若一条逻辑消息需要多次请求，实现 `SendPlanner`，提交有序的 `SendOperation`，为每步填写原片段的零基下标和执行回调。
 
 SDK 优先执行计划，其次整链，最后逐段发送。每条消息只走一条路径，失败不换模式重发。计划先分组，仅在执行本步时通过 `OpenMedia`、`ReadMedia` 或 `MediaURL` 读取和上传本步媒体；传入本步的 context。首项失败或取消后，回执保留已接受的消息和当前错误，并标记余项未尝试。平台已接受但不提供 ID 时使用 `adapter.Accepted()`，不要把它记为投递未知。
 
-### 声明能力：Registry
+### 发送能力与格式策略
 
-SDK 根据实例方法推导标准发送能力。用 `Registry.WithCapabilities` 声明入站事件等额外能力。Core 在发送前拒绝不支持的格式。
-
-| 名称 | 含义 |
-| --- | --- |
-| `message.created`、`message.edited`、`message.deleted` | 能通知这类事件 |
-| `member.joined`、`member.left` | 能通知进群、退群 |
-| `message.send` | 能发消息 |
-| `message.edit` | 能编辑已发出的消息（还要实现 `adapter.Editor` 接口） |
-| `message.buttons`、`button.clicked` | 能发按钮、能通知点击 |
-| `message.album` | 能把多张图片合成一条 |
-| `message.reference` | 能引用回复 |
-| `message.markdown` | 能显示格式化文字 |
-
-能力声明应与 Adapter 实现一致。
+SDK 根据实例方法推导能力，例如实现 `SendText` 即可发送文本。使用 `ChainSender` 或 `SendPlanner` 时，通过 `Registry.Support` 为每种支持的格式设置 `FormatPolicy`。Core 在发送前检查目标是否支持该格式。
 
 ### 停止：Stop
 
@@ -292,7 +275,7 @@ var FaceDef, Face = message.Define[FacePayload](OneBot11).
 
 ## 声明和发现平台动作
 
-给上面的示例加一个会话查询。导入 `"github.com/AlonaBot/AlonaBot/sdk/action"`，将 `New` 里的模块改为 `Use(registerEvents, registerActions)`。示例返回账号配置的名称和实际会话 ID，无需另写 Core 端点或客户端公开名单。
+给上面的示例加一个会话查询。导入 `"github.com/AlonaBot/AlonaBot/sdk/action"`，在 `New` 里返回 `adapter.New(Demo, Start).Use(registerActions)`。示例返回账号配置的名称和实际会话 ID，无需另写 Core 端点或客户端公开名单。
 
 ```go
 type InspectChat struct {
