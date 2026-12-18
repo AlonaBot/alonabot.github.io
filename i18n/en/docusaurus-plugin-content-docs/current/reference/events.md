@@ -49,7 +49,6 @@ Methods vary by [callback context](../tutorial/messages.md#context-by-callback).
 | `c.ChatType()`, `c.IsPrivate()`, `c.IsGroup()` | Chat type from the current event or inherited by a RPC call. Without an inbound event, it is `message.ChatUnspecified` |
 | `c.Has(permission)` | Permission check |
 | `c.Config()` | Configuration |
-| `c.Logger()` | Logger |
 | `c.T(key, ...)` | Text in the current user's language |
 | `c.Match()` | Full match and captures in `RegexContext` |
 | `c.Reply(...)`, `c.Send(...)`, `c.SendTo(...)` | Send messages |

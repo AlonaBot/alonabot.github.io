@@ -10,8 +10,11 @@ description: 通过 Agent 使用大模型，不用自己管理密钥和接口。
 ```go
 func New() *sdk.Plugin {
     p := sdk.NewPlugin()
-    p.Command("ask").Args("question").RawTail().Handle(func(c *sdk.CommandContext, question string) error {
-        resp, err := llm.Generate(c, llm.Request{Messages: []llm.Message{{Role: llm.RoleUser, Text: question}}})
+    type AskArgs struct {
+        Question string `arg:"question,raw"`
+    }
+    p.Command("ask").Handle(func(c *sdk.CommandContext, args AskArgs) error {
+        resp, err := llm.Generate(c, llm.Request{Messages: []llm.Message{{Role: llm.RoleUser, Text: args.Question}}})
         if err != nil {
             return err
         }

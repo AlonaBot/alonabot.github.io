@@ -24,11 +24,15 @@ import "github.com/AlonaBot/AlonaBot/sdk"
 
 func Register(s *sdk.SubPlugin) {
 	todo := s.Group("todo")
-	todo.Command("add").RawTail().Handle(add)
+	todo.Command("add").Handle(add)
 	todo.Command("list").Handle(list)
 }
 
-func add(c *sdk.CommandContext, text string) error { return c.Reply("Added: " + text) }
+type AddArgs struct {
+	Text string `arg:"text,raw"`
+}
+
+func add(c *sdk.CommandContext, args AddArgs) error { return c.Reply("Added: " + args.Text) }
 func list(c *sdk.CommandContext) error             { return c.Reply("Nothing to do.") }
 ```
 

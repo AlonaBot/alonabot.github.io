@@ -98,8 +98,11 @@ import (
 
 func New() *sdk.Plugin {
 	p := sdk.NewPlugin()
-	p.Command("weather").Args("city").Handle(func(c *sdk.CommandContext, city string) error {
-		out, err := api.Query.Call(c, api.QueryIn{City: city})
+	type WeatherArgs struct {
+		City string `arg:"city"`
+	}
+	p.Command("weather").Handle(func(c *sdk.CommandContext, args WeatherArgs) error {
+		out, err := api.Query.Call(c, api.QueryIn{City: args.City})
 		if err != nil {
 			return err
 		}
@@ -133,7 +136,7 @@ Sunny in Tokyo
 天气插件没安装或没启用时，`Call` 返回错误。待办插件应该能在没有它的情况下工作：
 
 ```go
-	out, err := api.Query.Call(c, api.QueryIn{City: city})
+	out, err := api.Query.Call(c, api.QueryIn{City: args.City})
 	if errcode.Of(err) == errcode.Unavailable || errcode.Of(err) == errcode.NotFound {
 		return c.Reply("Weather is not available.")
 	}
@@ -172,18 +175,22 @@ var Done = pubsub.Topic[ItemDone]("alonabot-plugin-todo/done")
 
 ### 订阅
 
-另一个插件里：
+另一个插件里，在 `New()` 中调用 `register(p)`：
 
 ```go
 import (
+	"log/slog"
+
 	"example.com/alonabot-plugin-todo/api"
 	"github.com/AlonaBot/AlonaBot/sdk"
 )
 
+func register(p *sdk.Plugin) {
 	p.Subscribe(api.Done).Handle(func(c *sdk.SubscriptionContext, e api.ItemDone) error {
-		c.Logger().Info("item done", "user", e.User)
+		slog.Info("item done", "user", e.User)
 		return nil
 	})
+}
 ```
 
 订阅回调按登记顺序执行。把耗时操作移出回调，避免积压占用插件的接收预算。

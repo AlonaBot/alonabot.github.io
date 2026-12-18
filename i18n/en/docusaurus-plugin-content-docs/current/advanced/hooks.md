@@ -94,7 +94,7 @@ Before sending or editing a message, Core runs `BeforeSend` hooks from active pl
 ```go
 	p.BeforeSend().
 		Handle(func(c *sdk.BeforeSendContext, to string, chain message.Chain) (message.Chain, error) {
-			c.Logger().Debug("outgoing message", "session", to, "segments", len(chain))
+			slog.Debug("outgoing message", "session", to, "segments", len(chain))
 			return nil, nil
 		})
 ```
@@ -107,7 +107,7 @@ To sign only your plugin's replies, call `c.Reply("Done.\n— sent by todo bot")
 	p.AfterSend().
 		Handle(func(c *sdk.AfterSendContext, to string, _ *message.SendResult, sendErr error) error {
 			if sendErr != nil {
-				c.Logger().Warn("send failed", "to", to, "error", sendErr)
+				slog.Warn("send failed", "to", to, "error", sendErr)
 			}
 			return nil
 		})

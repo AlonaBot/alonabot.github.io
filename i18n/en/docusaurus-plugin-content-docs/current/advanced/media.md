@@ -77,7 +77,7 @@ p.OnMessage().Handle(func(c *sdk.MessageContext) error {
     if err != nil {
         return err
     }
-    c.Logger().Info("images received", "count", len(images))
+    slog.Info("images received", "count", len(images))
     return nil
 })
 ```

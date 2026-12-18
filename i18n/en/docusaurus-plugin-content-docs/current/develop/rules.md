@@ -33,7 +33,7 @@ When the bot owner enables idle hibernation, plugins that stay unused for a whil
 
 ## Logging
 
-- Use plain calls such as `slog.Info` in handlers; they are attached to the current call automatically. In goroutines you start, use a `c.Logger()` obtained beforehand. See [Logging](../tutorial/messages.md#logging).
+- Use `slog.Info` and other `log/slog` functions in handlers and goroutines they start. See [Logging](../tutorial/messages.md#logging).
 - **Reserve standard output for framework communication.** `fmt.Println` and `print` corrupt it.
 - Write logs in English.
 - Exclude secrets, tokens, full configuration, and connection URLs containing passwords.

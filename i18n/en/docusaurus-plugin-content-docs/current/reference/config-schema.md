@@ -227,7 +227,7 @@ perUser := limits.Int("per_user")
 
 ```go
 for _, feed := range c.Config().Objects("feeds") {
-    c.Logger().Info("configured feed", "url", feed.String("url"))
+    slog.Info("configured feed", "url", feed.String("url"))
 }
 ```
 
@@ -261,13 +261,13 @@ Use `template` when each choice needs different fields:
 storage := c.Config().Template("storage")
 switch storage.Key() {
 case "local":
-    c.Logger().Info("local storage", "path", storage.String("path"))
+    slog.Info("local storage", "path", storage.String("path"))
 case "s3":
     var account struct{ Bucket, SecretKey string }
     if err := storage.Bind(&account); err != nil {
         return err
     }
-    c.Logger().Info("S3 storage", "bucket", account.Bucket)
+    slog.Info("S3 storage", "bucket", account.Bucket)
 }
 ```
 

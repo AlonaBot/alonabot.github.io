@@ -49,7 +49,6 @@ type CreatedPayload struct {
 | `c.ChatType()`、`c.IsPrivate()`、`c.IsGroup()` | 当前事件或 RPC 调用继承的会话类型。没有真实入站事件时为 `message.ChatUnspecified` |
 | `c.Has(权限)` | 用户有没有这个权限 |
 | `c.Config()` | 配置 |
-| `c.Logger()` | 日志 |
 | `c.T(键, ...)` | 取当前用户语言的文字 |
 | `c.Match()` | 在 `RegexContext` 中读取完整匹配与捕获组 |
 | `c.Reply(...)`、`c.Send(...)`、`c.SendTo(...)` | 发消息 |
