@@ -98,8 +98,11 @@ import (
 
 func New() *sdk.Plugin {
 	p := sdk.NewPlugin()
-	p.Command("weather").Args("city").Handle(func(c *sdk.CommandContext, city string) error {
-		out, err := api.Query.Call(c, api.QueryIn{City: city})
+	type WeatherArgs struct {
+		City string `arg:"city"`
+	}
+	p.Command("weather").Handle(func(c *sdk.CommandContext, args WeatherArgs) error {
+		out, err := api.Query.Call(c, api.QueryIn{City: args.City})
 		if err != nil {
 			return err
 		}
@@ -133,7 +136,7 @@ In the provider Handler, `c.User()` remains the original sender, so `.Permission
 `Call` returns an error if the weather plugin is absent or disabled. Let the todo plugin remain usable:
 
 ```go
-	out, err := api.Query.Call(c, api.QueryIn{City: city})
+	out, err := api.Query.Call(c, api.QueryIn{City: args.City})
 	if errcode.Of(err) == errcode.Unavailable || errcode.Of(err) == errcode.NotFound {
 		return c.Reply("Weather is not available.")
 	}
@@ -172,18 +175,22 @@ Plugins can publish only events prefixed with their own ID.
 
 ### Subscribe
 
-In another plugin:
+In another plugin, call `register(p)` from `New()`:
 
 ```go
 import (
+	"log/slog"
+
 	"example.com/alonabot-plugin-todo/api"
 	"github.com/AlonaBot/AlonaBot/sdk"
 )
 
+func register(p *sdk.Plugin) {
 	p.Subscribe(api.Done).Handle(func(c *sdk.SubscriptionContext, e api.ItemDone) error {
-		c.Logger().Info("item done", "user", e.User)
+		slog.Info("item done", "user", e.User)
 		return nil
 	})
+}
 ```
 
 Subscription callbacks run in registration order. Keep them short so queued work leaves room for incoming calls.

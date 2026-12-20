@@ -94,7 +94,7 @@ Core 在发送或编辑消息前执行已激活插件的 `BeforeSend`，这些 H
 ```go
 	p.BeforeSend().
 		Handle(func(c *sdk.BeforeSendContext, to string, chain message.Chain) (message.Chain, error) {
-			c.Logger().Debug("outgoing message", "session", to, "segments", len(chain))
+			slog.Debug("outgoing message", "session", to, "segments", len(chain))
 			return nil, nil
 		})
 ```
@@ -107,7 +107,7 @@ Core 在发送或编辑消息前执行已激活插件的 `BeforeSend`，这些 H
 	p.AfterSend().
 		Handle(func(c *sdk.AfterSendContext, to string, _ *message.SendResult, sendErr error) error {
 			if sendErr != nil {
-				c.Logger().Warn("send failed", "to", to, "error", sendErr)
+				slog.Warn("send failed", "to", to, "error", sendErr)
 			}
 			return nil
 		})

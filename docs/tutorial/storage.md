@@ -70,7 +70,7 @@ func New() *sdk.Plugin {
 	}})
 
 	todo := p.Group("todo")
-	todo.Command("add").Description("Add a to-do item").RawTail().Handle(add)
+	todo.Command("add").Description("Add a to-do item").Handle(add)
 	todo.Command("list").Description("List to-do items").Handle(list)
 	return p
 }
@@ -91,7 +91,11 @@ import (
 	"github.com/AlonaBot/AlonaBot/sdk/sqlitedb"
 )
 
-func add(c *sdk.CommandContext, text string) error {
+type AddArgs struct {
+	Text string `arg:"text,raw"`
+}
+
+func add(c *sdk.CommandContext, args AddArgs) error {
 	db, err := sqlitedb.Open(c)
 	if err != nil {
 		return err
@@ -103,10 +107,10 @@ func add(c *sdk.CommandContext, text string) error {
 	if count >= c.Config().Int("limit") {
 		return c.Reply("Your list is full.")
 	}
-	if _, err := db.ExecContext(c, "INSERT INTO todos (owner, body) VALUES (?, ?)", c.User(), text); err != nil {
+	if _, err := db.ExecContext(c, "INSERT INTO todos (owner, body) VALUES (?, ?)", c.User(), args.Text); err != nil {
 		return err
 	}
-	return c.Reply("Added: " + text)
+	return c.Reply("Added: " + args.Text)
 }
 
 func list(c *sdk.CommandContext) error {

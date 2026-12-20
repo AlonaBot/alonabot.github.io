@@ -65,11 +65,7 @@ import (
 const Demo = adapter.Namespace("demo")
 
 func New() adapter.Adapter[*instance] {
-    return adapter.New(Demo, Start).Use(registerEvents)
-}
-
-func registerEvents(r *adapter.Registry[*instance]) {
-    r.WithCapabilities(message.Capability{Name: "message.created", Version: 1, Supported: true})
+    return adapter.New(Demo, Start)
 }
 
 func Start(ctx *adapter.Context) (*instance, error) {
@@ -180,7 +176,7 @@ private alice ← Hello AlonaBot
 
 Call flow: Adapter delivers `/hello` → Core routes it to the plugin → plugin replies → Core calls the instance’s `SendText`.
 
-For a standalone adapter process connected to Core, call `adapter.Run(demo.New())`, or compose `adapter.New(Demo, Start).Use(registerEvents).Run()` directly. For a host-owned bot or in-process Core, see [Embedding and standalone operation](../tutorial/embedded.md).
+For a standalone adapter process connected to Core, call `adapter.Run(demo.New())`, or compose `adapter.New(Demo, Start).Run()` directly. For a host-owned bot or in-process Core, see [Embedding and standalone operation](../tutorial/embedded.md).
 
 ## Debug third-party source
 
@@ -211,26 +207,13 @@ Use `Emit` for one event and `EmitBatch` for multiple events from the same platf
 
 ### Send messages: segment, chain, or plan
 
-An instance can implement individual senders such as `TextSender`. For whole chains, implement `ChainSender` and record physical operations with `NewReceipt`. When a logical send needs several requests, implement `SendPlanner` and return ordered `SendOperation` values with zero-based input indexes and execution callbacks. Whole-chain senders and planners declare standard formats with `Registry.Support`, without implementing individual senders.
+An instance can implement individual senders such as `TextSender`. For whole chains, implement `ChainSender` and record physical operations with `NewReceipt`. When a logical send needs several requests, implement `SendPlanner` and return ordered `SendOperation` values with zero-based input indexes and execution callbacks.
 
 The SDK tries a plan first, then whole-chain sending, then individual segments. A message only takes one path; failure never triggers a fallback. Group operations before sending and read or upload media only when its operation executes. Use `OpenMedia`, `ReadMedia`, or `MediaURL` with that operation's context. On failure or cancellation, the receipt retains accepted messages and the error, and marks remaining operations as not attempted. Use `adapter.Accepted()` for a confirmed submission without a message ID, not an unknown outcome.
 
-### Declare capabilities: Registry
+### Send capabilities and format policies
 
-The SDK derives standard send capabilities from the instance methods. Use `Registry.WithCapabilities` for additional platform capabilities such as inbound events. Unsupported formats are rejected before sending.
-
-| Name | Meaning |
-| --- | --- |
-| `message.created`, `message.edited`, `message.deleted` | Reports these events |
-| `member.joined`, `member.left` | Reports membership changes |
-| `message.send` | Sends messages |
-| `message.edit` | Edits messages; also implement `adapter.Editor` |
-| `message.buttons`, `button.clicked` | Sends buttons and reports clicks |
-| `message.album` | Groups images into an album |
-| `message.reference` | Supports quoted replies |
-| `message.markdown` | Supports formatted text |
-
-Keep declarations aligned with implementation.
+The SDK infers capabilities from instance methods such as `SendText`. For `ChainSender` and `SendPlanner`, use `Registry.Support` to set a `FormatPolicy` for each supported format. Core checks the target format before sending.
 
 ### Stop: Stop
 
@@ -292,7 +275,7 @@ Pass a native segment discriminator to `message.NewCodec`. Each input can produc
 
 ## Declare and discover an action
 
-Extend the complete example with a chat query. Add `"github.com/AlonaBot/AlonaBot/sdk/action"` to its imports, then call `Use(registerEvents, registerActions)` in `New`. The demo returns the configured account name and the actual chat ID; no extra endpoint or client allowlist is required.
+Extend the complete example with a chat query. Add `"github.com/AlonaBot/AlonaBot/sdk/action"` to its imports, then return `adapter.New(Demo, Start).Use(registerActions)` from `New`. The demo returns the configured account name and the actual chat ID; no extra endpoint or client allowlist is required.
 
 ```go
 type InspectChat struct {

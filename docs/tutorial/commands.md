@@ -12,14 +12,19 @@ package plugin
 
 import "github.com/AlonaBot/AlonaBot/sdk"
 
+type AddArgs struct {
+	Text string `arg:"text,raw"`
+}
+
+func add(c *sdk.CommandContext, args AddArgs) error {
+	return c.Reply("Added: " + args.Text)
+}
+
 func New() *sdk.Plugin {
 	p := sdk.NewPlugin()
 
 	todo := p.Group("todo")
-	todo.Command("add").Description("Add a to-do item").RawTail().
-		Handle(func(c *sdk.CommandContext, text string) error {
-			return c.Reply("Added: " + text)
-		})
+	todo.Command("add").Description("Add a to-do item").Handle(add)
 	todo.Command("list").Description("List to-do items").
 		Handle(func(c *sdk.CommandContext) error {
 			return c.Reply("Nothing to do.")
@@ -68,7 +73,7 @@ SDK 根据 Handler 的函数签名生成参数声明。Core 按声明解析命�
 Item 2 done.
 ```
 
-前面的 `add` 使用 `.RawTail()`，将命令后的 `buy milk` 作为完整字符串绑定到 `text`。普通文本参数按空白分隔；`.RawTail()` 让最后一个参数接收剩余原文。
+普通 `string` 参数按空白分隔。`add` 中的 `arg:"text,raw"` 将参数名固定为 `text`，把剩余原文绑定到 `args.Text`，保留 `buy milk` 中的空格。
 
 缺少必填参数或类型解析失败时，Core 回复命令用法，跳过 Handler。
 
@@ -107,7 +112,7 @@ Page 3
 ## 别名
 
 ```go
-	todo.Command("add").Alias("remember").RawTail().Handle(add)
+	todo.Command("add").Alias("remember").Handle(add)
 ```
 
 别名写完整的命令，上面这样 `/remember buy milk` 和 `/todo add buy milk` 效果相同。

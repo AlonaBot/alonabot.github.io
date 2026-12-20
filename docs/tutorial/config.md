@@ -23,13 +23,13 @@ description: 声明配置项，在代码里读取，保存密钥。
 
 ## 读取
 
-Handler 里用 `c.Config()`：
+沿用[命令与参数](commands.md)中的 `AddArgs`，在处理函数里用 `c.Config()` 读取上限：
 
 ```go
-	todo.Command("add").Description("Add a to-do item").RawTail().
-		Handle(func(c *sdk.CommandContext, text string) error {
+	todo.Command("add").Description("Add a to-do item").
+		Handle(func(c *sdk.CommandContext, args AddArgs) error {
 			limit := c.Config().Int("limit")
-			return c.Reply(fmt.Sprintf("Added: %s (limit %d)", text, limit))
+			return c.Reply(fmt.Sprintf("Added: %s (limit %d)", args.Text, limit))
 		})
 ```
 

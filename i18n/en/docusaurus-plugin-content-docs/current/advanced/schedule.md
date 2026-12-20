@@ -62,6 +62,10 @@ type Reminder struct {
 	Text    string `json:"text"`
 }
 
+type RemindArgs struct {
+	Text string `arg:"text,raw"`
+}
+
 var remind = task.Task[Reminder]("remind")
 
 func New() *sdk.Plugin {
@@ -74,10 +78,10 @@ func New() *sdk.Plugin {
 	})
 
 	// Let the user create a reminder
-	p.Command("remind").Args("text").RawTail().Handle(func(c *sdk.CommandContext, text string) error {
+	p.Command("remind").Handle(func(c *sdk.CommandContext, args RemindArgs) error {
 		_, err := remind.At(c, time.Now().Add(10*time.Minute), Reminder{
 			Session: c.Session(),
-			Text:    text,
+			Text:    args.Text,
 		})
 		if err != nil {
 			return err

@@ -81,7 +81,7 @@ func startBot(ctx context.Context, mux *http.ServeMux, plugin *sdk.Plugin,
 
 - **HTTP**：`BaseURL` 的路径与挂载前缀一致，用于生成媒体和回调地址。反向代理须保留请求的公开 Host，Core 会校验主机名。`Handler()` 提供公开插件路由、平台回调和媒体，私有页面返回 401。需要管理 API 或私有插件页面时，在建造者上调用 `Listen("127.0.0.1:7650")` 开启管理监听。访问时同样使用 `BaseURL` 的主机名。
 - **停止**：用 `context.WithCancel` 创建启动 context，宿主退出时先调用 `cancel()`，再检查 `core.Wait()` 的错误。启动失败会清理已启动的资源。
-- **宿主与日志**：`Start` 由宿主处理信号和终端；Core 不替换默认 `slog`，不改环境变量、工作目录或进程内存上限。日志交给宿主的 `slog`，组件用 `c.Logger()` 写的日志含组件 ID 和调用编号。组件里的普通 `slog` 日志和 Core 自身的日志由宿主直接处理，没有这些信息。嵌入启动关闭文件日志和调用追踪。组件间仍使用回环地址的随机端口。同进程插件未捕获的 panic 会让宿主退出；需要进程隔离时，把插件作为安装组件运行。
+- **宿主与日志**：`Start` 由宿主处理信号和终端；Core 不替换默认 `slog`，不改环境变量、工作目录或进程内存上限。使用 `Start(ctx)` 时，普通 `slog` 调用由宿主直接处理，组件转发的日志保留组件 ID 和调用关联。嵌入启动关闭文件日志和调用追踪。组件间仍使用回环地址的随机端口。同进程插件未捕获的 panic 会让宿主退出；需要进程隔离时，把插件作为安装组件运行。
 - **代理**：Core 的 `proxy` 作用于本 Core 和它启动的独立组件进程。同进程组件是否读取宿主的代理环境由组件决定。上例中的 Telegram 账号默认直连；需要走宿主代理时，在 `account` 中设置 `"proxy_mode": "core"`，并在启动宿主前设置 `HTTPS_PROXY`。
 - **数据与配置**：接收进度、任务、会话历史和插件 KV 保存在 `DataDir`。省略它时用停止后删除的临时目录。插件可通过构造函数接收宿主的数据库。`Instance` 和 `PluginConfig` 仅作用于同一个建造者登记的组件，完整替换对应账号和插件的有效配置，管理端只读，可查看脱敏值。配置与 `Admin` 传入的管理员都保留在内存中。安装组件仍在数据目录或管理端配置。
 - **多个 Core**：每个 Core 使用自己的建造者、组件对象、账号和数据目录。各 Core 可使用相同的组件 ID，独立停止。
@@ -168,4 +168,4 @@ func New() *sdk.Plugin {
 
 `adapter.NewRegistry[I](platform, metadata)` 使用同一种资源；省略资源时组件 ID 为 `alonabot-adapter-<平台>`，`ConfigSchema` 对应账号设置。Core 将 `Assets` 布置到组件受管目录，用 `component.PackageDir(ctx)` 下的 `assets/` 读取。CLI 注入的工程资源优先。
 
-普通 Go 构建会从类型推导 RPC 和工具 Schema，命令的标量参数名缺省为 `arg1` 等。需要参数名时用 `.Args`，例如在 `.Optional("tail", "")` 前写 `.Args("tail")`。
+普通 Go 构建会从类型推导 RPC 和工具 Schema，命令的标量参数名缺省为 `arg1` 等。要固定参数名并接收剩余原文，在参数结构体中给 `Tail string` 字段标注 `arg:"tail,raw"`。

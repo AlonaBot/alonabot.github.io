@@ -12,14 +12,19 @@ package plugin
 
 import "github.com/AlonaBot/AlonaBot/sdk"
 
+type AddArgs struct {
+	Text string `arg:"text,raw"`
+}
+
+func add(c *sdk.CommandContext, args AddArgs) error {
+	return c.Reply("Added: " + args.Text)
+}
+
 func New() *sdk.Plugin {
 	p := sdk.NewPlugin()
 
 	todo := p.Group("todo")
-	todo.Command("add").Description("Add a to-do item").RawTail().
-		Handle(func(c *sdk.CommandContext, text string) error {
-			return c.Reply("Added: " + text)
-		})
+	todo.Command("add").Description("Add a to-do item").Handle(add)
 	todo.Command("list").Description("List to-do items").
 		Handle(func(c *sdk.CommandContext) error {
 			return c.Reply("Nothing to do.")
@@ -68,7 +73,7 @@ For example, `number int` binds the number after the command to `number`:
 Item 2 done.
 ```
 
-The earlier `add` uses `.RawTail()` to bind the entire `buy milk` text to `text`. Regular text arguments split at whitespace; `.RawTail()` passes the remaining source text to the last argument.
+A `string` parameter normally consumes one word. In `add`, the `arg:"text,raw"` tag fixes the name as `text` and binds the remaining input to `args.Text`, preserving spaces in `buy milk`.
 
 If a required argument is missing or parsing fails, Core replies with command usage and skips the Handler.
 
@@ -107,7 +112,7 @@ Export fields and declare them in input order. Choose a pointer field for an opt
 ## Aliases
 
 ```go
-	todo.Command("add").Alias("remember").RawTail().Handle(add)
+	todo.Command("add").Alias("remember").Handle(add)
 ```
 
 Aliases specify the full command. Here, `/remember buy milk` works like `/todo add buy milk`.

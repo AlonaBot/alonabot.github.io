@@ -7,9 +7,11 @@ The first Handler parameter, `c`, is the call context (`*sdk.CommandContext`). U
 
 ## Reply
 
+In the [add handler](commands.md), `args.Text` holds the full to-do text.
+
 ```go
 // Reply with text
-if err := c.Reply("Added: " + text); err != nil {
+if err := c.Reply("Added: " + args.Text); err != nil {
     return err
 }
 
@@ -42,11 +44,11 @@ sent, err := c.Send(message.Chain{
 A Handler can reply multiple times:
 
 ```go
-func add(c *sdk.CommandContext, text string) error {
+func add(c *sdk.CommandContext, args AddArgs) error {
 	if err := c.Reply("Saving..."); err != nil {
 		return err
 	}
-	return c.Reply("Added: " + text)
+	return c.Reply("Added: " + args.Text)
 }
 ```
 
@@ -79,9 +81,9 @@ Returning `nil` skips the reply.
 Track who owns each todo:
 
 ```go
-	todo.Command("add").Description("Add a to-do item").RawTail().
-		Handle(func(c *sdk.CommandContext, text string) error {
-			return c.Reply(fmt.Sprintf("Added for %s: %s", c.User(), text))
+	todo.Command("add").Description("Add a to-do item").
+		Handle(func(c *sdk.CommandContext, args AddArgs) error {
+			return c.Reply(fmt.Sprintf("Added for %s: %s", c.User(), args.Text))
 		})
 ```
 
@@ -139,16 +141,7 @@ Use the standard `log/slog` package. Logs written in a handler are attached to t
 slog.Info("item added", "user", c.User())
 ```
 
-Goroutines you start with `go` are not attached automatically. Get `c.Logger()` before starting one and use it inside:
-
-```go
-logger := c.Logger()
-go func() {
-	logger.Info("report generated")
-}()
-```
-
-The iterator function passed to `iter.Pull` also runs in another goroutine, so use `c.Logger()` there too.
+Goroutines started in the callback, including the iterator in `iter.Pull`, inherit the current call automatically. Use `slog` there too. Once the callback returns or is canceled, their logs identify only the component.
 
 Write logs in English. Avoid `fmt.Println`: plugin standard output carries protocol data, so writing to it breaks communication. Terminal chat shows warnings and errors; full logs are stored in `data/logs/`.
 
