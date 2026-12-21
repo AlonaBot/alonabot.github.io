@@ -31,7 +31,6 @@ export default function Home(): ReactNode {
             <Link className="button button--secondary button--lg" to={url("/docs/quick-start")}><Translate id="home.develop">开发插件</Translate></Link>
           </div>
         </div>
-        <div className={styles.identity} aria-hidden="true"><img src={url("/img/mascot-hero.png")} width="1254" height="1254" alt="" fetchPriority="high" /></div>
       </section>
       <section className={styles.features} aria-label={translate({id:"home.features",message:"核心能力"})}>
         {features.map(([id,title,body,to])=><article className={styles.feature} key={id}>
