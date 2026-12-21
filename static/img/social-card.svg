@@ -35,14 +35,6 @@
     <rect x="44" y="38" width="1112" height="554" fill="url(#glow-cyan)"/>
     <rect x="44" y="38" width="1112" height="554" fill="url(#glow-orange)"/>
 
-    <!-- Precision corner registration ticks -->
-    <g fill="none" stroke="#B8CADC" stroke-width="1.6" stroke-linecap="round" opacity="0.75">
-      <path d="M68 80 V64 H84"/>
-      <path d="M1116 64 H1132 V80"/>
-      <path d="M68 550 V566 H84"/>
-      <path d="M1116 566 H1132 V550"/>
-    </g>
-
     <!-- Top meta bar -->
     <text class="mono" x="104" y="102" font-size="15" font-weight="700" letter-spacing="1.6" fill="#5A6B86">ALONABOT // GO CHATBOT FRAMEWORK</text>
     <rect x="1008" y="80" width="88" height="32" rx="9" fill="#E5F7FA" stroke="#B7E7F0" stroke-width="1.5"/>
