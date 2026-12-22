@@ -1,0 +1,227 @@
+.shell {
+  margin: 0;
+  border: 1px solid var(--alona-line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--alona-surface);
+  box-shadow:
+    0 1px 0 color-mix(in srgb, var(--alona-ink) 4%, transparent),
+    0 18px 44px -26px color-mix(in srgb, var(--ifm-color-primary) 26%, transparent);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--alona-line);
+  background: var(--alona-bg-subtle);
+  flex-wrap: wrap;
+}
+
+.headerLeft {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex: 1 1 240px;
+  flex-wrap: wrap;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+  border: 1px solid color-mix(in srgb, var(--ifm-color-primary) 35%, transparent);
+  background: var(--alona-soft);
+  color: var(--ifm-color-primary);
+}
+
+.badge[data-tone="secondary"] {
+  border-color: color-mix(in srgb, var(--alona-secondary) 38%, transparent);
+  background: var(--alona-secondary-soft);
+  color: var(--alona-secondary);
+}
+
+.badge[data-tone="success"] {
+  border-color: color-mix(in srgb, var(--alona-success) 38%, transparent);
+  background: var(--alona-success-soft);
+  color: var(--alona-success);
+}
+
+.badgeDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.caption {
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.73rem;
+  color: var(--alona-muted);
+  line-height: 1.4;
+  min-width: 0;
+}
+
+.headerRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.metric {
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--alona-line);
+  background: var(--alona-surface);
+  color: var(--ifm-color-primary);
+  white-space: nowrap;
+}
+
+.metric[data-tone="secondary"] {
+  color: var(--alona-secondary);
+}
+
+.metric[data-tone="success"] {
+  color: var(--alona-success);
+}
+
+.playBtn {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid var(--alona-line);
+  background: var(--alona-surface);
+  color: var(--alona-muted);
+  cursor: pointer;
+  padding: 0;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.playBtn:hover {
+  border-color: var(--ifm-color-primary);
+  color: var(--ifm-color-primary);
+}
+
+.canvasWrap {
+  background: var(--ifm-background-color);
+  line-height: 0;
+}
+
+.placeholder {
+  width: 100%;
+  background: var(--alona-bg-subtle);
+}
+
+.triggers {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--alona-line);
+  background: var(--alona-bg-subtle);
+}
+
+.triggerBtn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 6px 11px;
+  border: 0;
+  border-right: 1px solid var(--alona-line);
+  background: transparent;
+  color: var(--alona-muted);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  overflow: hidden;
+}
+
+.triggerBtn:last-child {
+  border-right: 0;
+}
+
+.triggerBtn:not(.triggerActive):hover {
+  color: var(--alona-ink);
+  background: color-mix(in srgb, var(--alona-surface) 72%, transparent);
+}
+
+.triggerBtn:focus-visible {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: -2px;
+}
+
+.triggerActive {
+  background: var(--alona-surface);
+  color: var(--ifm-color-primary);
+}
+
+.triggerActive[data-tone="secondary"] {
+  color: var(--alona-secondary);
+}
+
+.triggerActive[data-tone="success"] {
+  color: var(--alona-success);
+}
+
+.triggerContent {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.triggerProgress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2.5px;
+  background: currentColor;
+  transform-origin: left center;
+  pointer-events: none;
+}
+
+@media (max-width: 640px) {
+  .header {
+    padding: 9px 11px;
+  }
+
+  .caption {
+    font-size: 0.69rem;
+  }
+
+  .triggers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .triggerBtn:nth-child(2) {
+    border-right: 0;
+  }
+
+  .triggerBtn:nth-child(-n + 2) {
+    border-bottom: 1px solid var(--alona-line);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .triggerBtn,
+  .playBtn {
+    transition: none;
+  }
+}

@@ -1,4 +1,5 @@
-export type Lang = "zh" | "en";
+import type { StageStep } from "../RemotionStage";
+import type { Lang, LocalizedText } from "../RemotionStage/theme";
 
 export type StationId =
   | "user"
@@ -11,27 +12,20 @@ export type StationId =
   | "wake"
   | "plugin"
   | "send"
+  | "archive"
   | "after";
-
-type Text = Record<Lang, string>;
 
 export interface Station {
   x: number;
   y: number;
   w: number;
   h: number;
-  label: Text;
+  label: LocalizedText;
 }
 
-export interface Step {
-  id: string;
-  durationInFrames: number;
-  // 消息包在本步依次经过的站点；首个站点是上一步的终点。
+export interface JourneyStep extends StageStep {
   path: StationId[];
-  // 本步回复包走过的路径（只有发送阶段有）。
   reply?: StationId[];
-  title: Text;
-  detail: Text;
   owner: string;
 }
 
@@ -39,137 +33,143 @@ export const FPS = 30;
 export const WIDTH = 1280;
 export const HEIGHT = 720;
 
-const box = (x: number, y: number, label: Text, w = 150, h = 64): Station => ({x, y, w, h, label});
+const box = (x: number, y: number, label: LocalizedText, w = 152, h = 64): Station => ({
+  x,
+  y,
+  w,
+  h,
+  label,
+});
 
 export const STATIONS: Record<StationId, Station> = {
-  user: box(16, 250, {zh: "Telegram 用户", en: "Telegram user"}, 224, 220),
-  adapter: box(262, 328, {zh: "Adapter 进程", en: "Adapter process"}, 150, 64),
-  remote: box(455, 170, {zh: "入站核对", en: "Inbound check"}),
-  queue: box(625, 170, {zh: "派发队列", en: "Dispatch queue"}),
-  access: box(795, 170, {zh: "会话与权限", en: "Access & roles"}),
-  prehook: box(965, 170, {zh: "PreEvent · 多轮", en: "PreEvent · waits"}),
-  command: box(965, 330, {zh: "命令匹配", en: "Command match"}),
-  wake: box(795, 330, {zh: "唤醒 · 媒体", en: "Wake · media"}),
-  send: box(625, 490, {zh: "消息服务", en: "Message service"}),
-  after: box(795, 490, {zh: "AfterSend", en: "AfterSend"}),
-  plugin: box(1150, 300, {zh: "todo 插件", en: "todo plugin"}, 110, 200),
+  user: box(24, 240, { zh: "Telegram 用户", en: "Telegram user" }, 224, 240),
+  adapter: box(270, 328, { zh: "Adapter 进程", en: "Adapter process" }, 148, 64),
+  remote: box(454, 168, { zh: "入站核对", en: "Inbound check" }),
+  queue: box(626, 168, { zh: "准入队列", en: "Admission queue" }),
+  access: box(798, 168, { zh: "访问与权限", en: "Access & roles" }),
+  prehook: box(970, 168, { zh: "PreEvent · 等待", en: "PreEvent · wait" }),
+  command: box(970, 328, { zh: "命令匹配", en: "Command match" }),
+  wake: box(798, 328, { zh: "唤醒 · 媒体", en: "Wake · media" }),
+  send: box(626, 488, { zh: "出站预检 · 发送", en: "Preflight · send" }),
+  archive: box(454, 488, { zh: "归档 · Trace", en: "Archive · Trace" }),
+  after: box(798, 488, { zh: "AfterSend", en: "AfterSend" }),
+  plugin: box(1148, 286, { zh: "todo 插件", en: "todo plugin" }, 112, 224),
 };
 
-// Core 外框，包住入站核对到 AfterSend 的全部站点。
-export const CORE = {x: 435, y: 110, w: 700, h: 470};
-
+export const CORE = { x: 436, y: 112, w: 698, h: 468 };
 export const COMMAND = "/todo add buy milk";
-export const REPLY: Text = {zh: "已添加：buy milk", en: "Added: buy milk"};
+export const REPLY: LocalizedText = { zh: "已添加：buy milk", en: "Added: buy milk" };
 
-export const STEPS: Step[] = [
+export const STEPS: JourneyStep[] = [
   {
     id: "type",
-    durationInFrames: 75,
+    durationInFrames: 70,
     path: ["user"],
-    title: {zh: "用户发送命令", en: "The user sends a command"},
+    title: { zh: "用户发送命令", en: "The user sends a command" },
     detail: {
-      zh: "用户在 Telegram 里输入 /todo add buy milk。平台把这条消息推给机器人账号。",
-      en: "The user types /todo add buy milk in Telegram. The platform pushes the message to the bot account.",
+      zh: "用户在 Telegram 里输入 /todo add buy milk，平台把消息推送给对应的 Adapter 实例。",
+      en: "The user sends /todo add buy milk in Telegram; the platform pushes the update to the matching Adapter instance.",
     },
-    owner: "Telegram",
+    owner: "Platform",
   },
   {
     id: "inbound",
-    durationInFrames: 90,
+    durationInFrames: 85,
     path: ["user", "adapter", "remote"],
-    title: {zh: "Adapter 提交，Core 重建可信字段", en: "Adapter submits, Core rebuilds trusted fields"},
+    title: { zh: "入站核对与可信身份重建", en: "Inbound check and trusted identity rebuild" },
     detail: {
-      zh: "Adapter 进程把平台 update 转成 Event，经 wire Session 提交。Core 先核对实例归属并持久化接收游标，再重写事件 ID、来源和平台权限——Adapter 声称的身份不会被直接采信。",
-      en: "The Adapter process converts the platform update into an Event and submits it over its wire Session. Core checks instance ownership and persists the receive cursor, then rewrites the event ID, source and platform permissions; nothing the Adapter claims is trusted as-is.",
+      zh: "Adapter 通过 Wire Session 提交事件。Core 核对实例归属、持久化接收游标、分配 trace_id，并重写事件 ID、来源与平台权限——绝不直接信任 Adapter 自报字段。",
+      en: "The Adapter submits the event over its Wire Session. Core checks instance ownership, persists the receive cursor, assigns a trace_id, and rewrites event ID, source, and platform permissions.",
     },
-    owner: "internal/core/adapter/remote",
+    owner: "Inbound · Identity",
   },
   {
     id: "queue",
     durationInFrames: 60,
     path: ["remote", "queue"],
-    title: {zh: "按预算接纳事件", en: "Admission within budget"},
+    title: { zh: "预算准入与 FIFO 队列", en: "Budget admission and FIFO dispatch" },
     detail: {
-      zh: "Router 立即按条数、字节和全局预算接纳；不足时返回 queue full，由 Adapter 记一次丢弃。接纳后按 FIFO 交给派发协程，Session 读循环本身从不执行 Handler。",
-      en: "The Router admits the event immediately against count, byte and global budgets; when they are exhausted it returns queue full and the Adapter records a drop. Admitted events are handed to dispatch goroutines in FIFO order; the Session read loop never runs Handlers.",
+      zh: "Router 按条数、字节和全局预算即时准入；预算耗尽直接返回 queue full，不阻塞 Session 读循环。通过准入后按 FIFO 交给派发协程。",
+      en: "Router admits the event against count, byte, and global budgets; exhaustion returns queue full immediately without blocking the Session read loop.",
     },
-    owner: "internal/core/router",
+    owner: "Router · Budget",
   },
   {
     id: "access",
     durationInFrames: 60,
     path: ["queue", "access"],
-    title: {zh: "会话访问与 Core 权限", en: "Session access and Core roles"},
+    title: { zh: "会话访问与 Core 权限计算", en: "Conversation access and Core roles" },
     detail: {
-      zh: "按配置文件的会话访问规则决定这个会话能否触发机器人；再由 Core 计算 user / admin 权限——是否管理员只看 Core 设置，不看平台自报。",
-      en: "The profile's session-access rules decide whether this conversation may trigger the bot. Core then computes user/admin roles; admin status comes from Core settings, never from the platform payload.",
+      zh: "按当前会话生效的 Profile 规则判断是否允许触发机器人，并由 Core 设置计算 user / admin 身份（是否管理员只看 Core，不看平台群管）。若开启消息归档，入站内容同步落盘。",
+      en: "Effective Profile rules decide whether the conversation may trigger the bot, and Core computes user/admin roles from its own settings. When archiving is enabled, inbound content is persisted.",
     },
-    owner: "internal/core/policy · internal/core/profile",
+    owner: "Policy · Profile",
   },
   {
     id: "prehook",
     durationInFrames: 60,
     path: ["access", "prehook"],
-    title: {zh: "PreEvent Hook 与多轮等待", en: "PreEvent hooks and pending waits"},
+    title: { zh: "PreEvent Hook 与多轮等待", en: "PreEvent hooks and pending waits" },
     detail: {
-      zh: "PreEvent Hook 可以改写业务载荷或终止分发。插件正在等待用户下一句话（多轮对话）时，匹配的消息在这里被取走，不再进入命令匹配。",
-      en: "PreEvent hooks may rewrite the business payload or stop dispatch. If a plugin is waiting for the user's next message (multi-turn), a matching message is taken here and skips command matching.",
+      zh: "先执行 PreEvent Hook（可改写载荷或终止分发）。若某插件正处于延续等待（Wait），匹配的下一条消息在此被直接接走，不再进入命令匹配。",
+      en: "PreEvent hooks run first and may rewrite payloads or stop propagation. If a plugin is awaiting a follow-up via Wait, matching messages are claimed here before command matching.",
     },
-    owner: "internal/core/hook · internal/core/continuation",
+    owner: "Hook · Continuation",
   },
   {
     id: "command",
-    durationInFrames: 70,
+    durationInFrames: 65,
     path: ["prehook", "command"],
-    title: {zh: "按前缀匹配命令", en: "Prefix and command matching"},
+    title: { zh: "命令前缀解析与参数绑定", en: "Prefix parsing and argument binding" },
     detail: {
-      zh: "用当前会话生效的命令前缀切出 todo add，找到 todo 插件声明的路由，并把 buy milk 绑定为命令参数。",
-      en: "Using the prefixes effective for this conversation, Core splits out todo add, finds the route the todo plugin declared and binds buy milk as the command argument.",
+      zh: "用当前会话生效的命令前缀切出 todo add，命中 todo 插件登记的路由，并把 buy milk 按 Handler 签名或结构体标签绑定为参数。",
+      en: "Using the conversation's effective prefixes, Core parses todo add, matches the todo plugin's route, and binds buy milk from the Handler signature or struct tags.",
     },
-    owner: "internal/core/router",
+    owner: "Command Router",
   },
   {
     id: "wake",
-    durationInFrames: 95,
+    durationInFrames: 90,
     path: ["command", "wake", "plugin"],
-    title: {zh: "唤醒插件并签发媒体", en: "Wake the plugin and issue media"},
+    title: { zh: "按需唤醒插件与签发媒体 Grant", en: "Wake plugin on demand and grant media" },
     detail: {
-      zh: "插件在休眠时，Waker 启动进程并等它 ACTIVATED；醒来后复核代次、路由和命令权限，确认没有在等待中被替换。随后为接收方 Session 签发媒体令牌，再调用 Handler。",
-      en: "If the plugin is hibernating, the Waker starts its process and waits for ACTIVATED. After waking, Core re-checks the generation, route and command permission so nothing changed during the wait, issues media tokens for the receiving Session and then calls the Handler.",
+      zh: "插件处于休眠态时，Waker 启动进程等待 ACTIVATED，醒来后复核代次、路由和命令权限，随后为目标 Session 签发媒体读取令牌并调用 Handler。",
+      en: "If the plugin is hibernating, Waker starts its process and waits for ACTIVATED, re-checks generation, route, and permissions, issues media grants, and invokes the Handler.",
     },
-    owner: "internal/app (ensureActive) · internal/core/idle · internal/core/media",
+    owner: "Waker · Media",
   },
   {
     id: "send",
     durationInFrames: 95,
     path: ["plugin"],
     reply: ["plugin", "send", "adapter", "user"],
-    title: {zh: "c.Reply 经消息服务发出", en: "c.Reply goes through the message service"},
+    title: { zh: "出站预检、BeforeSend 与回执确认", en: "Outbound preflight, BeforeSend, and receipt" },
     detail: {
-      zh: "插件调用 c.Reply。消息服务先做发送策略检查，再跑 BeforeSend Hook，并在调用平台前为 AfterSend 预留容量；预留失败时不产生任何平台副作用。最后只调用一次 Adapter 发送。",
-      en: "The plugin calls c.Reply. The message service checks send policy, runs BeforeSend hooks and reserves AfterSend capacity before touching the platform, so a failed reservation has no platform side effects. The Adapter send then runs exactly once.",
+      zh: "插件调用 c.Reply。消息服务校验发送策略与平台能力预检、运行 BeforeSend Hook、预留 AfterSend 容量后只调用一次 Adapter 发送，返回含 SendAccepted / SendUnknown 的统一回执。",
+      en: "The plugin calls c.Reply. The message service checks send policy and format preflight, runs BeforeSend hooks, reserves AfterSend capacity, invokes the Adapter once, and returns a unified Receipt.",
     },
-    owner: "internal/core/message",
+    owner: "Message Service",
   },
   {
     id: "after",
     durationInFrames: 85,
     path: ["plugin"],
-    title: {zh: "AfterSend 异步观察", en: "AfterSend runs asynchronously"},
+    title: { zh: "归档确认、Trace 落盘与 AfterSend", en: "Archive confirmation, Trace, and AfterSend" },
     detail: {
-      zh: "发送回执立即返回给插件；AfterSend Hook 作为独立任务观察这次发送，慢的观察者不会拖慢回复。",
-      en: "The send receipt returns to the plugin immediately. AfterSend hooks observe the send as a separate task, so a slow observer never delays the reply.",
+      zh: "平台确认的正文写入消息归档，本次调用的 Span 与日志关联到同一 trace_id；AfterSend Hook 作为异步独立任务观察结果，绝不拖慢用户回复。",
+      en: "Platform-confirmed outbound text is written to the message archive, Spans and logs attach to the same trace_id, and AfterSend hooks observe asynchronously without delaying the reply.",
     },
-    owner: "internal/core/hook",
+    owner: "Archive · Trace · Hook",
   },
 ];
 
-export const STEP_STARTS = STEPS.reduce<number[]>((starts, step, i) => {
+export const STEP_STARTS = STEPS.reduce<number[]>((starts, _step, i) => {
   starts.push(i === 0 ? 0 : starts[i - 1] + STEPS[i - 1].durationInFrames);
   return starts;
 }, []);
 
-export const DURATION = STEP_STARTS[STEPS.length - 1] + STEPS[STEPS.length - 1].durationInFrames;
+export const DURATION =
+  STEP_STARTS[STEPS.length - 1] + STEPS[STEPS.length - 1].durationInFrames;
 
 export const stepAt = (frame: number): number => {
   for (let i = STEPS.length - 1; i >= 0; i--) {

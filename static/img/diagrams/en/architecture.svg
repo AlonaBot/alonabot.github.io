@@ -1,13 +1,69 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 480" role="img" aria-label="Core and components">
-<title>Core and components</title><desc>Platforms connect through Adapters. Core manages plugins and Agent and exposes management APIs to WebUI. Native components run separately by default.</desc>
-<defs><marker id="architecture-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="var(--ifm-color-primary,#0e7c92)"/></marker></defs>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 520" role="img" aria-label="Core and component architecture">
+<title>Core and component architecture</title>
+<desc>Chat platforms connect to Core through Adapters. Core hosts plugins, Agent, WebUI, and render service settings while managing state, trace, history, and reply databases.</desc>
+<defs>
+  <marker id="arch-arrow-en" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 0 1 L 9 5 L 0 9 z" fill="var(--ifm-color-primary,#0e7c92)"/>
+  </marker>
+  <marker id="arch-arrow-sec-en" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 0 1 L 9 5 L 0 9 z" fill="var(--alona-secondary,#ff8a2b)"/>
+  </marker>
+</defs>
 <style>
-text{font-family:system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;fill:var(--alona-ink,#1f2a44)}
-.label{font-size:19px;font-weight:600}.detail{font-size:14px;fill:var(--alona-muted,#5e6b82)}
-.node{fill:var(--alona-surface,#fff);stroke:var(--alona-line,#dfe5ec);stroke-width:1.5}
-.core{fill:var(--ifm-code-background,#eaf0f5);stroke:var(--ifm-color-primary,#0e7c92);stroke-width:1.5}
-.success{fill:var(--alona-surface,#fff);stroke:var(--ifm-color-primary,#0e7c92);stroke-width:2}
-.edge{fill:none;stroke:var(--ifm-color-primary,#0e7c92);stroke-width:2}.guide{stroke:var(--alona-line,#dfe5ec);stroke-width:1.5;stroke-dasharray:5 6}
+  text{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;fill:var(--alona-ink,#18243c)}
+  .mono{font-family:ui-monospace,'SF Mono','JetBrains Mono',Menlo,monospace;font-size:12px;fill:var(--alona-muted,#566882)}
+  .label{font-size:17px;font-weight:650}
+  .detail{font-size:13.5px;fill:var(--alona-muted,#566882)}
+  .node{fill:var(--alona-surface,#ffffff);stroke:var(--alona-line,#dce5f0);stroke-width:1.5}
+  .core{fill:var(--alona-bg-subtle,#f4f8fc);stroke:var(--ifm-color-primary,#0e7c92);stroke-width:2}
+  .accent-node{fill:var(--alona-surface,#ffffff);stroke:var(--alona-secondary,#ff8a2b);stroke-width:1.5}
+  .edge{fill:none;stroke:var(--ifm-color-primary,#0e7c92);stroke-width:2}
+  .edge-sec{fill:none;stroke:var(--alona-secondary,#ff8a2b);stroke-width:1.8;stroke-dasharray:5 4}
 </style>
-<rect class="node" x="220" y="18" width="280" height="58" rx="12"/><text x="360" y="53" class="label" text-anchor="middle">Telegram, QQ, and more</text><path class="edge" d="M 360 76 V 111" marker-end="url(#architecture-arrow)"/><rect class="node" x="250" y="114" width="220" height="58" rx="12"/><text x="360" y="149" class="label" text-anchor="middle">Adapter process</text><path class="edge" d="M 360 172 V 207" marker-end="url(#architecture-arrow)"/><rect class="core" x="170" y="210" width="380" height="105" rx="12"/><text x="360" y="242.5" class="label" text-anchor="middle">Core</text><text x="360" y="268.5" class="detail" text-anchor="middle">Routing &amp; permissions · Messages &amp; media</text><text x="360" y="294.5" class="detail" text-anchor="middle">Tasks · HTTP · Configuration &amp; updates</text><path class="edge" d="M 270 315 V 350 H 140 V 388" marker-end="url(#architecture-arrow)"/><path class="edge" d="M 360 315 V 388" marker-end="url(#architecture-arrow)"/><path class="edge" d="M 450 315 V 350 H 580 V 388" marker-end="url(#architecture-arrow)"/><rect class="node" x="30" y="391" width="220" height="62" rx="12"/><text x="140" y="428" class="label" text-anchor="middle">Plugin process A</text><rect class="node" x="270" y="391" width="180" height="62" rx="12"/><text x="360" y="428" class="label" text-anchor="middle">Plugin process B</text><rect class="node" x="480" y="391" width="200" height="62" rx="12"/><text x="580" y="428" class="label" text-anchor="middle">Agent process</text><rect class="node" x="565" y="221" width="145" height="75" rx="12"/><text x="637.5" y="251.5" class="label" text-anchor="middle">WebUI</text><text x="637.5" y="277.5" class="detail" text-anchor="middle">Static pages</text><path class="edge" d="M 565 258 H 551" marker-end="url(#architecture-arrow)"/><text x="628" y="207" class="detail" text-anchor="middle">Management API</text>
+<rect class="node" x="240" y="16" width="340" height="58" rx="12"/>
+<text x="410" y="42" class="label" text-anchor="middle">Telegram · QQ · OneBot 11 Platforms</text>
+<text x="410" y="62" class="mono" text-anchor="middle">EXTERNAL CHAT PLATFORMS</text>
+<path class="edge" d="M 410 74 V 106" marker-end="url(#arch-arrow-en)"/>
+
+<rect class="node" x="260" y="108" width="300" height="58" rx="12"/>
+<text x="410" y="134" class="label" text-anchor="middle">Adapter Process (Instances)</text>
+<text x="410" y="154" class="mono" text-anchor="middle">PROTOCOL 3.0 · WIRE SESSION</text>
+<path class="edge" d="M 410 166 V 198" marker-end="url(#arch-arrow-en)"/>
+
+<rect class="core" x="186" y="200" width="448" height="122" rx="16"/>
+<text x="410" y="232" class="label" text-anchor="middle">Core (Host &amp; Routing Hub)</text>
+<text x="410" y="257" class="detail" text-anchor="middle">Inbound checks · Routing &amp; budgets · Auth &amp; Profiles · Generations</text>
+<text x="410" y="281" class="detail" text-anchor="middle">Archive · Scheduler · HTTP · Traces &amp; Tool Confirmations</text>
+<text x="410" y="306" class="mono" text-anchor="middle">state.sqlite · trace.sqlite · history.sqlite · reply.sqlite</text>
+
+<rect class="accent-node" x="14" y="218" width="138" height="84" rx="12"/>
+<text x="83" y="248" class="label" text-anchor="middle">Render</text>
+<text x="83" y="270" class="detail" text-anchor="middle">HTML → Image</text>
+<text x="83" y="289" class="mono" text-anchor="middle">sdk/render</text>
+<path class="edge-sec" d="M 186 260 H 154" marker-end="url(#arch-arrow-sec-en)"/>
+
+<rect class="accent-node" x="668" y="218" width="138" height="84" rx="12"/>
+<text x="737" y="246" class="label" text-anchor="middle">WebUI</text>
+<text x="737" y="268" class="detail" text-anchor="middle">Static + opt. backend</text>
+<text x="737" y="288" class="mono" text-anchor="middle">Admin API · SSE</text>
+<path class="edge-sec" d="M 668 260 H 636" marker-end="url(#arch-arrow-sec-en)"/>
+
+<path class="edge" d="M 290 322 V 364 H 146 V 404" marker-end="url(#arch-arrow-en)"/>
+<path class="edge" d="M 410 322 V 404" marker-end="url(#arch-arrow-en)"/>
+<path class="edge" d="M 530 322 V 364 H 674 V 404" marker-end="url(#arch-arrow-en)"/>
+
+<rect class="node" x="34" y="408" width="224" height="82" rx="12"/>
+<text x="146" y="438" class="label" text-anchor="middle">Plugin Process A</text>
+<text x="146" y="460" class="detail" text-anchor="middle">Commands · Events · SQLite</text>
+<text x="146" y="478" class="mono" text-anchor="middle">ACTIVE</text>
+
+<rect class="node" x="298" y="408" width="224" height="82" rx="12" stroke-dasharray="5 4"/>
+<text x="410" y="438" class="label" text-anchor="middle">Plugin Process B</text>
+<text x="410" y="460" class="detail" text-anchor="middle">Idle sleep · On-demand wake</text>
+<text x="410" y="478" class="mono" text-anchor="middle">SUSPENDED</text>
+
+<rect class="node" x="562" y="408" width="224" height="82" rx="12"/>
+<text x="674" y="438" class="label" text-anchor="middle">Agent Process</text>
+<text x="674" y="460" class="detail" text-anchor="middle">Models · Turns · Tools · MCP</text>
+<text x="674" y="478" class="mono" text-anchor="middle">@agent</text>
 </svg>

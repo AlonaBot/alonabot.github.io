@@ -1,13 +1,59 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 510" role="img" aria-label="Component update flow">
-<title>Component update flow</title><desc>Stop the old version and prepare the candidate on a database copy. Before-commit failure restores the original. Success commits a new generation and retains the old one.</desc>
-<defs><marker id="update-flow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="var(--ifm-color-primary,#0e7c92)"/></marker></defs>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 510" role="img" aria-label="Candidate generation commit and rollback flow">
+<title>Candidate generation commit and rollback flow</title>
+<desc>After recording a Journal entry and stopping the old generation, Core clones the managed database and prepares the candidate on the clone. Success commits the new generation; pre-commit failure discards the clone and restores the old generation.</desc>
+<defs>
+  <marker id="upd-arrow-en" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 0 1 L 9 5 L 0 9 z" fill="var(--ifm-color-primary,#0e7c92)"/>
+  </marker>
+  <marker id="upd-arrow-ok-en" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 0 1 L 9 5 L 0 9 z" fill="var(--alona-success,#168b56)"/>
+  </marker>
+  <marker id="upd-arrow-back-en" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 0 1 L 9 5 L 0 9 z" fill="var(--alona-secondary,#ff8a2b)"/>
+  </marker>
+</defs>
 <style>
-text{font-family:system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;fill:var(--alona-ink,#1f2a44)}
-.label{font-size:19px;font-weight:600}.detail{font-size:14px;fill:var(--alona-muted,#5e6b82)}
-.node{fill:var(--alona-surface,#fff);stroke:var(--alona-line,#dfe5ec);stroke-width:1.5}
-.core{fill:var(--ifm-code-background,#eaf0f5);stroke:var(--ifm-color-primary,#0e7c92);stroke-width:1.5}
-.success{fill:var(--alona-surface,#fff);stroke:var(--ifm-color-primary,#0e7c92);stroke-width:2}
-.edge{fill:none;stroke:var(--ifm-color-primary,#0e7c92);stroke-width:2}.guide{stroke:var(--alona-line,#dfe5ec);stroke-width:1.5;stroke-dasharray:5 6}
+  text{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;fill:var(--alona-ink,#18243c)}
+  .mono{font-family:ui-monospace,'SF Mono','JetBrains Mono',Menlo,monospace;font-size:12px;fill:var(--alona-muted,#566882)}
+  .label{font-size:17px;font-weight:650}
+  .detail{font-size:14px;fill:var(--alona-muted,#566882)}
+  .node{fill:var(--alona-surface,#ffffff);stroke:var(--alona-line,#dce5f0);stroke-width:1.5}
+  .core{fill:var(--alona-bg-subtle,#f4f8fc);stroke:var(--ifm-color-primary,#0e7c92);stroke-width:2}
+  .ok{fill:var(--alona-surface,#ffffff);stroke:var(--alona-success,#168b56);stroke-width:2}
+  .back{fill:var(--alona-surface,#ffffff);stroke:var(--alona-secondary,#ff8a2b);stroke-width:2}
+  .edge{fill:none;stroke:var(--ifm-color-primary,#0e7c92);stroke-width:2}
+  .edge-ok{fill:none;stroke:var(--alona-success,#168b56);stroke-width:2}
+  .edge-back{fill:none;stroke:var(--alona-secondary,#ff8a2b);stroke-width:2;stroke-dasharray:6 4}
 </style>
-<rect class="node" x="200" y="15" width="320" height="58" rx="12"/><text x="360" y="50" class="label" text-anchor="middle">Stop old version</text><path class="edge" d="M 360 73 V 105" marker-end="url(#update-flow-arrow)"/><rect class="node" x="200" y="108" width="320" height="65" rx="12"/><text x="360" y="133.5" class="label" text-anchor="middle">Copy managed database</text><text x="360" y="159.5" class="detail" text-anchor="middle">Candidate uses the copy</text><path class="edge" d="M 360 173 V 205" marker-end="url(#update-flow-arrow)"/><rect class="core" x="200" y="208" width="320" height="70" rx="12"/><text x="360" y="236" class="label" text-anchor="middle">Prepare candidate</text><text x="360" y="262" class="detail" text-anchor="middle">Config → Migrate → OnStart → Register</text><path class="edge" d="M 260 278 V 323 H 175 V 365" marker-end="url(#update-flow-arrow)"/><text x="95" y="345" class="detail" text-anchor="middle">Prepared</text><path class="edge" d="M 460 278 V 323 H 550 V 365" marker-end="url(#update-flow-arrow)"/><text x="625" y="345" class="detail" text-anchor="middle">Before-commit failure</text><rect class="success" x="20" y="368" width="310" height="106" rx="12"/><text x="175" y="401" class="label" text-anchor="middle">Commit new generation</text><text x="175" y="427" class="detail" text-anchor="middle">Deliver after OnReady</text><text x="175" y="453" class="detail" text-anchor="middle">Retain previous generation</text><rect class="node" x="390" y="368" width="310" height="106" rx="12"/><text x="545" y="401" class="label" text-anchor="middle">Restore old version</text><text x="545" y="427" class="detail" text-anchor="middle">Discard candidate database</text><text x="545" y="453" class="detail" text-anchor="middle">Use original database</text>
+<rect class="node" x="190" y="16" width="380" height="58" rx="12"/>
+<text x="380" y="44" class="label" text-anchor="middle">Record Journal &amp; Stop Old Generation</text>
+<text x="380" y="64" class="mono" text-anchor="middle">STOP GEN #1</text>
+<path class="edge" d="M 380 74 V 104" marker-end="url(#upd-arrow-en)"/>
+
+<rect class="node" x="190" y="108" width="380" height="64" rx="12"/>
+<text x="380" y="135" class="label" text-anchor="middle">Clone Managed SQLite Database</text>
+<text x="380" y="158" class="detail" text-anchor="middle">Candidate runs migrations only on the clone</text>
+<path class="edge" d="M 380 172 V 202" marker-end="url(#upd-arrow-en)"/>
+
+<rect class="core" x="190" y="206" width="380" height="76" rx="14"/>
+<text x="380" y="236" class="label" text-anchor="middle">Prepare Candidate Generation</text>
+<text x="380" y="262" class="mono" text-anchor="middle">OnConfigLoad → Migrate → OnStart → Register</text>
+
+<path class="edge-ok" d="M 280 282 V 326 H 190 V 364" marker-end="url(#upd-arrow-ok-en)"/>
+<text x="116" y="346" class="detail" text-anchor="middle">Prepared</text>
+
+<path class="edge-back" d="M 480 282 V 326 H 570 V 364" marker-end="url(#upd-arrow-back-en)"/>
+<text x="646" y="346" class="detail" text-anchor="middle">Failed before commit</text>
+
+<rect class="ok" x="28" y="368" width="324" height="114" rx="14"/>
+<text x="190" y="401" class="label" text-anchor="middle">Commit New Generation (Active)</text>
+<text x="190" y="427" class="detail" text-anchor="middle">Run OnReady / OnActivated for traffic</text>
+<text x="190" y="451" class="detail" text-anchor="middle">Old generation kept for manual rollback</text>
+<text x="190" y="472" class="mono" text-anchor="middle">COMMITTED</text>
+
+<rect class="back" x="408" y="368" width="324" height="114" rx="14"/>
+<text x="570" y="401" class="label" text-anchor="middle">Discard Clone &amp; Restore Old Gen</text>
+<text x="570" y="427" class="detail" text-anchor="middle">Remove candidate DB clone and process</text>
+<text x="570" y="451" class="detail" text-anchor="middle">Original DB untouched; old gen resumes</text>
+<text x="570" y="472" class="mono" text-anchor="middle">RESTORED GEN #1</text>
 </svg>

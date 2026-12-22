@@ -1,72 +1,113 @@
-/* 与官方 WebUI 共用蓝灰底色、青蓝强调色和亮暗层次。 */
+/* 双极品牌色板：亮色为「白 + 蓝」，深色为「橙 + 黑」。 */
 
 :root {
   --ifm-color-primary: #0e7c92;
-  --ifm-color-primary-dark: #0c7083;
-  --ifm-color-primary-darker: #0b6a80;
-  --ifm-color-primary-darkest: #095666;
-  --ifm-color-primary-light: #10889f;
-  --ifm-color-primary-lighter: #1192aa;
-  --ifm-color-primary-lightest: #14a0bb;
+  --ifm-color-primary-dark: #0b6d80;
+  --ifm-color-primary-darker: #0a6476;
+  --ifm-color-primary-darkest: #085060;
+  --ifm-color-primary-light: #128ea6;
+  --ifm-color-primary-lighter: #18a7be;
+  --ifm-color-primary-lightest: #22b8cf;
 
-  --alona-ink: #1f2a44;
-  --alona-muted: #5e6b82;
-  --alona-line: #dfe5ec;
+  --alona-ink: #18243c;
+  --alona-muted: #566882;
+  --alona-line: #dce5f0;
+  --alona-bg-subtle: #f4f8fc;
   --alona-surface: #ffffff;
+  --alona-surface-elevated: #f8fbfe;
   --alona-accent: #0e7c92;
-  --alona-soft: #e2f5f8;
+  --alona-accent-bright: #18a7be;
+  --alona-accent-ink: #ffffff;
+  --alona-soft: #e5f6fa;
+  --alona-secondary: #ff8a2b;
+  --alona-secondary-soft: #fff3e8;
+  --alona-success: #168b56;
+  --alona-success-soft: #e7f6ee;
+  --alona-dot: rgba(24, 36, 60, 0.085);
+  --alona-glow-primary: rgba(34, 184, 207, 0.14);
+  --alona-glow-secondary: rgba(14, 124, 146, 0.07);
+  --alona-wordmark-base: #18243c;
+  --alona-wordmark-accent: #0e7c92;
 
   --ifm-background-color: #ffffff;
   --ifm-background-surface-color: #ffffff;
-  --ifm-navbar-background-color: rgba(255, 255, 255, 0.96);
+  --ifm-navbar-background-color: rgba(255, 255, 255, 0.92);
   --ifm-footer-background-color: #ffffff;
   --ifm-font-color-base: var(--alona-ink);
   --ifm-heading-color: var(--alona-ink);
   --ifm-toc-border-color: var(--alona-line);
   --ifm-hr-border-color: var(--alona-line);
   --ifm-table-border-color: var(--alona-line);
-  --ifm-table-stripe-background: var(--alona-surface);
-  --ifm-code-background: #eaf0f5;
+  --ifm-table-stripe-background: var(--alona-bg-subtle);
+  --ifm-code-background: #eef4f9;
   --ifm-code-font-size: 90%;
   --ifm-font-family-base: system-ui, -apple-system, "Segoe UI", "PingFang SC",
     "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
   --ifm-font-family-monospace: ui-monospace, "SF Mono", "JetBrains Mono", Menlo,
     Consolas, monospace;
+  --ifm-line-height-base: 1.78;
   --ifm-heading-font-weight: 650;
-  --ifm-global-radius: 0.5rem;
+  --ifm-global-radius: 0.625rem;
+  --doc-sidebar-width: 268px;
   --ifm-menu-color-background-active: transparent;
   --ifm-menu-color-background-hover: var(--alona-surface);
   --docusaurus-highlighted-code-line-bg: rgba(14, 124, 146, 0.1);
 }
 
 html[data-theme="dark"] {
-  --ifm-color-primary: #22b8cf;
-  --ifm-color-primary-dark: #1fa6ba;
-  --ifm-color-primary-darker: #1d9db0;
-  --ifm-color-primary-darkest: #188291;
-  --ifm-color-primary-light: #39bfd4;
-  --ifm-color-primary-lighter: #44c3d6;
-  --ifm-color-primary-lightest: #67d7e8;
+  --ifm-color-primary: #ff8a2b;
+  --ifm-color-primary-dark: #f07b1d;
+  --ifm-color-primary-darker: #e06f14;
+  --ifm-color-primary-darkest: #bd5b0c;
+  --ifm-color-primary-light: #ff9c4c;
+  --ifm-color-primary-lighter: #ffaa66;
+  --ifm-color-primary-lightest: #ffc18e;
 
-  --alona-ink: #e5eaf3;
-  --alona-muted: #94a1b8;
-  --alona-line: #28334a;
-  --alona-surface: #151c2b;
-  --alona-soft: #103440;
-  --alona-accent: #22b8cf;
+  --alona-ink: #f2f4f8;
+  --alona-muted: #949ead;
+  --alona-line: #242a36;
+  --alona-bg-subtle: #101318;
+  --alona-surface: #141820;
+  --alona-surface-elevated: #1b202b;
+  --alona-accent: #ff8a2b;
+  --alona-accent-bright: #ffa04d;
+  --alona-accent-ink: #090b0e;
+  --alona-soft: rgba(255, 138, 43, 0.14);
+  --alona-secondary: #22b8cf;
+  --alona-secondary-soft: rgba(34, 184, 207, 0.14);
+  --alona-success: #34c46f;
+  --alona-success-soft: rgba(52, 196, 111, 0.14);
+  --alona-dot: rgba(255, 160, 77, 0.1);
+  --alona-glow-primary: rgba(255, 138, 43, 0.15);
+  --alona-glow-secondary: rgba(34, 184, 207, 0.08);
+  --alona-wordmark-base: #f2f4f8;
+  --alona-wordmark-accent: #ff8a2b;
 
-  --ifm-background-color: #0d121e;
-  --ifm-background-surface-color: #151c2b;
-  --ifm-navbar-background-color: rgba(21, 28, 43, 0.96);
-  --ifm-footer-background-color: #151c2b;
-  --ifm-code-background: #1c2538;
-  --docusaurus-highlighted-code-line-bg: rgba(34, 184, 207, 0.12);
+  --ifm-background-color: #090b0e;
+  --ifm-background-surface-color: #141820;
+  --ifm-navbar-background-color: rgba(9, 11, 14, 0.9);
+  --ifm-footer-background-color: #090b0e;
+  --ifm-table-stripe-background: #101318;
+  --ifm-code-background: #161b24;
+  --ifm-menu-color-background-hover: rgba(255, 255, 255, 0.04);
+  --docusaurus-highlighted-code-line-bg: rgba(255, 138, 43, 0.14);
 }
 
+/* 顶部导航栏 */
 .navbar {
-  backdrop-filter: saturate(160%) blur(10px);
+  backdrop-filter: saturate(160%) blur(12px);
   box-shadow: none;
   border-bottom: 1px solid var(--alona-line);
+}
+
+.navbar__title {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.navbar__link--active {
+  color: var(--ifm-color-primary);
+  font-weight: 600;
 }
 
 @media (max-width: 996px) {
@@ -76,28 +117,78 @@ html[data-theme="dark"] {
   }
 }
 
-.footer {
-  border-top: 1px solid var(--alona-line);
-}
-
-/* 侧边栏当前项以强调色浅底突出。 */
-.menu__link--active:not(.menu__link--sublist) {
-  font-weight: 600;
-  background: var(--alona-soft);
-  border-radius: 6px;
-}
-
+/* 侧边栏 */
 .theme-doc-sidebar-container {
   border-right-color: var(--alona-line) !important;
+  background: var(--alona-bg-subtle);
+}
+
+.menu {
+  padding: 20px 14px !important;
+  font-size: 0.9rem;
+}
+
+.menu__link {
+  padding: 7px 12px;
+  border-radius: 7px;
+  color: var(--alona-ink);
+}
+
+.menu__link--active:not(.menu__link--sublist) {
+  font-weight: 600;
+  color: var(--ifm-color-primary);
+  background: var(--alona-soft);
+  box-shadow: inset 2.5px 0 0 var(--ifm-color-primary);
+}
+
+.menu__list-item-collapsible > .menu__link--active {
+  color: var(--alona-ink);
+  font-weight: 650;
+}
+
+/* 右侧目录 TOC */
+.table-of-contents__link--active {
+  color: var(--ifm-color-primary);
+  font-weight: 600;
+}
+
+/* 文档正文排版 */
+.markdown {
+  max-width: 78ch;
+}
+
+.markdown > h1 {
+  font-size: 2.3rem;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
 }
 
 .markdown h2 {
-  margin-top: 2.5rem;
+  margin-top: 2.6rem;
+  padding-top: 0.4rem;
+  font-size: 1.48rem;
+  letter-spacing: -0.02em;
+}
+
+.markdown > p:first-of-type {
+  color: var(--alona-muted);
+  font-size: 1.06rem;
 }
 
 .markdown table {
   display: table;
   width: 100%;
+  border-collapse: collapse;
+  font-size: 0.93rem;
+}
+
+.markdown table thead tr {
+  background: var(--alona-bg-subtle);
+}
+
+.markdown table th {
+  font-weight: 650;
+  color: var(--alona-ink);
 }
 
 @media (max-width: 996px) {
@@ -109,12 +200,16 @@ html[data-theme="dark"] {
 }
 
 .markdown blockquote {
-  border-left-color: var(--alona-accent);
+  border-left: 3px solid var(--ifm-color-primary);
+  background: var(--alona-bg-subtle);
+  padding: 0.75rem 1rem;
+  border-radius: 0 8px 8px 0;
+  color: var(--alona-muted);
 }
 
 .markdown a {
   text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--ifm-color-primary) 35%, transparent);
+  text-decoration-color: color-mix(in srgb, var(--ifm-color-primary) 38%, transparent);
   text-underline-offset: 0.2em;
 }
 
@@ -122,38 +217,144 @@ html[data-theme="dark"] {
   text-decoration-color: var(--ifm-color-primary);
 }
 
-/* 代码块：浅灰底与细边，不用整块深色。 */
+/* 版本徽章：适配亮色白+蓝与深色橙+黑 */
+.theme-doc-version-badge {
+  background: var(--alona-soft);
+  color: var(--ifm-color-primary);
+  border: 1px solid color-mix(in srgb, var(--ifm-color-primary) 28%, transparent);
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+/* 提示块（Admonitions）：克制的细描边与左强调色条 */
+.alert {
+  border: 1px solid var(--alona-line);
+  border-left-width: 3.5px;
+  border-radius: 8px;
+  box-shadow: none;
+  background: var(--alona-bg-subtle);
+  color: var(--alona-ink);
+}
+
+.alert--info,
+.alert--secondary {
+  border-left-color: var(--ifm-color-primary);
+}
+
+.alert--success {
+  border-left-color: var(--alona-success);
+}
+
+.alert--warning {
+  border-left-color: #f59e0b;
+}
+
+.alert--danger {
+  border-left-color: #ef4444;
+}
+
+/* 代码块：细描边，深色模式纯炭黑表面 */
 .theme-code-block {
   border: 1px solid var(--alona-line);
+  border-radius: 10px;
   box-shadow: none !important;
 }
 
+/* 跨平台命令标签页（Tabs）：对齐双极主题色 */
+.tabs {
+  border-bottom: 1px solid var(--alona-line);
+  margin-bottom: 0.75rem;
+}
+
+.tabs__item {
+  border-radius: 8px 8px 0 0;
+  padding: 0.45rem 0.9rem;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--alona-muted);
+  border-bottom: 2px solid transparent;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.tabs__item:hover {
+  color: var(--alona-ink);
+  background: var(--alona-bg-subtle);
+}
+
+.tabs__item--active {
+  color: var(--ifm-color-primary);
+  border-bottom-color: var(--ifm-color-primary);
+}
+
+html[data-theme="dark"] .prism-code {
+  background: #101319 !important;
+}
+
+/* 按钮：亮色蓝底白字，深色橙底炭黑字 */
 .button.button--primary {
   --ifm-button-background-color: var(--ifm-color-primary);
   --ifm-button-border-color: var(--ifm-color-primary);
-  color: var(--alona-surface);
+  color: var(--alona-accent-ink);
+  font-weight: 600;
 }
 
 .button.button--primary:hover {
   --ifm-button-background-color: var(--ifm-color-primary-dark);
   --ifm-button-border-color: var(--ifm-color-primary-dark);
-  color: var(--alona-surface);
-  opacity: 0.86;
+  color: var(--alona-accent-ink);
+}
+
+html[data-theme="dark"] .button.button--primary:hover {
+  --ifm-button-background-color: var(--ifm-color-primary-light);
+  --ifm-button-border-color: var(--ifm-color-primary-light);
+  color: var(--alona-accent-ink);
 }
 
 .button.button--secondary {
-  --ifm-button-background-color: transparent;
-  --ifm-button-border-color: var(--alona-line);
-  color: var(--alona-ink);
-}
-
-.button.button--secondary:hover {
   --ifm-button-background-color: var(--alona-surface);
   --ifm-button-border-color: var(--alona-line);
   color: var(--alona-ink);
+  font-weight: 600;
 }
 
-/* 内联 SVG 沿用站点配色，缩放后保持文字清晰。 */
+.button.button--secondary:hover {
+  --ifm-button-background-color: var(--alona-surface-elevated);
+  --ifm-button-border-color: var(--ifm-color-primary);
+  color: var(--ifm-color-primary);
+}
+
+/* 翻页卡片 */
+.pagination-nav__link {
+  border: 1px solid var(--alona-line);
+  background: var(--alona-surface);
+  box-shadow: none;
+  border-radius: 10px;
+  transition: border-color 0.15s ease;
+}
+
+.pagination-nav__link:hover {
+  border-color: var(--ifm-color-primary);
+}
+
+/* 页脚 */
+.footer {
+  background: var(--ifm-background-color);
+  border-top: 1px solid var(--alona-line);
+  padding-top: 32px;
+  padding-bottom: 24px;
+}
+
+.footer__title {
+  font-size: 0.9rem;
+  color: var(--alona-ink);
+}
+
+.footer__item {
+  font-size: 0.9rem;
+}
+
+/* 内联 SVG 沿用站点双极配色，缩放后保持文字清晰。 */
 .doc-diagram {
   display: block;
   width: 100%;
@@ -163,24 +364,19 @@ html[data-theme="dark"] {
 .doc-diagram-scroll {
   overflow-x: auto;
   margin: 1.5rem 0;
+  padding: 1rem;
+  border: 1px solid var(--alona-line);
+  border-radius: 12px;
+  background: var(--alona-surface);
 }
 
 .doc-diagram-scroll .doc-diagram {
   min-width: 600px;
 }
 
-/* 阅读区与导航沿用 WebUI 的主题色，正文保留白色表面。 */
-:root { --ifm-line-height-base: 1.8; --doc-sidebar-width: 260px; --ifm-heading-font-weight: 650; }
-[data-theme="light"] .theme-doc-sidebar-container { background: #f3f6f9; }
-[data-theme="dark"] .theme-doc-sidebar-container { background: #151c2b; }
-.menu { padding: 24px 16px !important; font-size: .9rem; }
-.menu__link { padding: 8px 12px; border-radius: 6px; }
-.markdown > h1 { font-size: 2.4rem; letter-spacing: -.035em; }
-.markdown h2 { font-size: 1.5rem; letter-spacing: -.02em; }
-.markdown { max-width: 76ch; }
-.markdown > p:first-of-type { color: var(--alona-muted); font-size: 1.08rem; }
-.pagination-nav__link { box-shadow: none; border-radius: 10px; }
-.footer { background: var(--ifm-background-color); padding-top: 32px; padding-bottom: 24px; }
-.footer__title { font-size: .9rem; }
-.footer__item { font-size: .9rem; }
-a:focus-visible, button:focus-visible { outline: 2px solid var(--ifm-color-primary); outline-offset: 4px; }
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: 3px;
+}
