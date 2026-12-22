@@ -227,9 +227,7 @@ export default function PublishModal({
     if (repoCheck.error !== null || inspectState.status !== "ok") return "";
     return buildSubmitIssueURL({
       repo: inspectState.data.repo,
-      role: inspectState.data.role,
       tags: tagCheck.tags,
-      releaseUrl: inspectState.data.releaseUrl,
     });
   }, [repoCheck.error, inspectState, tagCheck.tags]);
 
