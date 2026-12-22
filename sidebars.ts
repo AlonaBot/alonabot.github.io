@@ -74,7 +74,7 @@ const sidebars: SidebarsConfig = {
     },
     {
       type: "category",
-      label: "协作与插件进阶",
+      label: "插件进阶",
       items: [
         "advanced/services",
         "advanced/history",
@@ -95,6 +95,7 @@ const sidebars: SidebarsConfig = {
         "platforms/development",
         "tutorial/embedded",
         "tutorial/standalone-adapter",
+        "develop/rules",
         "advanced/publish",
       ],
     },
@@ -114,7 +115,6 @@ const sidebars: SidebarsConfig = {
         "develop/adapter-messaging",
         "develop/adapter-extensions",
         "develop/adapter-http",
-        "develop/rules",
       ],
     },
   ],

@@ -21,8 +21,8 @@
   "sidebar.developSidebar.category.AI 与 Agent 开发": {
     "message": "AI & Agent SDK"
   },
-  "sidebar.developSidebar.category.协作与插件进阶": {
-    "message": "Collaboration & Advanced"
+  "sidebar.developSidebar.category.插件进阶": {
+    "message": "Advanced Plugin"
   },
   "sidebar.developSidebar.category.测试、集成与发布": {
     "message": "Testing, Hosting & Publish"

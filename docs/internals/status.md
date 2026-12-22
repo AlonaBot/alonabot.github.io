@@ -14,11 +14,11 @@ description: 按插件开发、AI 扩展、Adapter、运维部署与核心原理
 | 配置绑定、热更新、动态字段与 Profile 覆盖 | [配置基础](../tutorial/config.md)、[高级配置与动态选项](../advanced/config.md) |
 | SQLite / KV 与 GORM 持久化 | [存储基础](../tutorial/storage.md)、[使用 GORM](../advanced/gorm.md) |
 | 多轮对话、定时任务、消息匹配与国际化 | [多轮对话](../tutorial/conversation.md)、[定时任务](../advanced/schedule.md)、[消息匹配](../advanced/matching.md)、[国际化](../advanced/i18n.md) |
-| 网页挂载、HTTP 代理与打包发布 | [网页与 HTTP](../advanced/http.md)、[子插件](../advanced/subplugins.md)、[打包与发布](../advanced/publish.md) |
+| 网页挂载、HTTP 代理、规范与打包发布 | [网页与 HTTP](../advanced/http.md)、[子插件](../advanced/subplugins.md)、[插件规范](../develop/rules.md)、[打包与发布](../advanced/publish.md) |
 | 单元测试、真实 Core 测试与 `sdk/debug` | [测试基础](../tutorial/testing.md)、[进阶测试与调试](../advanced/testing.md) |
 | 同进程嵌入与独立运行 | [嵌入 Core](../tutorial/embedded.md)、[独立运行 Adapter](../tutorial/standalone-adapter.md) |
 
-## 插件协作与生命周期
+## 插件进阶与运行时
 
 | 功能 | 文档 |
 | --- | --- |
@@ -44,7 +44,7 @@ description: 按插件开发、AI 扩展、Adapter、运维部署与核心原理
 | Adapter 框架、实例生命周期与事件上报 | [Adapter 框架与实例](../develop/adapter.md) |
 | 消息收发、编辑撤回、流式与媒体 | [消息、流式与媒体](../develop/adapter-messaging.md) |
 | 扩展动作、群管理、Webhook 与配置页 | [扩展动作、群管与配置页](../develop/adapter-extensions.md)、[HTTP、Webhook 与健康检查](../develop/adapter-http.md) |
-| 平台开发规范与内置平台 SDK | [Adapter 编写规范](../develop/rules.md)、[OneBot 11 SDK](../platforms/onebot11-sdk.md)、[Telegram SDK](../platforms/telegram-sdk.md) |
+| 内置平台专属 SDK | [OneBot 11 SDK](../platforms/onebot11-sdk.md)、[Telegram SDK](../platforms/telegram-sdk.md) |
 
 ## 部署、运维与参考
 

@@ -14,11 +14,11 @@ description: Quick navigation across plugin development, AI extensions, Adapters
 | Config binding, hot reload, dynamic fields, and profile overrides | [Config basics](../tutorial/config.md), [Advanced config & dynamic fields](../advanced/config.md) |
 | SQLite / KV and GORM persistence | [Storage basics](../tutorial/storage.md), [Using GORM](../advanced/gorm.md) |
 | Multi-turn conversations, schedules, matchers, and i18n | [Conversation](../tutorial/conversation.md), [Schedule](../advanced/schedule.md), [Matchers](../advanced/matching.md), [i18n](../advanced/i18n.md) |
-| Web pages, HTTP proxies, subplugins, and publishing | [HTTP](../advanced/http.md), [Subplugins](../advanced/subplugins.md), [Publish](../advanced/publish.md) |
+| Web pages, HTTP proxies, subplugins, conventions, and publishing | [HTTP](../advanced/http.md), [Subplugins](../advanced/subplugins.md), [Plugin conventions](../develop/rules.md), [Publish](../advanced/publish.md) |
 | Unit tests, real-Core tests, and `sdk/debug` | [Testing basics](../tutorial/testing.md), [Advanced testing & debugging](../advanced/testing.md) |
 | Embedded Core and standalone Adapters | [Embedded mode](../tutorial/embedded.md), [Standalone Adapter](../tutorial/standalone-adapter.md) |
 
-## Plugin collaboration and lifecycle
+## Advanced plugin capabilities
 
 | Capability | Documentation |
 | --- | --- |
@@ -44,7 +44,7 @@ description: Quick navigation across plugin development, AI extensions, Adapters
 | Adapter framework, instance lifecycle, and event reporting | [Adapter framework & instances](../develop/adapter.md) |
 | Messaging, edit/recall, streaming, and media | [Messaging, streaming & media](../develop/adapter-messaging.md) |
 | Custom actions, group management, webhooks, and config pages | [Actions, group management & config pages](../develop/adapter-extensions.md), [HTTP, webhooks & health checks](../develop/adapter-http.md) |
-| Adapter conventions and built-in platform SDKs | [Adapter guidelines](../develop/rules.md), [OneBot 11 SDK](../platforms/onebot11-sdk.md), [Telegram SDK](../platforms/telegram-sdk.md) |
+| Built-in platform SDKs | [OneBot 11 SDK](../platforms/onebot11-sdk.md), [Telegram SDK](../platforms/telegram-sdk.md) |
 
 ## Operations and reference
 
