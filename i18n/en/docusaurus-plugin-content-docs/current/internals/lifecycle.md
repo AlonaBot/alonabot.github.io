@@ -1,63 +1,69 @@
 ---
-title: Component startup and updates
-description: Startup and shutdown stages, and recovery after a failed update.
+title: Lifecycle, hibernation, and generations
+description: Three-phase startup contracts, hot config revisions vs candidate generations, Journal crash recovery, and Suspended Hydration.
 ---
 
+import LifecycleGenerations from "@site/src/components/LifecycleGenerations";
 import UpdateFlow from "@site/static/img/diagrams/en/update-flow.svg";
 
-## Startup order
+Core uses two orthogonal mechanisms to keep upgrades safe and memory bounded: **Config Revisions** apply hot config edits in place, **Generations** atomically switch binaries, initial config, and managed databases, and **Suspended Hydration** lets idle components release all process memory without losing routes or timers.
 
-Core prepares, commits, and activates separate-process plugins in order:
+## Interactive walkthrough
 
-| Stage | Core and plugin responsibilities | Plugin callbacks |
-| --- | --- | --- |
-| Prepare | Connect, pass configuration and database details, load configuration, run migrations, and validate the complete route registration | `New`, `OnConfigLoad`, migrations, `OnStart` |
-| Commit | Persist the prepared result and set the candidate generation as Active | |
-| Activate | Check readiness, acknowledge activation, and open business calls | `OnReady`, `OnActivated` |
+<LifecycleGenerations />
 
-A preparation failure discards the candidate. During an update Core resumes the previous generation and database. An `OnReady` failure after commit leaves the new generation Active and marks it Degraded. Core can restart that generation. Put background work that calls Core in `OnActivated`. Handlers may already be running at that point.
+## Three-phase startup and callbacks
 
-## Shutdown order
+When Core starts an isolated component process, it advances through **Prepare → Commit → Activate**:
 
-| Step | Action |
-| --- | --- |
-| 1 | Stop delivering new messages |
-| 2 | Wait a few seconds for active Handlers |
-| 3 | Cancel and await `OnActivated`, then run `OnSleep` on idle shutdown and `OnStop` |
-| 4 | Exit the process |
+| Phase | Core & component work | Component callbacks | Failure behavior |
+| --- | --- | --- | --- |
+| **Prepare** | Opens an authenticated Wire Session, delivers active config and DB spec; component loads config, runs managed SQLite migrations, and validates full route registration | `New` → `OnConfigLoad` → migrations → `OnStart` | Discards candidate and DB clone; updates immediately restore the prior generation untouched |
+| **Commit** | Persists route snapshot and preparation output, marks candidate `Active`, closes the Journal transaction | — | Crashes before commit are cleaned up from the Journal on next Core startup |
+| **Activate** | Runs readiness checks and opens traffic for commands, events, RPC, and HTTP | `OnReady` → `OnActivated` | If `OnReady` fails, the committed generation remains `Active` in `Degraded` state and can be restarted or rolled back |
 
-Shutdown has a deadline, 10 seconds by default. Core terminates the process if it expires.
+- Do not send messages or call active-only Core services inside `OnStart` or `OnReady`. Place Core calls and long-running background loops in `OnActivated`.
+- Handlers may run concurrently as soon as `OnActivated` starts; during shutdown, Core cancels the `OnActivated` context and waits for it to return.
 
-## Crash recovery
+## Graceful shutdown and crash recovery
 
-Core restarts unexpectedly exited plugins. Three consecutive exits within 5 minutes disable the plugin and report an issue in logs and management. Re-enable it after fixing the cause.
+Core stops a component in four steps (default overall deadline: 10 seconds before forced termination):
 
-A Handler panic is recovered and logged. The call fails while the plugin continues running.
+1. Stops routing new messages, RPC calls, or scheduled tasks to the component.
+2. Drains in-flight Handlers.
+3. Cancels and waits for `OnActivated`; if triggered by idle hibernation, runs `OnSleep`, then `OnStop`.
+4. Process exits and closes the Wire Session.
 
-## Failed update recovery
+**Failure handling**:
 
-A generation stores a component's executable, configuration, and database state.
+- Panics inside a Handler are recovered by the SDK, logged, and fail only that invocation while the process keeps running.
+- Unexpected process exits are restarted automatically by Core. **Three consecutive crashes within 5 minutes** disable the component to stop crash loops and surface an alert in logs and WebUI.
 
-Core prepares updates on a database copy:
+## Hot config revisions vs candidate generations
+
+Configuration changes and package updates follow distinct paths:
+
+| Change | New Generation? | Process restart? | Effective behavior |
+| --- | --- | --- | --- |
+| Only `hot` config fields changed | **No** (advances Config `Revision`) | No | Calls `OnConfigChanged`; on success publishes a new snapshot while in-flight Handlers keep their entry snapshot |
+| Package upgrade, explicit reload, or non-`hot` config change | **Yes** (prepares a `Candidate`) | Yes | Clones managed SQLite and prepares on the clone; commits as new `Active` generation |
+| Profile edit (per-instance / per-conversation override) | No | No | Takes effect on the next invocation |
+
+### Candidate updates and Journal crash recovery
 
 <div className="doc-diagram-scroll"><UpdateFlow className="doc-diagram" /></div>
 
-Configuration changes that need a restart use the same prepare-and-commit flow. Changes to hot fields alone are validated and applied in the current process.
+Before starting a candidate upgrade or restart-required config change, Core writes a **Journal** entry in `state.sqlite` recording the candidate's identity, phase, and resource paths:
 
-Use `alonabot rollback <ID> <generation-ID>` for manual rollback. Find retained generation IDs in WebUI. After confirmation, Core creates a new generation and database copy from the target, restoring its executable, configuration, and database. Data written after the target is discarded.
+- **Pre-commit failure**: Discards the cloned database and restarts the previous generation; the original database is untouched.
+- **Core crash mid-update**: On restart, Core reads unfinished Journal records and cleans up orphaned clones automatically.
+- **Manual rollback**: `alonabot rollback <ID> <generationID>` creates a new generation using the target generation's program, **initial generation config**, and a fresh clone of its managed database. Data written to the managed DB after that target generation is not carried forward.
+- **Boundary**: Generation protection covers **managed SQLite databases only**. Files written under `plugin_data/<ID>/` or external databases are not rolled back. Development runs (`alonabot run`) use a single database file without generation cloning.
 
-Recovery covers framework-managed databases. Plugin-managed files and external databases require their own recovery procedure.
+## Idle hibernation and Suspended Hydration
 
-Development projects run by `alonabot run` use one database file directly on each restart.
+With [save memory](../usage/settings.md#save-memory) enabled, eligible installed Plugins and Agents transition to `SUSPENDED` after idling and exit to free memory:
 
-## Applying configuration
-
-Use WebUI to apply pending configuration to a running plugin. When all changed fields are `hot`, the SDK calls `OnConfigChanged` and publishes the new snapshot on success. In-flight Handlers retain the snapshot captured on entry. Changes requiring a restart take effect when the candidate generation commits. See [Hot configuration updates](../tutorial/config.md#apply-changes-without-restarting).
-
-[Session profile](../advanced/profiles.md) changes take effect on the next call.
-
-## Idle hibernation
-
-With [memory saving](../usage/settings.md#save-memory) enabled, installed plugins and agents eligible under the policy can stop when idle. Commands, events, services, tools, due tasks, and HTTP requests can wake the same generation. Wakeup reuses the current database, skips migrations, and runs `OnStart`, `OnReady`, and `OnActivated` again.
-
-`sleep_capable` defaults to `true`. Set it to `false` in the component manifest if the plugin must stay resident. Under the automatic policy, HTTP, hook, Raw, PubSub subscriptions, and persistent event routes keep a component resident.
+- **Suspended Hydration**: While hibernating, Core retains the component's committed route snapshot, localized copy, dynamic operation catalog, and timers. **Even after Core itself restarts**, Core verifies packages and snapshots to restore metadata while keeping components `SUSPENDED` until needed.
+- **On-demand wake**: Incoming commands, events, RPCs, tool calls, due jobs, or HTTP requests trigger the Waker, which starts the active generation on its existing database (skipping migrations), runs `OnStart` → `OnReady` → `OnActivated`, re-verifies generation, routes, and permissions, and dispatches the call.
+- **Always-on conditions**: `sleep_capable` defaults to `true`; set it to `false` in the manifest for always-on plugins. Under the automatic policy, registering HTTP routes, message hooks, Raw listeners, PubSub subscriptions, or continuous event routes keeps a component resident.

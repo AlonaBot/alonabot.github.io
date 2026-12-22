@@ -1,63 +1,83 @@
 ---
-title: Wire protocol
-description: Communication between Core and component processes.
+title: Wire protocol and built-in services
+description: Component Protocol 3.0 transports, framing, multiplexing, controlled reentrancy, and Core built-in services.
 ---
 
-Use this reference when implementing components in another language or debugging communication. The Go SDK handles the protocol for Go components.
-
+import WireProtocolFlow from "@site/src/components/WireProtocolFlow";
 import WireFrame from "@site/static/img/diagrams/en/wire-frame.svg";
 
-## Connection
+If you build components with the official Go SDK, protocol details are handled automatically. Use this reference when implementing components in another language or debugging handshakes, deadlines, and cancellations.
 
-Core establishes one connection after starting a component process:
+## Protocol walkthrough
 
-| Transport | Behavior |
+<WireProtocolFlow />
+
+## Transports and authentication
+
+Core establishes an authenticated **Wire Session** with each component process over one of two transports:
+
+| Transport | Details |
 | --- | --- |
-| TCP (default) | Core listens on a random localhost port; the component connects |
-| Standard input/output | Component stdin and stdout carry protocol data |
+| **Local TCP (default)** | Core listens on an ephemeral loopback port; the component connects back |
+| **Standard I/O (`stdio`)** | Component `stdin` and `stdout` carry wire frames exclusively |
 
-**Keep stdout reserved for protocol data.** Write logs to stderr, as the SDK does.
+Because `stdout` may carry wire frames, **components must never write arbitrary text to `stdout`** (such as `fmt.Println`). Write all logs to `stderr` (handled automatically by the SDK's `slog` setup).
 
-Each process receives a random credential at startup and presents it immediately after connecting. Core verifies it before sending configuration or other data.
+Each launched process receives a one-time startup token and must present it in the first `HELLO` frame; Core sends config and database specs only after verification.
 
-## Frames
-
-The connection carries frames:
+## Framing and limits
 
 <div className="doc-diagram-scroll"><WireFrame className="doc-diagram" /></div>
 
-A 4-byte unsigned big-endian length precedes each Protobuf `Envelope`. The length covers only the Envelope and is at most 4 MiB. Zero-length, oversized, or undecodable frames close the connection.
+Every frame consists of a **4-byte unsigned big-endian length prefix** followed by a **Protobuf `Envelope`**:
 
-## Frame types
+- The length counts only the `Envelope` bytes (excluding the 4-byte prefix), up to **4 MiB** per frame.
+- Any frame with length `0`, exceeding 4 MiB, or failing protobuf decoding closes the connection immediately.
 
-| Type | Direction | Purpose |
+### Frame types
+
+| Frame | Direction | Purpose |
 | --- | --- | --- |
-| HELLO / HELLO_ACK | Component → Core / Core → component | Handshake and protocol version negotiation |
-| REGISTER | Component → Core | Declare commands, events, RPCs, tools, and HTTP routes |
-| PREPARED | Core → component | Confirm the prepared snapshot |
-| ACTIVATE / ACTIVATED | Core → component / component → Core | Request activation after commit, acknowledge after readiness |
-| REQUEST / RESPONSE | Both | Call and result |
-| CANCEL | Both | Cancel an active call |
-| EVENT | Both | Notification without a response |
-| STOPPING | Core → component | Request shutdown |
-| SESSION_ERROR | Both | Report an unrecoverable error |
+| `HELLO` / `HELLO_ACK` | Component → Core / Core → Component | Authenticate token, negotiate protocol version and capabilities, deliver config and DB spec |
+| `REGISTER` | Component → Core | Declare commands, events, RPCs, streaming RPCs, tools, hooks, and HTTP routes |
+| `PREPARED` | Core → Component | Confirm preparation and persisted candidate state |
+| `ACTIVATE` / `ACTIVATED` | Core → Component / Component → Core | Request activation after commit; confirm readiness after `OnReady` |
+| `REQUEST` / `RESPONSE` | Bidirectional | Invocations and responses (including streaming chunks and final results) |
+| `CANCEL` | Bidirectional | Request cancellation of an in-flight call |
+| `EVENT` | Bidirectional | One-way notifications (broadcasts, Adapter inbound batches) |
+| `STOPPING` | Core → Component | Instruct component to drain and shut down gracefully |
+| `SESSION_ERROR` | Bidirectional | Report a fatal session-level error |
 
-## Calls
+## Multiplexing, controlled reentrancy, and deadlines
 
-Handler calls and component requests to Core both use REQUEST and RESPONSE:
+Core invoking a Handler and a Handler calling Core services share `REQUEST` / `RESPONSE` frames on the same Wire Session:
 
-- Calls match on the Session, initiating direction, and call ID. The RESPONSE echoes that ID. Concurrent calls can complete in any order.
-- Each REQUEST carries a deadline. Child calls cannot outlive the parent deadline.
-- In-flight call count and total size have limits. New calls fail immediately when a limit is reached.
+- **Bidirectional multiplexing**: Calls are keyed by `(Session, direction, call_id)` and may run concurrently and complete out of order.
+- **Controlled reentrancy**: Calls made from inside a Handler attach `parent_call_id` and `trace_id`, allowing Core to inherit caller identity, permissions, and conversation context.
+- **Monotonic deadlines**: Every `REQUEST` carries an absolute `deadline`. Child calls cannot outlive their parent's deadline. Request continuations (`Continue`) receive a fresh Core-granted window so `core.wait` is not truncated by the original Handler deadline.
+- **In-flight budgets**: Concurrent call count and total in-flight bytes are strictly bounded; exceeding limits fails fast without queueing.
 
-## Cancellation and timeouts
+## Cancellation, timeouts, and side effects
 
-Cancellation asks the peer to stop, though work may already be complete. A timeout means the caller did not receive a result in time.
+- `CANCEL` asks the peer to stop, but the peer may have already completed. Likewise, a timeout only means no reply arrived in time.
+- **The wire layer never auto-retries side-effecting calls** (such as sending messages or invoking external tools). The SDK surfaces `CANCELLED`, `DEADLINE_EXCEEDED`, or `SendUnknown` so component logic can decide safely.
 
-Calls with side effects, such as sending messages, are never retried automatically. The SDK returns cancellation and timeout errors for the caller to handle.
+## Protocol versioning
 
-## Versioning
+AlonaBot uses Component Protocol **3.0**:
 
-AlonaBot uses component protocol **3.0**. Core checks the protocol major version and required capabilities before installing, starting, or rolling back a process component. Plugins, adapters, Agent, and WebUI packages with backends must use this major version. A static WebUI only depends on the Admin API version.
+- Core checks major protocol version and required capabilities before install, startup, and rollback. Plugins, Adapters, Agents, and WebUIs with a backend process must match major version 3 (pure static WebUIs depend only on Admin API version).
+- During `HELLO`, incompatible major versions are rejected with `FAILED_PRECONDITION: protocol major version mismatch`; differing minor versions negotiate down to the lower minor version.
 
-Peers exchange versions during the handshake. Different major versions reject the connection; different minor versions negotiate the lower one. A major-version mismatch during the handshake returns `FAILED_PRECONDITION: protocol major version mismatch`.
+## Core built-in services
+
+Go SDK packages talk to Core through built-in `core.*` services over the Wire Session:
+
+| Area | Capabilities | Go SDK |
+| --- | --- | --- |
+| Messaging | Send, edit, recall, format description, reply config | `c.Reply`, `c.Send`, `c.Stream`, `sdk/send`, `sdk/message` |
+| Media & render | Media upload/download, Grants, render service settings | `sdk/media`, `sdk/render` |
+| Archive & history | Archive queries, platform pulls, conversation storage | `sdk/history`, `sdk/conversation` |
+| Services, pubsub & tools | Unary/streaming RPC, discovery, PubSub, tool list/invoke/policy/confirm | `sdk/rpc`, `sdk/pubsub`, `sdk/tool` |
+| Continuations & jobs | Request continuation, `Wait`, dynamic scheduled tasks | `c.Continue`, `c.Wait`, `sdk/task` |
+| Packages & config | List/install packages, config snapshots and Profiles | `sdk/packages`, `sdk/config` |
