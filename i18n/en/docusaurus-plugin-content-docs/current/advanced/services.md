@@ -1,44 +1,24 @@
 ---
 title: Plugin collaboration
-description: Call another plugin's functionality or broadcast notifications.
+description: Call another plugin with typed RPC or broadcast notifications with PubSub.
 ---
 
-Core can launch plugins in separate processes or load them in-process. Use these APIs to call another plugin or broadcast a notification:
+Core can run plugins in isolated processes or load them in-process. Plugins collaborate through two mechanisms:
 
-| API | Suitable for | Behavior |
+| Mechanism | Best for | Behavior |
 | --- | --- | --- |
-| Typed RPC | Calls that need a result | Request-response; fails when the provider is not running |
-| Broadcast | Notifications that something happened | Fire-and-forget; no error if nobody receives it |
+| Typed RPC | Calls that need a result or streamed progress | Request-response with schema validation; fails if the provider is not running |
+| Broadcast (PubSub) | Announcing that something happened | Fire-and-forget; succeeds even with no active subscribers |
 
-## Query message history {#message-history}
+For other cross-component APIs, see [AI Tools](tools.md), [Message History](history.md), and [Package Management](packages.md).
 
-`sdk/history` reads the [shared archive enabled per profile](profiles.md#message-archive). Use `sdk/conversation` for private plugin entries. In a message handler, query the current session in ascending time and record key order:
+## Typed RPC {#typed-rpc}
 
-```go
-q := history.QueryRequest{Session: c.Session(), Limit: 20}
-page, err := history.Query(c, q)
-if err != nil {
-    return err
-}
-return c.Reply(fmt.Sprintf("Records on this page: %d", len(page.Records)))
-```
-
-- `Query` accepts `SenderID`, `Keyword`, `SegmentType`, and a half-open interval `[Since, Until)`. When `page.Next` is non-nil, set `q.After = page.Next` and repeat with unchanged filters. A disabled archive returns `errcode.FailedPrecondition`.
-- `history.Get(c, c.Session(), "42")` looks up a platform message ID. Recalled records have `Deleted` set and an empty chain. Missing records return `errcode.NotFound`.
-- `history.SupportsPull(c, c.Session())` checks the instance and chat type. If supported, call `history.Pull(c, history.PullRequest{Session: c.Session()})` for [one platform page](../develop/adapter.md#history-reader). Pass `NextToken` as `Token` for the next page. Pull works with archiving off and stores results when enabled. Unsupported chats return `errcode.Unsupported`. Check for a partial page even on error.
-- `history.ClearCurrent(c)` immediately clears archived content for the current chat. Core checks who initiated the active chat call and returns `errcode.PermissionDenied` for non-admins. Tool calls can only read the current session and cannot clear it.
-
-Local `Query` results exclude recalled messages. `page.Next == nil` means you have read all matching local records. `page.Coverage.Gap` reports how many archive writes failed since startup or the last clear and when the first and last failures occurred.
-
-For platform history, use `page.NextToken` to continue `Pull`. Check `page.Coverage.Complete` to see whether the platform confirmed full coverage.
-
-## Typed RPC
-
-For example, a weather plugin provides a lookup that a todo plugin calls.
+In the example below, a weather plugin provides a lookup RPC and a todo plugin calls it.
 
 ### Declare
 
-Place the service declaration in a shared package imported by both plugins:
+Place the RPC contract in a shared package imported by both provider and caller:
 
 ```go title="alonabot-plugin-weather/api/api.go"
 package api
@@ -56,13 +36,30 @@ type QueryOut struct {
 var Query = rpc.JSON[QueryIn, QueryOut]("alonabot-plugin-weather/query")
 ```
 
-Service names use `provider-plugin-ID/service-name` format.
+Targets use the form `provider_plugin_id/service_name` (a provider registering its own method may use the local shorthand `/service_name`).
 
-- Input and output types must be package-level named, non-generic types; `alonabot build` checks this and reports the location.
-- Run `alonabot build` after changing fields. For incompatible changes, add a `SchemaVersion() uint32` method and raise the version; without it the version is 1.
-- If you already have Protobuf definitions, declare with `rpc.Proto` and use `proto.Message` input and output.
+- Input and output types must be package-level named non-generic types; `alonabot build` extracts and validates their JSON schemas.
+- For breaking field changes, implement `SchemaVersion() uint32` on the type and bump the version (defaults to `1`):
 
-### Provide
+```go
+func (QueryIn) SchemaVersion() uint32 { return 2 }
+```
+
+- When you already have Protobuf definitions, declare the method with `rpc.Proto` using concrete `proto.Message` pointer types:
+
+```go title="alonabot-plugin-weather/api/proto.go"
+package api
+
+import (
+	"github.com/AlonaBot/AlonaBot/sdk/rpc"
+	"google.golang.org/protobuf/types/known/emptypb"
+	"google.golang.org/protobuf/types/known/wrapperspb"
+)
+
+var Status = rpc.Proto[*emptypb.Empty, *wrapperspb.StringValue]("alonabot-plugin-weather/status")
+```
+
+### Provide {#provide}
 
 ```go title="alonabot-plugin-weather/plugin.go"
 package plugin
@@ -85,7 +82,9 @@ func New() *sdk.Plugin {
 }
 ```
 
-### Call
+### Call and handle missing providers
+
+When the provider is not installed or enabled, `Call` returns `errcode.Unavailable` or `errcode.NotFound`. Handle these gracefully so your plugin degrades cleanly:
 
 ```go title="alonabot-plugin-todo/plugin.go"
 package plugin
@@ -94,6 +93,7 @@ import (
 	"example.com/alonabot-plugin-weather/api"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 )
 
 func New() *sdk.Plugin {
@@ -103,6 +103,9 @@ func New() *sdk.Plugin {
 	}
 	p.Command("weather").Handle(func(c *sdk.CommandContext, args WeatherArgs) error {
 		out, err := api.Query.Call(c, api.QueryIn{City: args.City})
+		if errcode.Of(err) == errcode.Unavailable || errcode.Of(err) == errcode.NotFound {
+			return c.Reply("Weather service is unavailable.")
+		}
 		if err != nil {
 			return err
 		}
@@ -112,47 +115,171 @@ func New() *sdk.Plugin {
 }
 ```
 
-```text
-> /weather Tokyo
-Sunny in Tokyo
+Invalid input prevents the provider handler from running and returns `errcode.InvalidArgument`; invalid output returns `errcode.Internal`.
+
+### Access control and caller identity
+
+| `Access(...)` | Permitted callers |
+| --- | --- |
+| `rpc.AccessPrivate` | Core and the owning plugin only (default) |
+| `rpc.AccessAllowlist, "plugin-id", ...` | Owning plugin plus the listed plugins |
+| `rpc.AccessPublic` | Any activated plugin |
+
+The provider handler inherits the originating user (`c.User()`), chat (`c.Session()`), and chat type (`c.ChatType()`, or `message.ChatUnspecified` without an inbound event). Use `.Permission(...)` to check actor permissions and `c.Caller()` to read the calling plugin's ID:
+
+```go title="access.go"
+package plugin
+
+import (
+	"log/slog"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/permission"
+	"github.com/AlonaBot/AlonaBot/sdk/rpc"
+)
+
+type ResetIn struct {
+	Scope string `json:"scope"`
+}
+
+type ResetOut struct {
+	Cleared int `json:"cleared"`
+}
+
+var ResetCache = rpc.JSON[ResetIn, ResetOut]("/reset_cache")
+
+func registerAdminRPC(p *sdk.Plugin) {
+	p.RPC(ResetCache).
+		Access(rpc.AccessAllowlist, "alonabot-plugin-ops", "alonabot-plugin-dashboard").
+		Permission(permission.Admin).
+		Handle(func(c *sdk.RPCContext, in ResetIn) (ResetOut, error) {
+			slog.Info("cache reset requested", "caller", c.Caller(), "user", c.User(), "scope", in.Scope)
+			return ResetOut{Cleared: 12}, nil
+		})
+}
 ```
 
-When the input does not match the declaration, the provider's Handler does not run and the caller gets `INVALID_ARGUMENT` (`invalid service input`); when the output does not match, the caller gets `INTERNAL` (`invalid service output for "<service>"`).
+### Start a continuation from an RPC
 
-### Access control
+When a unary RPC needs to return an acknowledgment immediately and finish work in the background, call `c.Continue(...)` before returning `nil`. The continuation retains the trusted user and default session, so replies, tool calls, and confirmation prompts work identically:
 
-These rules apply to plugin callers.
+```go title="continue.go"
+package plugin
 
-| `Access(...)` | Callers |
-| --- | --- |
-| `rpc.AccessPrivate` | This plugin only (default) |
-| `rpc.AccessAllowlist, "plugin-ID", ...` | This plugin and listed plugins |
-| `rpc.AccessPublic` | Activated plugins |
+import (
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/rpc"
+)
 
-In the provider Handler, `c.User()` remains the original sender, so `.Permission(...)` applies normally. `c.Session()` and `c.ChatType()` preserve the original message’s session and chat type. Without an inbound event, `c.ChatType()` returns `message.ChatUnspecified`. `c.Caller()` identifies the calling plugin.
+type ReportRequest struct {
+	Topic string `json:"topic"`
+}
 
-### Handle an unavailable provider
+type ReportTicket struct {
+	Accepted bool `json:"accepted"`
+}
 
-`Call` returns an error if the weather plugin is absent or disabled. Let the todo plugin remain usable:
+var GenerateReport = rpc.JSON[ReportRequest, ReportTicket]("/generate_report")
 
-```go
-	out, err := api.Query.Call(c, api.QueryIn{City: args.City})
-	if errcode.Of(err) == errcode.Unavailable || errcode.Of(err) == errcode.NotFound {
-		return c.Reply("Weather is not available.")
-	}
+func registerAsyncReport(p *sdk.Plugin) {
+	p.RPC(GenerateReport).Access(rpc.AccessPublic).
+		Handle(func(c *sdk.RPCContext, in ReportRequest) (ReportTicket, error) {
+			if err := c.Continue(func(next *sdk.ContinuationContext) error {
+				return next.Reply("Report ready: " + in.Topic)
+			}); err != nil {
+				return ReportTicket{}, err
+			}
+			return ReportTicket{Accepted: true}, nil
+		})
+}
+```
+
+- Only unary RPCs support `c.Continue` (streaming RPCs or a second call return `errcode.FailedPrecondition`). Returning an error from the handler discards the scheduled continuation.
+- Continuations have no incoming event (`next.Event()` is `nil`). If the RPC originated from a background task without an actor or default chat, `Reply` and user confirmations are unavailable. Coordinate which side sends the final reply to avoid duplicate messages.
+
+### Streaming RPC and discovery {#streaming-rpc-and-discovery}
+
+Declare incremental output with `rpc.StreamJSON[In, Delta, Out]` and register it via `p.RPCStream`. Each `emit` waits for caller acknowledgment before advancing the sequence; return its error to stop streaming:
+
+```go title="stream.go"
+package plugin
+
+import (
+	"fmt"
+	"log/slog"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/rpc"
+)
+
+type ExportRequest struct {
+	Format string `json:"format"`
+}
+
+type ExportProgress struct {
+	Stage string `json:"stage"`
+}
+
+type ExportResult struct {
+	Lines int `json:"lines"`
+}
+
+var ExportStream = rpc.StreamJSON[ExportRequest, ExportProgress, ExportResult]("alonabot-plugin-reports/export")
+
+func registerExportProvider(p *sdk.Plugin) {
+	p.RPCStream(ExportStream).Access(rpc.AccessPublic).
+		Handle(func(c *sdk.RPCContext, req ExportRequest, emit func(ExportProgress) error) (ExportResult, error) {
+			if err := emit(ExportProgress{Stage: "collecting"}); err != nil {
+				return ExportResult{}, err
+			}
+			if err := emit(ExportProgress{Stage: "formatting"}); err != nil {
+				return ExportResult{}, err
+			}
+			return ExportResult{Lines: 42}, nil
+		})
+}
+
+func callExport(c *sdk.CommandContext) error {
+	result, err := ExportStream.Call(c, ExportRequest{Format: "csv"}, func(delta ExportProgress) error {
+		slog.Debug("export progress", "stage", delta.Stage)
+		return nil
+	})
 	if err != nil {
 		return err
 	}
-	return c.Reply(out.Summary)
+	return c.Reply(fmt.Sprintf("Exported %d lines.", result.Lines))
+}
 ```
 
-### Streaming RPC and discovery
+Call `rpc.Discover(c, rpc.Filter{...})` to find services visible to the current plugin by input/output schema ID and version. Results are sorted by `Priority`, `PluginID`, and `RouteID` without waking suspended providers:
 
-Declare incremental output with `rpc.StreamJSON[In, Delta, Out]` and register it with `p.RPCStream(stream)`. The handler receives `*sdk.RPCContext`, the input, and a `func(Delta) error` callback. Return callback errors to stop streaming. The caller passes a callback to `Call` and receives the final result and error after the stream. Use `rpc.Discover(c, rpc.Filter{...})` to find RPCs visible to the caller by Schema ID and version without waking providers.
+```go title="discover.go"
+package plugin
 
-## Broadcasts
+import (
+	"log/slog"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/rpc"
+)
+
+func listVisibleRPCs(c *sdk.CommandContext) error {
+	services, err := rpc.Discover(c, rpc.Filter{})
+	if err != nil {
+		return err
+	}
+	for _, svc := range services {
+		slog.Debug("visible service", "target", svc.Target, "priority", svc.Priority)
+	}
+	return nil
+}
+```
+
+## Broadcasts {#broadcasts}
 
 ### Declare and publish
+
+Topic names follow `publisher_plugin_id/event_name`; a plugin may only publish under its own ID:
 
 ```go title="alonabot-plugin-todo/api/api.go"
 package api
@@ -167,156 +294,69 @@ type ItemDone struct {
 var Done = pubsub.Topic[ItemDone]("alonabot-plugin-todo/done")
 ```
 
-```go title="alonabot-plugin-todo/plugin.go"
-	_, err := api.Done.Publish(c, api.ItemDone{User: c.User(), Text: text})
-```
+```go title="alonabot-plugin-todo/publish.go"
+package plugin
 
-Plugins can publish only events prefixed with their own ID.
+import (
+	"example.com/alonabot-plugin-todo/api"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+)
+
+func finishTodo(c *sdk.CommandContext, text string) error {
+	if _, err := api.Done.Publish(c, api.ItemDone{User: c.User(), Text: text}); err != nil {
+		return err
+	}
+	return c.Reply("Marked done: " + text)
+}
+```
 
 ### Subscribe
 
-In another plugin, call `register(p)` from `New()`:
+Subscribers run in registration order without a triggering chat session; use `c.SendTo` to send messages:
 
-```go
+```go title="subscribe.go"
+package plugin
+
 import (
 	"log/slog"
 
 	"example.com/alonabot-plugin-todo/api"
+
 	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/message"
 )
 
-func register(p *sdk.Plugin) {
+func registerSubscriber(p *sdk.Plugin, notifySession string) {
 	p.Subscribe(api.Done).Handle(func(c *sdk.SubscriptionContext, e api.ItemDone) error {
 		slog.Info("item done", "user", e.User)
-		return nil
+		_, err := c.SendTo(notifySession, message.Text(e.User+" finished: "+e.Text))
+		return err
 	})
 }
 ```
 
-Subscription callbacks run in registration order. Keep them short so queued work leaves room for incoming calls.
+Broadcast delivery is best-effort: events are dropped silently if a subscriber is stopped or overloaded. Use typed RPC whenever you need confirmation or a return value, and avoid slow work inside subscription callbacks.
 
-### Delivery behavior
+## Multi-plugin tests
 
-Broadcasts are dropped if a subscriber is stopped or cannot keep up. The publisher receives no delivery result. **Use RPC when you need a result.**
+Register both provider and caller in the same `plugintest` harness:
 
-Subscription Handlers have no current message session. Use `c.SendTo` to send messages.
+```go title="collab_test.go"
+package plugin_test
 
-## Register an AI tool
+import (
+	"testing"
 
-Register a tool in the weather plugin’s `New` function so [Agent](../usage/agent.md) can look up the weather in a conversation. Keep a separate `p.RPC(method)` call if other plugins need the typed RPC. Both handlers can share the same lookup function.
+	todo "example.com/alonabot-plugin-todo"
+	weather "example.com/alonabot-plugin-weather"
 
-```go
-import "github.com/AlonaBot/AlonaBot/sdk/tool"
+	"github.com/AlonaBot/AlonaBot/plugintest"
+)
 
-p.Tool("query").Description("Query the weather of a city").
-	DefaultPolicy(tool.DefaultAllow).Effect(tool.ReadOnly).Access(tool.AccessPublic).
-	Handle(func(_ *sdk.ToolContext, in api.QueryIn) (api.QueryOut, error) {
-		return api.QueryOut{Summary: "Sunny in " + in.City}, nil
-	})
-```
-
-The tool’s full name is `alonabot-plugin-weather/query` (`plugin_id/name`). `DefaultAllow` permits direct calls. Use `DefaultConfirm` for tools that write (`tool.Write`) or delete (`tool.Destructive`) data. Owners can override the default in WebUI. Use `.Access(tool.AccessAllowlist, "plugin-id")` to restrict callers, `.Permission(...)` to check user permissions, and `.Reentrant()` for controlled reentry. End each tool registration with one `Handle`. Startup reports the tool name if the handler is missing or registered twice.
-
-### AI tool visibility
-
-When Agent enables tool search, plugin tools are deferred by default. The model initially sees only `ToolSearch` and uses it to find a tool, load its full definition, and call it when needed.
-
-- `.Visible()` always shows the full tool definition up front.
-- `.Visible(check)` evaluates the current caller and session on each `tool.List` call. Only `true` shows the definition up front. If the check returns `false`, fails, or times out, or the provider is asleep, the model can still find and call the tool through `ToolSearch`.
-
-Administrators can still disable the tool through tool policy. Keep checks read-only and avoid calling `tool.List` inside them.
-
-For example, show the weather tool up front in private chats or when the caller is a bot administrator. This registration function uses `sdk`, `sdk/visible`, and `sdk/permission`:
-
-```go
-func registerWeather(p *sdk.Plugin) {
-    p.Tool("weather").Description("Query the weather of a city").
-        Visible(visible.Any(visible.Private(), visible.Has(permission.Admin))).
-        Handle(func(_ *sdk.ToolContext, in struct{ City string `json:"city"` }) (string, error) {
-            return "Sunny in " + in.City, nil
-        })
+func TestWeatherRPC(t *testing.T) {
+	h := plugintest.New(t).Plugin(weather.New()).Plugin(todo.New()).Start()
+	alice := plugintest.User{ID: "alice"}
+	h.Text(plugintest.Private(alice.ID), alice, "/weather Tokyo").RequireReply(t, "Sunny in Tokyo")
 }
-```
-
-`sdk/visible` provides `Private()` for private chats, `Group()` for group chats, `Has(p)` for a required permission, and `FromAdapterIDs(ids...)` for any matching Adapter ID. Use `Any(...)` to require at least one match or `All(...)` to require every check to pass.
-
-Write a custom `sdk.VisibilityCheck` when the condition depends on plugin state. For example, show the city lookup tool up front only when the plugin has a default city for the current Adapter:
-
-```go
-func registerCity(p *sdk.Plugin) {
-    cities := map[string]string{"telegram": "Tokyo"}
-    p.Tool("default_city").Description("Look up the default city for this adapter").
-        Visible(func(c *sdk.VisibilityContext) (bool, error) {
-            return cities[c.AdapterID()] != "", nil
-        }).
-        Handle(func(c *sdk.ToolContext, _ struct{}) (string, error) {
-            if city := cities[c.AdapterID()]; city != "" {
-                return city, nil
-            }
-            return "No default city configured.", nil
-        })
-}
-```
-
-### Call tools from a plugin
-
-Plugins can also call tools under the policy the owner set:
-
-- `tool.List(c)` — Tools available in the current session; `Effect` is the declared category
-- `tool.Invoke(c, "pluginID/tool-name", args)` — Call a tool. A deny policy returns `PERMISSION_DENIED`; when confirmation is required, the framework first posts a confirmation with Allow and Deny buttons in the current session, and a denial returns `PERMISSION_DENIED` while a timeout returns `DEADLINE_EXCEEDED`
-- `tool.Authorize(c, operation, summary, effect)` — Check the policy for a plugin operation. The default is `allow`. `confirm` shows `summary` and waits for a decision. `deny` returns `PERMISSION_DENIED`. Proceed when the call returns nil
-
-All three must run inside a Handler or its continuation. When the platform has no buttons, calls that need confirmation return `UNSUPPORTED`.
-
-Owners can set an operation to `confirm` or `deny` in WebUI tool policies. An operation policy applies independently of `tool.DefaultConfirm` on a registered Agent tool.
-
-For example, check the `todo.clear` policy from the Handler before clearing completed items. `clearCompleted` is the plugin’s own delete function. Set `todo.clear` to `confirm` in WebUI to prompt before each execution.
-
-```go
-if err := tool.Authorize(c, "todo.clear", "Clear completed to-do items", tool.Destructive); err != nil {
-    return err
-}
-return clearCompleted(c)
-```
-
-### Require interactive confirmation
-
-Use `tool.RequireConfirmation(c, operation, summary, effect)` when every execution needs a trusted interactive user's confirmation, including when policy is `allow`. Policy `deny` still rejects the operation. Run the side effect only after confirmation succeeds.
-
-## Manage components as an administrator
-
-Call `sdk/packages` from an active Handler. Core checks whether the actor who sent the original message is a Core administrator.
-
-- `packages.List(c)` — Installed components sorted by ID, including version, role, source, and enabled state
-- `packages.Install(c, "owner/repo")` — Install a component from GitHub Releases and return component information, affected items, and any error. Preserve returned results even when an error is present
-
-The install request counts as the administrator’s consent to trust the source and replace a component of the same kind. If you expose this as a chat command, show the administrator the repository and the component that may be replaced before submitting the install.
-
-For example, register `/components` in `New` so Core administrators can view component IDs and versions. This uses `sdk/packages` and Go’s standard `strings` package.
-
-```go
-p.Command("components").Permission(permission.Admin).Handle(func(c *sdk.CommandContext) error {
-    installed, err := packages.List(c)
-    if err != nil {
-        return err
-    }
-    if len(installed) == 0 {
-        return c.Reply("No installed components.")
-    }
-    lines := make([]string, 0, len(installed))
-    for _, item := range installed {
-        lines = append(lines, item.ID+" "+item.Version)
-    }
-    return c.Reply(strings.Join(lines, "\n"))
-})
-```
-
-## Testing
-
-Load both plugins in the same test:
-
-```go
-h := plugintest.New(t).Plugin(weather.New()).Plugin(todo.New()).Start()
-alice := plugintest.User{ID: "alice"}
-h.Text(plugintest.Private(alice.ID), alice, "/weather Tokyo").RequireReply(t, "Sunny in Tokyo")
 ```

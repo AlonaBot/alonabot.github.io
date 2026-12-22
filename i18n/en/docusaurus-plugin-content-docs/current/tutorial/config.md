@@ -65,7 +65,7 @@ if err := c.Config().Object("limits").Bind(&limits); err != nil {
 return c.Reply(fmt.Sprintf("Per user: %d, per chat: %d", limits.PerUser, limits.PerChat))
 ```
 
-`Object("limits")` makes field names relative to that object. `PerUser` maps to `per_user`. You can omit fields you don't use. See [struct binding](../reference/config-schema.md#bind) for tags, lists and templates. The remaining examples use the original `limit` field.
+`Object("limits")` makes field names relative to that object. `PerUser` maps to `per_user`. You can omit fields you don't use. See [struct binding](../advanced/config.md#bind) for tags, lists and templates. The remaining examples use the original `limit` field.
 
 ## Change a value
 
@@ -162,7 +162,9 @@ p.OnConfigChanged(func(ctx context.Context, change config.Change) error {
 
 `config.Change` includes `Old`, `New`, `ChangedPaths`, `PreviousRevision`, and `Revision`. Update any runtime resources from `change.New`; on error keep the old runtime state. SDK publishes the new snapshot after success. In-flight handlers keep their frozen configuration.
 
-`Bind` never retains the destination pointer. Rebind in the callback or in the next Handler. `p.Config()` reads base values; `c.Config()` includes the current [profile](../advanced/profiles.md). A saved subplugin view resolves the current base once per bind. Nested views from an earlier bind keep that snapshot.
+`Bind` never retains the destination pointer. Rebind in the callback or in the next Handler. `p.Config()` reads base values; `c.Config()` includes the current [profile](../usage/profiles.md). A saved subplugin view resolves the current base once per bind. Nested views from an earlier bind keep that snapshot.
+
+For dynamic options, custom config pages, and advanced binding, see [Advanced config & dynamic fields](../advanced/config.md).
 
 The default policy is `restart`. WebUI saves and applies edits automatically. If all fields in a submission are `hot`, Core invokes one hot callback. Mixed changes take effect together through a restart. Explicit `alonabot reload` still uses a candidate generation.
 

@@ -1,15 +1,26 @@
 ---
 title: 定时任务
-description: 按固定间隔或 cron 表达式运行，以及由用户创建的提醒。
+description: 按固定间隔或 cron 表达式运行，以及由用户创建的动态提醒任务。
 ---
 
-定时任务分两种：写在代码里的固定任务，和运行时由用户创建的任务（比如提醒）。
+定时任务分为写在代码里的固定任务，以及运行时动态创建、持久化的用户任务（如提醒）。
 
 ## 固定任务
 
-```go
-import "time"
+使用 `p.Every` 按固定间隔运行，或用 `p.Cron` 按 5 段 cron 表达式（分 时 日 月 周，默认 UTC）运行；任务名在插件内唯一：
 
+```go
+package plugin
+
+import (
+	"time"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/message"
+	"github.com/AlonaBot/AlonaBot/sdk/sqlitedb"
+)
+
+func registerJobs(p *sdk.Plugin) {
 	p.Every("cleanup", time.Hour).Handle(func(c *sdk.TaskContext) error {
 		db, err := sqlitedb.Open(c)
 		if err != nil {
@@ -18,44 +29,34 @@ import "time"
 		_, err = db.ExecContext(c, "DELETE FROM todos WHERE done = 1")
 		return err
 	})
-```
 
-每小时执行一次。第一个参数是任务的名字，在插件里不能重复。
-
-按时刻执行用 cron 表达式（分 时 日 月 周）：
-
-```go
-	p.Cron("morning", "0 9 * * *").Timezone("Asia/Shanghai").Handle(morning)
-```
-
-每天早上 9 点执行。不写 `Timezone` 时按 UTC 计算。
-
-### 定时任务里发消息
-
-定时任务不是由某条消息触发的，所以没有「当前会话」，`c.Reply` 用不了。要用 `c.SendTo` 指明发到哪里：
-
-```go
-func morning(c *sdk.TaskContext) error {
-	session := c.Config().String("notify_session")
-	_, err := c.SendTo(session, message.Text("Good morning!"))
-	return err
+	p.Cron("morning", "0 9 * * *").Timezone("Asia/Shanghai").Handle(func(c *sdk.TaskContext) error {
+		session := c.Config().String("notify_session")
+		_, err := c.SendTo(session, message.Text("Good morning!"))
+		return err
+	})
 }
 ```
 
-会话的标识可以用 `c.Session()` 在某次命令里取到并保存下来，或者做成配置项让机器人主人填。
+定时任务没有入站会话，不能调用 `c.Reply`，须用 `c.SendTo` 指定完整会话 SID。默认执行期限 15 分钟（`JOB_TIMEOUT`），上一次未完成时跳过本次，停机期间错过的触发不补跑。
 
-### 规则
+## 用户创建的动态任务
 
-- 任务的缺省执行期限是 15 分钟（`JOB_TIMEOUT`）。
-- 上一次还没跑完时，下一次会被跳过，不会同时跑两个。
-- 机器人没在运行时错过的任务不会补跑。
-
-## 用户创建的任务
-
-提醒这类功能，时间和内容由用户决定。先声明任务的参数，再注册处理函数：
+先用 `task.Task[T](name)` 声明包级具名载荷类型，再在 `New()` 中用 `p.OnTask` 注册处理函数。Core 持久化任务实例，重启后继续生效：
 
 ```go
-import "github.com/AlonaBot/AlonaBot/sdk/task"
+package plugin
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/errcode"
+	"github.com/AlonaBot/AlonaBot/sdk/message"
+	"github.com/AlonaBot/AlonaBot/sdk/task"
+)
 
 type Reminder struct {
 	Session string `json:"session"`
@@ -71,100 +72,158 @@ var remind = task.Task[Reminder]("remind")
 func New() *sdk.Plugin {
 	p := sdk.NewPlugin()
 
-	// 到时间后执行
 	p.OnTask(remind).Handle(func(c *sdk.TaskContext, r Reminder) error {
 		_, err := c.SendTo(r.Session, message.Text("Reminder: "+r.Text))
 		return err
 	})
 
-	// 用户创建提醒
+	// 10 分钟后一次性提醒
 	p.Command("remind").Handle(func(c *sdk.CommandContext, args RemindArgs) error {
-		_, err := remind.At(c, time.Now().Add(10*time.Minute), Reminder{
+		key, err := remind.At(c, time.Now().Add(10*time.Minute), Reminder{
 			Session: c.Session(),
 			Text:    args.Text,
 		})
 		if err != nil {
 			return err
 		}
-		return c.Reply("I'll remind you in 10 minutes.")
+		return c.Reply("Scheduled reminder: " + key)
+	})
+
+	// 按固定间隔重复提醒（相同 key 会覆盖旧任务）
+	p.Command("water").Handle(func(c *sdk.CommandContext) error {
+		key := "water:" + c.User()
+		_, err := remind.Every(c, time.Hour, Reminder{
+			Session: c.Session(),
+			Text:    "Drink water",
+		}, task.Key(key))
+		if err != nil {
+			return err
+		}
+		return c.Reply("Hourly reminder set: " + key)
+	})
+
+	// 按 cron 表达式每天早上 9 点提醒
+	p.Command("daily").Handle(func(c *sdk.CommandContext, args RemindArgs) error {
+		key := "daily:" + c.User()
+		_, err := remind.Cron(c, "0 9 * * *", Reminder{
+			Session: c.Session(),
+			Text:    args.Text,
+		}, task.Key(key), task.Timezone("Asia/Shanghai"))
+		if err != nil {
+			return err
+		}
+		return c.Reply("Daily reminder set: " + key)
+	})
+
+	// 列出当前已创建的提醒
+	p.Command("reminders").Handle(func(c *sdk.CommandContext) error {
+		items, err := remind.List(c)
+		if err != nil {
+			return err
+		}
+		if len(items) == 0 {
+			return c.Reply("No active reminders.")
+		}
+		lines := make([]string, 0, len(items))
+		for _, item := range items {
+			lines = append(lines, fmt.Sprintf("%s: %s", item.Key, item.Args.Text))
+		}
+		return c.Reply(strings.Join(lines, "\n"))
+	})
+
+	// 按 key 取消提醒
+	p.Command("unremind").Handle(func(c *sdk.CommandContext, key string) error {
+		err := remind.Cancel(c, key)
+		if errcode.Of(err) == errcode.NotFound {
+			return c.Reply("Reminder not found.")
+		}
+		if err != nil {
+			return err
+		}
+		return c.Reply("Cancelled: " + key)
 	})
 
 	return p
 }
 ```
 
-```text
-> /remind take a break
-I'll remind you in 10 minutes.
-```
-
-十分钟后：
-
-```text
-Reminder: take a break
-```
-
-`Reminder` 保存含账号实例的会话 SID，任务触发时用它发回原会话。Core 持久化任务，重启后仍然有效。
-
 | 方法 | 作用 |
 | --- | --- |
-| `remind.At(c, 时刻, 参数)` | 在某个时刻执行一次 |
-| `remind.Every(c, 间隔, 参数)` | 每隔一段时间执行 |
-| `remind.Cron(c, 表达式, 参数)` | 按 cron 表达式执行 |
-| `remind.List(c)` | 列出已创建的任务 |
-| `remind.Cancel(c, key)` | 取消 |
+| `remind.At(c, 时刻, 参数, opts...)` | 在指定时刻执行一次 |
+| `remind.Every(c, 间隔, 参数, opts...)` | 按固定间隔重复执行（最短 1 秒） |
+| `remind.Cron(c, 表达式, 参数, opts...)` | 按 5 段 cron 表达式执行，可加 `task.Timezone` |
+| `remind.List(c)` | 按 `Key` 顺序返回全部 `[]task.Instance[Reminder]` |
+| `remind.Cancel(c, key)` | 删除任务并取消正在运行的一轮 |
 
-三个创建方法都返回一个 `key`，是这个任务的标识，取消时要用。想自己指定标识，加 `task.Key("...")`；用同一个标识再创建一次会替换原来的任务：
-
-```go
-key := "daily:" + c.User()
-_, err := remind.Cron(c, "0 9 * * *", r, task.Key(key), task.Timezone("Asia/Shanghai"))
-```
-
-让用户自己起名字时，把用户标识拼进去，避免不同用户互相覆盖。
+省略 `task.Key(...)` 时自动生成唯一 key；用户自定义名称时把 `c.User()` 拼进 key，避免不同用户互相覆盖。
 
 ## 暂停固定任务
 
 ```go
-if err := task.Pause(c, "cleanup"); err != nil {
-	return err
+package plugin
+
+import (
+	"fmt"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/task"
+)
+
+func pauseCleanup(c *sdk.CommandContext) error {
+	if err := task.Pause(c, "cleanup"); err != nil {
+		return err
+	}
+	state, err := task.Status(c, "cleanup")
+	if err != nil {
+		return err
+	}
+	return c.Reply(fmt.Sprintf("paused=%v next=%v", state.Paused, state.NextAt))
 }
-if err := task.Resume(c, "cleanup"); err != nil {
-	return err
-}
-state, err := task.Status(c, "cleanup")  // state.Paused, state.NextAt
 ```
 
-暂停状态在重启后保留，重复暂停或恢复也会成功；暂停时 `state.NextAt` 为 nil，`state.LastAt` 是本次 Core 运行中最后一次执行的时间。没注册过的任务名返回 `NOT_FOUND`。
+恢复执行调用 `task.Resume(c, "cleanup")`。暂停状态在重启后保留；暂停期间 `state.NextAt` 为 `nil`，`state.LastAt` 记录本次 Core 运行的最近一次执行时间。未注册任务名返回 `errcode.NotFound`。
 
 ## 任务的规则
 
-- 任务的 key 最长 128 字节，包括你拼进去的用户和会话标识。
-- `task.Timezone` 只用于 `Cron`。
-- 用同一个 key 再创建会替换规则和参数，正在执行的那一轮继续执行完；`Cancel` 会删除任务，并通知正在执行的那一轮停止。
-- 插件离线、未启动或暂停期间错过的触发直接作废，不补执行；过期的一次性任务会被删除。
-- 任务函数在插件就绪后才能调用，在 `OnStart`、`OnReady` 里调用返回 `FAILED_PRECONDITION`。在 Handler 里传 `c`。
-- 任务回调没有用户和默认会话。把目标 SID 写进任务参数，载荷使用包级具名类型。
+- 任务 key 最长 128 字节（UTF-8），包含拼接的用户与会话标识。
+- `task.Timezone` 仅用于 `Cron`。
+- 用相同 key 重新创建会替换规则与载荷，进行中的那一轮会继续跑完；`Cancel` 会删除任务并请求取消进行中的执行。
+- 插件离线、未启动或暂停期间错过的触发不会补跑；过期的一次性任务会被自动清理。
+- 任务 API 须在插件就绪后调用；在 `OnStart`、`OnReady` 中调用返回 `errcode.FailedPrecondition`。
+- 任务回调没有默认会话和用户，须把目标 SID 放入包级具名载荷结构体。
 
-## 测试
+## 测试 {#测试}
 
-测试里直接触发任务。下面验证调度调用；测试业务逻辑时，将回调换成实际的清理函数，并断言清理结果。
+使用 `h.Trigger` 触发固定任务，使用 `h.TriggerTask` 触发用户创建的动态任务：
 
 ```go
-func TestCleanup(t *testing.T) {
-	p := sdk.NewPlugin()
+package plugin
+
+import (
+	"testing"
+	"time"
+
+	"github.com/AlonaBot/AlonaBot/plugintest"
+	"github.com/AlonaBot/AlonaBot/sdk"
+)
+
+func TestTasks(t *testing.T) {
+	p := New()
 	p.Every("cleanup", time.Hour).Handle(func(c *sdk.TaskContext) error { return nil })
+
 	h := plugintest.New(t).Plugin(p).Start()
-	result := h.Trigger(p, "cleanup")
-	if len(result.Outcomes) != 1 {
-		t.Fatalf("got %d outcomes, want 1", len(result.Outcomes))
+	alice := plugintest.User{ID: "alice"}
+	chat := plugintest.Private(alice.ID)
+
+	// 1. 触发固定任务
+	fixed := h.Trigger(p, "cleanup")
+	if len(fixed.Outcomes) != 1 || fixed.Outcomes[0].Err != nil {
+		t.Fatalf("fixed task failed: %+v", fixed.Outcomes)
 	}
-	for _, o := range result.Outcomes {
-		if o.Err != nil {
-			t.Fatal(o.Err)
-		}
-	}
+
+	// 2. 通过命令创建动态任务，再按 taskName 和 key 立即触发
+	h.Text(chat, alice, "/water").RequireReply(t, "Hourly reminder set: water:plugintest:alice")
+	dynamic := h.TriggerTask(p, "remind", "water:plugintest:alice")
+	dynamic.RequireReply(t, "Reminder: Drink water")
 }
 ```
-
-用户创建的任务用 `h.TriggerTask(p, "remind", key)`，`key` 是创建时返回的标识。

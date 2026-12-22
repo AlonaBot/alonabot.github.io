@@ -3,20 +3,39 @@ title: Quick start
 description: Install the CLI, create a plugin, and chat with it in the terminal.
 ---
 
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
 Create a plugin that replies to `/hello` and talk to it in the terminal.
 
 Use AlonaBot `v0.6.0` for both the CLI and component SDK. See [Installation](usage/install.md) for deployment.
 
 ## 1. Install the CLI
 
-Install [Go](https://go.dev/dl/) 1.27.1 or later and add the Go binary directory to `PATH` (by default, `$(go env GOPATH)/bin`).
+Install [Go](https://go.dev/dl/) 1.27.1 or later, run `go env GOPATH` to find your Go workspace, and add `<GOPATH>/bin` to `PATH`.
 
 ```sh
-core_module=github.com/AlonaBot/AlonaBot
-go install "$core_module/cmd/alonabot@v0.6.0"
+go install github.com/AlonaBot/AlonaBot/cmd/alonabot@v0.6.0
 ```
 
-Run `go version -m "$(command -v alonabot)"` to check the binary’s module version. The `mod` line should show `v0.6.0`.
+Check the installed binary’s module version; the `mod` line should show `v0.6.0`:
+
+<Tabs groupId="shell">
+<TabItem value="unix" label="Linux / macOS">
+
+```sh
+go version -m "$(command -v alonabot)"
+```
+
+</TabItem>
+<TabItem value="powershell" label="Windows (PowerShell)">
+
+```powershell
+go version -m (Get-Command alonabot).Source
+```
+
+</TabItem>
+</Tabs>
 
 ## 2. Create a plugin
 

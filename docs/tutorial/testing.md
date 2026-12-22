@@ -138,7 +138,14 @@ func TestAdminOnly(t *testing.T) {
 | 两个插件互相调用 | 多写几个 `Plugin(...)` |
 | 平台不支持某功能时 | `Capabilities("message.send")` 只保留列出的能力 |
 
-`h.Text` 等调用会等到这次处理结束，同一个测试里按顺序调用；需要并行注入时用 `h.Submit`。模拟平台返回、多个账号、可推进的时钟等用法见[测试进阶](../advanced/testing.md)。
+例如，只保留 `message.send` 验证不支持 Markdown 时的降级逻辑：
+
+```go
+h := plugintest.New(t).Plugin(p).Capabilities("message.send").Start()
+h.Text(plugintest.Private("alice"), plugintest.User{ID: "alice"}, "/md").RequireReply(t, "Hello")
+```
+
+`h.Text` 等调用会等到这次处理结束，同一个测试里按顺序调用；需要并行注入时用 `h.Submit`。模拟平台返回、检查 Adapter 调用、多账号、可推进时钟等用法见[测试进阶](../advanced/testing.md)。
 
 ## 真实平台联调
 

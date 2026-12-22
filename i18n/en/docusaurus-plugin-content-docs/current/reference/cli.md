@@ -1,222 +1,267 @@
 ---
 title: CLI reference
-description: alonabot subcommands and options.
+description: All alonabot subcommands, flags, and runnable examples.
 ---
 
-Use `alonabot --version` for version and build date, and `<subcommand> --help` for options.
+Run `alonabot --version` for version and build date, and `<subcommand> --help` for full flag details.
 
 ## Development
 
 ### alonabot init
 
-```sh
-alonabot init [directory]
-```
+Create a component project in an empty directory (defaults to the current directory).
 
-Create a component project in an empty directory; defaults to the current directory.
+```sh
+alonabot init my-plugin
+alonabot init my-adapter --role adapter --adapter-id demo --module github.com/acme/my-adapter
+```
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `--role` | `plugin` | `plugin`, `adapter`, `agent`, or `webui` |
+| `--role` | `plugin` | Component role: `plugin`, `adapter`, `agent`, or `webui` |
 | `--id` | Directory name | Component ID |
-| `--adapter-id` | Component ID | Adapter platform identifier |
-| `--module` | Directory name | Go module path; reuses an existing module |
+| `--adapter-id` | Component ID | Platform identifier (Adapters only) |
+| `--module` | Directory name | Go module path; reuses an existing `go.mod` when inside a module |
 
-Inside an existing Go module, the CLI reuses its `go.mod`. When creating a new module, a CLI installed from a tag writes its own version as the SDK requirement and runs `go mod tidy`. A CLI built from an untagged checkout leaves SDK version selection to you. See [Quick start](../quick-start.md) for the tagged installation.
+A CLI installed from a version tag writes its own version as the SDK dependency and runs `go mod tidy`. A CLI built from an untagged checkout prompts you to choose an SDK version; see [Quick start](../quick-start.md).
 
 ### alonabot run
 
-```sh
-alonabot run [directories...]
-```
+Start Core and compile/hot-reload any supplied component directories (or the current directory if it is a component project). Bare `alonabot` is equivalent.
 
-Start Core and compile and run supplied component directories. With no arguments, run the current component project if present. `alonabot` without a subcommand is equivalent.
+```sh
+# Hot-reload the current project with terminal chat and a custom poll interval
+alonabot run . --data-dir ./dev-data --log-level debug --args DEV_RELOAD_POLL=1s
+
+# Run Core headless against a production data directory
+alonabot run --data-dir ./data --console=false
+```
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `--data-dir` | `data` | Data directory; one Core per directory |
-| `--console` | Automatic | Terminal chat opens in a terminal when no platform accounts exist. Force with `--console`, disable with `--console=false` |
-| `--reload` | Enabled for development directories | Recompile and restart changed components; disable with `--reload=false` |
-| `--listen` | Configuration value | Listen address for this run |
+| `--data-dir` | `data` | Data directory; only one Core may run per directory |
+| `--console` | Auto | Terminal chat; opens in a TTY when no accounts are configured (`--console` / `--console=false`) |
+| `--reload` | On for dev dirs | Recompile and restart changed components (`--reload=false` to disable) |
+| `--listen` | Config value | Listen address override for this run |
 | `--log-level` | `info` | Console log level; terminal chat defaults to `warn` and above |
 | `--log-format` | `text` | `text` or `json` |
-| `--stdio` | Disabled | Use stdin/stdout for development component communication |
+| `--stdio` | Off | Use stdin/stdout transport for all separate-process components |
+| `--args` | Empty | Override internal tuning values, e.g. `--args DEV_RELOAD_POLL=1s` |
 
-In terminal chat:
-
-| Input | Result |
-| --- | --- |
-| Text | Send a private message as bot administrator `console:local` |
-| `#number` | Click the numbered button on the latest message |
-
-During development runs:
-
-- Reload checks every 500 milliseconds for changes in source, `//go:embed` assets, `go.mod`, `go.sum`, `plugin.yaml`, configuration Schemas and `i18n/`, skipping the data directory, `vendor`, `testdata` and directories starting with `.` or `_`. Change the interval with `--args DEV_RELOAD_POLL=1s`.
-- A failed build keeps the old version running; changing only a component's `config.json` restarts just that component, and changing one platform account's settings restarts just that account.
-- Component configuration lives in `plugins/<component ID>/config.json` under the data directory, and the database is `dev.sqlite` beside it; both persist across restarts.
-- A `role: webui` project serves its `assets` directory directly, so changes appear on browser refresh without rebuilding.
-- `--stdio` applies to every separate-process component in this run, including installed ones.
+In terminal chat, type text to message the bot as admin `console:local`, or `#<number>` to click a numbered button on the latest message. Hot reload polls source files, `//go:embed` assets, `go.mod`, `go.sum`, `plugin.yaml`, config schemas, and `i18n/` every 500 ms (skipping the data dir, `vendor`, `testdata`, and `.`/`_` directories), keeping the previous binary running if compilation fails. `role: webui` serves `assets/` directly on browser refresh.
 
 ### alonabot check
 
-```sh
-alonabot check [directory]
-```
+Validate `plugin.yaml`, config schemas, translations, and Handlers without generating files.
 
-Validate metadata, configuration declarations, translations, and Handlers without generating files.
+```sh
+alonabot check ./my-plugin
+```
 
 ### alonabot build
 
+Build a component or library-mode app using the CLI matching your SDK version.
+
 ```sh
-alonabot build [directory]
+alonabot build .
+alonabot build . --goos linux --goarch amd64 --out ./dist
 ```
-
-Use the CLI that matches the project's SDK.
-
-- With `plugin.yaml` in the target directory, the CLI generates the component entry point and resources, then builds into the project's `bin/` directory.
-- Otherwise, it identifies a `main` package that directly imports `embedded` as a library-mode app, scans dependencies containing `plugin.yaml`, and writes `bin/<directory-name>`. Ordinary `go build` also works. See [Embedding and standalone operation](../tutorial/embedded.md).
 
 | Option | Meaning |
 | --- | --- |
-| `--out` | Output directory |
-| `--goos`, `--goarch` | Target system and architecture; defaults to host |
+| `--out` | Output directory (default: `<project>/bin`) |
+| `--goos`, `--goarch` | Target OS and architecture (default: host) |
 | `--tags` | Comma-separated Go build tags |
+
+Directories containing `plugin.yaml` generate component entrypoints into `bin/`; otherwise a `main` package importing `embedded` is built as a library-mode app (see [Embedding and standalone operation](../tutorial/embedded.md)).
 
 ### alonabot test
 
+Compile the component and run a real offline handshake, preparation, registration, activation, and shutdown inside a fresh temporary data directory, exiting non-zero on failure. Use `go test` for message and lifecycle tests; see [Testing](../tutorial/testing.md).
+
 ```sh
-alonabot test [directory]
+alonabot test ./my-plugin
 ```
-
-Compile and run offline preparation checks. Use `go test` for message and lifecycle validation; see [Testing](../tutorial/testing.md).
-
-It performs a real handshake, preparation, registration, activation and stop in a fresh temporary data directory and reports registered commands; any failed step exits non-zero.
 
 ### alonabot pack
 
-```sh
-alonabot pack [directory]
-```
+Build platform release archives; see [Packaging and publishing](../advanced/publish.md).
 
-Produce platform archives; see [Packaging and publishing](../advanced/publish.md).
+```sh
+alonabot pack . --target linux/amd64 --target darwin/arm64 --out ./dist
+```
 
 | Option | Meaning |
 | --- | --- |
-| `--target` | Target such as `linux/amd64`; repeatable; defaults to host |
+| `--target` | Target `os/arch` (repeatable; defaults to host) |
 | `--out` | Output directory |
 | `--tags` | Go build tags |
 
-Archives are named `<component ID>-<version>-<os>-<arch>.tar.gz`; a static-only WebUI produces one `<component ID>-<version>-any.tar.gz`.
+Archives are named `<component-ID>-<version>-<os>-<arch>.tar.gz`; static-only WebUIs produce `<component-ID>-<version>-any.tar.gz`.
 
 ## Management
 
-Run these commands on the host or in the container running Core. Use `--data-dir` to select the directory containing `core_config.json` and `admin_token`. The CLI uses the saved `base_url` for the request Host and connects to the saved `listen` address by default. To set a connection address explicitly, pass a loopback URL to `--admin-url`. For embedded use, see [Enable WebUI](../tutorial/embedded.md#enable-webui).
+Run on the host or inside the container running Core. `--data-dir` selects the directory holding `core_config.json` and `admin_token` (default `data`). The CLI sends `base_url` as the `Host` header and connects to `listen` by default; pass a loopback URL to `--admin-url` to override.
 
 ### Components
+
+```sh
+alonabot list
+alonabot install --source AlonaBot/alonabot-webui --yes
+alonabot enable alonabot-webui-admin
+alonabot pin alonabot-plugin-todo 1.2.0
+alonabot update alonabot-plugin-todo --yes
+alonabot rollback alonabot-plugin-todo <generation-id> --yes
+```
 
 | Command | Action |
 | --- | --- |
 | `alonabot list` | List installed components |
-| `alonabot install <file-or-component-ID>` | Install a local archive or component from `packages/` beside the executable |
-| `alonabot install --source <owner/repo>` | Install from GitHub Releases |
+| `alonabot install <file-or-component-ID>` | Install a local archive or a component from `packages/` beside the binary |
+| `alonabot install --source <owner/repo>` | Install from GitHub Releases (supports `--github-api-base`, `--github-download-prefix`) |
 | `alonabot enable <ID>`, `disable <ID>` | Enable or disable |
-| `alonabot restart <ID>` | Restart |
-| `alonabot reload <ID>` | Apply changed configuration |
-| `alonabot update <ID>` | Update to latest |
-| `alonabot rollback <ID> <generation-ID>` | Restore executable, configuration, and database |
-| `alonabot pin <ID> <version>` | Pin version for subsequent updates |
+| `alonabot restart <ID>`, `reload <ID>` | Restart process / apply modified configuration |
+| `alonabot update <ID>` | Update to the latest release |
+| `alonabot rollback <ID> <generation-ID>` | Restore binary, configuration, and managed database |
+| `alonabot pin <ID> [version]` | Pin an exact SemVer version; omit version to unpin |
 | `alonabot uninstall <ID>` | Uninstall |
 
-| Option | Commands | Meaning |
-| --- | --- | --- |
-| `--yes` | `install`, `disable`, `uninstall`, `update`, `rollback` | Execute; otherwise preview affected resources |
-| `--replace` | `install` | Replace the installed Agent or WebUI |
-| `--purge-data` | `uninstall` | Delete data too |
-| `--purge` | `uninstall` | Delete data and configuration |
+Common flags: `--yes` (execute rather than preview affected objects), `--replace` (`install` replacement for Agent/WebUI), `--purge-data` (uninstall and remove data), `--purge` (uninstall and remove data and config).
+
+### Sleep policy
+
+Inspect or update idle sleep policies at runtime (see [Save memory](../usage/settings.md#save-memory)):
+
+```sh
+alonabot sleep-policy
+alonabot sleep-policy alonabot-plugin-todo
+alonabot sleep-policy alonabot-plugin-todo never
+alonabot sleep-policy alonabot-plugin-todo 30m
+alonabot sleep-policy alonabot-plugin-todo auto
+```
+
+| Command | Action |
+| --- | --- |
+| `alonabot sleep-policy` | Show global sleep settings plus every plugin/Agent policy and runtime state |
+| `alonabot sleep-policy <ID>` | Inspect a single component's policy and runtime state |
+| `alonabot sleep-policy <ID> never` | Keep the component resident permanently |
+| `alonabot sleep-policy <ID> <duration>` | Set a custom idle timeout (for example `30m`) |
+| `alonabot sleep-policy <ID> auto` | Clear override and return to automatic admission |
 
 ### Bot administrators
 
+```sh
+alonabot admin list
+alonabot admin add telegram:123456789
+alonabot admin remove telegram:123456789
+```
+
 | Command | Action |
 | --- | --- |
-| `alonabot admin list` | List |
-| `alonabot admin add <platform:user-ID>` | Add |
-| `alonabot admin remove <platform:user-ID>` | Remove |
+| `alonabot admin list` | List bot administrators |
+| `alonabot admin add <platform:user-ID>` | Add an administrator |
+| `alonabot admin remove <platform:user-ID>` | Remove an administrator |
 
 ### Platform accounts
 
+```sh
+alonabot adapter instance list
+alonabot adapter instance create alonabot-adapter-telegram main --config tg.json
+alonabot adapter instance stop main
+alonabot adapter instance start main
+alonabot adapter actions main
+alonabot adapter call main get_me --params "{}"
+alonabot adapter call get_chat --to "main:group:-100123456" --params-file params.json
+```
+
 | Command | Action |
 | --- | --- |
-| `alonabot adapter instance create <component-ID> <account> [--config file]` | Add account |
-| `alonabot adapter instance start <account>`, `stop <account>` | Start or stop |
-| `alonabot adapter instance delete <account>` | Delete |
-| `alonabot adapter instance list` | List accounts and status |
-| `alonabot adapter actions <account> [operation]` | Query live operations and input schemas |
-| `alonabot adapter call <account> <operation> --params '{}'` | Call an account operation |
-| `alonabot adapter call <operation> --to <SID> --params '{}'` | Call a chat operation |
+| `alonabot adapter instance create <component-ID> <account> [--config file]` | Create an account |
+| `alonabot adapter instance start <account>`, `stop <account>`, `delete <account>` | Start, stop, or delete |
+| `alonabot adapter instance list` | List accounts and runtime states |
+| `alonabot adapter actions <account> [operation]` | Discover live operations and input schemas |
+| `alonabot adapter call <account> <operation> [--params JSON \| --params-file file]` | Invoke an account-scoped operation |
+| `alonabot adapter call <operation> --to "<SID>" [--params JSON \| --params-file file]` | Invoke a conversation-scoped operation |
 
 ### Profiles
 
-See [Session-specific configuration](../advanced/profiles.md).
+See [Profiles](../usage/profiles.md).
+
+```sh
+alonabot profile list
+alonabot profile create work --from default
+alonabot profile rename <ID> office
+alonabot profile set <ID> alonabot-plugin-todo limit 50
+alonabot profile unset <ID> alonabot-plugin-todo limit
+alonabot profile assign <ID> "main:group:-100123456"
+alonabot profile unassign "main:group:-100123456"
+alonabot profile delete <ID>
+```
 
 | Command | Action |
 | --- | --- |
-| `alonabot profile list` | List |
-| `alonabot profile create <name> [--from ID]` | Create, optionally copying an existing profile |
-| `alonabot profile rename <ID> <name>` | Rename |
-| `alonabot profile delete <ID>` | Delete |
-| `alonabot profile assign <ID> <instance-or-SID>` | Assign a profile to an account or session |
+| `alonabot profile list` | List profiles and session counts |
+| `alonabot profile create <name> [--from ID]` | Create a profile, optionally copying an existing one |
+| `alonabot profile rename <ID> <name>` | Rename a profile |
+| `alonabot profile delete <ID>` | Delete a profile |
+| `alonabot profile assign <ID> <instance-or-SID>` | Assign to an instance or conversation |
 | `alonabot profile unassign <instance-or-SID>` | Remove an assignment |
-| `alonabot profile set <ID> <plugin-ID> <field> <JSON-value>` | Set override |
-| `alonabot profile unset <ID> <plugin-ID> <field>` | Restore base value |
+| `alonabot profile set <ID> <plugin-ID> <field> <JSON-value>` | Set a field override |
+| `alonabot profile unset <ID> <plugin-ID> <field>` | Remove an override and restore base value |
 
 ### Logs
 
+```sh
+alonabot logs --follow
+alonabot logs --source alonabot-plugin-todo --level warn
+alonabot logs --date 2026-11-18 --trace 01234567
+alonabot log-level
+alonabot log-level alonabot-plugin-todo debug
+alonabot log-level global info
+```
+
 | Command | Action |
 | --- | --- |
-| `alonabot logs` | Show recent logs |
-| `alonabot log-level` | List component log levels |
-| `alonabot log-level <ID> <level>` | Set level; `global` selects the global level |
-
-`logs` options:
-
-| Option | Meaning |
-| --- | --- |
-| `--follow` | Follow new entries |
-| `--source` | Filter by component |
-| `--level` | Include this severity and above |
-| `--date` | Select a date, such as `2026-11-18` |
-| `--trace` | Filter by call trace |
+| `alonabot logs` | Read recent, historical, or live logs (`--follow`, `--source`, `--level`, `--date YYYY-MM-DD`, `--trace`) |
+| `alonabot log-level [ID] [level]` | Inspect or update log levels; use `global` for Core's global level |
 
 ## Maintenance
 
 ### alonabot admin-token
 
+Manage the persisted token file `<data-dir>/admin_token` (`init` and `reset` require Core to be stopped):
+
+```sh
+alonabot admin-token init --data-dir ./data
+alonabot admin-token show --data-dir ./data
+alonabot admin-token reset --data-dir ./data
+```
+
 | Command | Action |
 | --- | --- |
-| `alonabot admin-token show` | Read persisted token |
-| `alonabot admin-token init` | Generate before starting Core |
-| `alonabot admin-token reset` | Regenerate and invalidate the old token; stop Core first |
-
-All require `--data-dir`.
+| `alonabot admin-token show` | Read the persisted admin token (safe while Core is running) |
+| `alonabot admin-token init [--if-missing]` | Generate a token before starting Core |
+| `alonabot admin-token reset` | Regenerate token and invalidate previous sessions |
 
 ### alonabot diagnose
 
-```sh
-alonabot diagnose --data-dir <data-directory> -o diagnose.zip
-```
+Export diagnostics (also works when Core is stopped):
 
-Export diagnostics.
+```sh
+alonabot diagnose --data-dir ./data --since 48h -o diagnose.zip
+```
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `--since` | `24h` | Log time range |
-| `--no-logs`, `--no-settings`, `--no-components` | | Exclude the corresponding content |
-| `--no-redact` | | Include plaintext secrets |
+| `--since` | `24h` | Log window to include |
+| `--no-logs`, `--no-settings`, `--no-components` | | Exclude the respective section |
+| `--no-redact` | | Include plaintext secrets in the archive |
 
 ### alonabot tune list
 
-List internal tuning values, including deadlines and limits. Change them with `--args` when needed:
+List internal tuning parameters (timeouts and limits) and override them via `alonabot run --args`:
 
 ```sh
+alonabot tune list
 alonabot run --args REQUEST_TIMEOUT=60s
 ```

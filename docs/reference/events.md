@@ -19,7 +19,23 @@ description: 标准事件、权限名，以及用户、会话、消息标识的�
 | `event.CommandMenuReady` | `bot.command_menu_ready` | 账号的命令菜单可写入 | `*message.CommandMenuReadyPayload` |
 | `event.CommandInvoked` | `command.invoked` | 记录命令调用结果，包含被策略拒绝的调用 | `*message.CommandInvokedPayload` |
 
-`CommandInvokedPayload` 包含插件 ID（`PluginID`）、路由 ID（`RouteID`）、命令名（`CommandName`）、结果（`Result`）和 Handler 调用耗时（`DurationMS`，毫秒）。Handler 执行前遭策略拒绝时，`DurationMS` 为 0。Handler 返回 `PERMISSION_DENIED` 时，结果也是 `denied`，耗时按实际调用记录。载荷不包含命令参数或聊天正文。
+`CommandInvokedPayload` 包含插件 ID（`PluginID`）、路由 ID（`RouteID`）、命令名（`CommandName`）、结果（`Result`：`message.CommandOK`、`message.CommandError` 或 `message.CommandDenied`）和 Handler 调用耗时（`DurationMS`，毫秒）。Handler 执行前遭策略拒绝时，`DurationMS` 为 `0`；Handler 返回 `PERMISSION_DENIED` 时结果同样为 `message.CommandDenied`，耗时按实际调用记录。载荷不包含命令参数或聊天正文。
+
+```go
+p.On(event.CommandInvoked).ID("command.audit").
+	Handle(func(c *sdk.EventContext, e *message.CommandInvokedPayload) error {
+		slog.Info("command invoked",
+			"plugin", e.PluginID,
+			"route", e.RouteID,
+			"command", e.CommandName,
+			"result", e.Result,
+			"duration_ms", e.DurationMS,
+			"user", c.User(),
+			"session", c.Session(),
+		)
+		return nil
+	})
+```
 
 会话事件用 `On` 登记，新消息可用 `OnMessage`。账号事件用 `OnAccount`，签发的按钮动作用 `OnButton`。用法见[文本匹配与事件](../advanced/matching.md)。平台专属事件见 [Telegram SDK](../platforms/telegram-sdk.md) 与 [OneBot 11 SDK](../platforms/onebot11-sdk.md)。
 
@@ -42,18 +58,23 @@ type CreatedPayload struct {
 | 方法 | 返回 |
 | --- | --- |
 | `c.User()` | 触发这次调用的用户。没有用户时（定时任务）是 `""` |
-| `c.Session()` | 所在的会话。没有时是 `""` |
-| `c.Instance()` | 收到消息的机器人账号的名字 |
+| `c.Session()` | 当前默认聊天会话的 SID（如 `main:group:-100123456`）；没有会话时是 `""` |
+| `c.Instance()` | 收到消息或继承的默认 Adapter 实例名；没有目标时是 `""` |
+| `c.AdapterID()` | 收到消息或继承的默认 Adapter 平台标识（如 `telegram`）；没有目标时是 `""` |
+| `c.Caller()` | 直接调用方插件 ID（服务、Hook、可见性、可用性与工具回调可用）；Core 直接调用时是 `""` |
 | `c.Text()` | 消息里的文字 |
 | `c.Event()` | 完整的事件 |
+| `c.GetSegments[T]()` | 按原始顺序复制当前消息中匹配类型 `T` 的片段（按需向平台读取未展开的引用或合并转发） |
+| `c.GetMessageFormats(sid)` | 查询目标聊天 SID 可接收的消息格式、平台扩展与组合规则 |
 | `c.ChatType()`、`c.IsPrivate()`、`c.IsGroup()` | 当前事件或 RPC 调用继承的会话类型。没有真实入站事件时为 `message.ChatUnspecified` |
 | `c.Has(权限)` | 用户有没有这个权限 |
 | `c.Config()` | 配置 |
 | `c.T(键, ...)` | 取当前用户语言的文字 |
-| `c.Match()` | 在 `RegexContext` 中读取完整匹配与捕获组 |
+| `c.Match()` | 在 `RegexContext` 或 `RuleContext` 中读取完整匹配与捕获组 |
 | `c.Reply(...)`、`c.Send(...)`、`c.SendTo(...)` | 发消息 |
 | `c.Edit(...)`、`c.Delete(...)` | 编辑、撤回 |
 | `c.Stream(...)` | 流式输出 |
+| `c.Continue(fn)` | 在当前事件或一元 RPC Handler 成功返回后启动独立延续回调 |
 | `c.Wait(时长)` | 在 `ContinuationContext` 中等待用户的下一条消息 |
 | `c.StopPropagation()` | 不让后面的 Handler 处理这条消息 |
 
@@ -83,7 +104,31 @@ type CreatedPayload struct {
 | 会话里的话题 | `实例:类型:会话ID#话题ID` | `main:group:-100123456#42` | `c.Session()` | `message.SID("main", message.ChatGroup, "-100123456", "42")` |
 | 消息 | `会话/消息ID` | `main:group:-100123456/789` | `sent.Ref()`、`c.Event().Ref()` | `message.Ref(sid, id)` |
 
-需要拆开时用 `message.ParseUID`、`message.ParseSID`、`message.ParseRef`。ID 里有特殊字符时这些函数会处理转义，所以不要自己用字符串拼接或切分。
+需要拆开时用 `message.ParseUID`、`message.ParseSID`、`message.ParseRef`。ID 里有特殊字符时这些函数会处理转义，不要自己用字符串拼接或切分（格式非法时返回 `errcode.InvalidArgument`）：
+
+```go
+// 构造与解析用户标识
+uid := message.UID("telegram", "123456789")
+adapterID, externalUserID, err := message.ParseUID(uid)
+if err != nil {
+	return err
+}
+
+// 构造与解析会话标识（带话题）
+sid := message.SID("main", message.ChatGroup, "-100123456", "42")
+instance, chatType, chatID, topicID, err := message.ParseSID(sid)
+if err != nil {
+	return err
+}
+
+// 构造与解析消息标识
+ref := message.Ref(sid, "789")
+parsedSID, platformMsgID, err := message.ParseRef(ref)
+if err != nil {
+	return err
+}
+_, _, _, _, _, _, _, _ = adapterID, externalUserID, instance, chatType, chatID, topicID, parsedSID, platformMsgID
+```
 
 ## 消息内容
 

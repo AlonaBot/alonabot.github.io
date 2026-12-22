@@ -3,6 +3,9 @@ title: 在平台上联调插件
 description: 把开发中的插件接到真实的 Telegram 机器人上。
 ---
 
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
 用已配置的 Telegram 账号运行待办插件，验证真实消息并继续热开发。
 
 从自己的 Go 程序启动 Core 来联调平台，见[嵌入与独立运行](../tutorial/embedded.md)。
@@ -11,7 +14,7 @@ description: 把开发中的插件接到真实的 Telegram 机器人上。
 
 准备 [CLI](../quick-start.md) 与 Go 1.27.1，编译并运行插件。
 
-继续在待办插件工程目录操作，沿用该工程的 `./data`。在同级目录准备 Telegram Adapter `v0.5.0` 的源码。自己的待办插件使用 SDK `v0.6.0`。
+继续在待办插件工程目录操作，沿用该工程的 `./data`。在同级目录准备与 Core `v0.6.0` 配套（支持组件协议 3）的 Telegram Adapter `v0.6.0` 源码，待办插件同样使用 SDK `v0.6.0`。
 
 ## 1. 申请机器人
 
@@ -38,10 +41,24 @@ Core 的设置在 `data/core_config.json`，运行过一次 `alonabot run` 就�
 
 ## 3. 运行
 
-```fish
-set -gx TELEGRAM_BOT_TOKEN '123456:ABC-DEF...'
+<Tabs groupId="shell">
+<TabItem value="unix" label="Linux / macOS">
+
+```sh
+export TELEGRAM_BOT_TOKEN="123456:ABC-DEF..."
 alonabot run . ../alonabot-adapter-telegram
 ```
+
+</TabItem>
+<TabItem value="powershell" label="Windows (PowerShell)">
+
+```powershell
+$env:TELEGRAM_BOT_TOKEN = "123456:ABC-DEF..."
+alonabot run . ../alonabot-adapter-telegram
+```
+
+</TabItem>
+</Tabs>
 
 CLI 编译并加载指定的 Telegram Adapter，按设置启动账号。设置了平台账号后，终端对话默认关闭。
 
@@ -89,6 +106,49 @@ telegram:123456789
 ```sh
 alonabot run . ../alonabot-adapter-telegram --console
 ```
+
+## 用第三方 Adapter 联调插件
+
+通过源码仓库安装第三方 Adapter，确认来源后执行安装。假设热开发的插件在 `./my-plugin`，先在终端一启动开发用 Core：
+
+```sh
+alonabot run ./my-plugin --data-dir ./qq-dev-data --log-level debug
+```
+
+在同一工作目录打开终端二，设置本次启动生成的管理 token，安装 Adapter 并创建账号（替换成实际仓库地址、组件 ID 与账号配置文件）：
+
+<Tabs groupId="shell">
+<TabItem value="unix" label="Linux / macOS">
+
+```sh
+export ALONABOT_ADMIN_TOKEN="这次启动的管理 token"
+
+# 先查看首次信任提示，再确认安装
+alonabot install --source author/alonabot-adapter-qq --data-dir ./qq-dev-data
+alonabot install --source author/alonabot-adapter-qq --data-dir ./qq-dev-data --yes
+
+# 创建账号时自动绑定组件、启用 Adapter 并启动账号
+alonabot adapter instance create alonabot-adapter-qq qq-main --config ./qq-account.json --data-dir ./qq-dev-data
+```
+
+</TabItem>
+<TabItem value="powershell" label="Windows (PowerShell)">
+
+```powershell
+$env:ALONABOT_ADMIN_TOKEN = "这次启动的管理 token"
+
+# 先查看首次信任提示，再确认安装
+alonabot install --source author/alonabot-adapter-qq --data-dir ./qq-dev-data
+alonabot install --source author/alonabot-adapter-qq --data-dir ./qq-dev-data --yes
+
+# 创建账号时自动绑定组件、启用 Adapter 并启动账号
+alonabot adapter instance create alonabot-adapter-qq qq-main --config ./qq-account.json --data-dir ./qq-dev-data
+```
+
+</TabItem>
+</Tabs>
+
+保存 `./my-plugin` 中的代码会自动重新编译并重启；已安装的 Adapter 沿用安装版本。热开发 Adapter 本身见[从第三方源码调试](../develop/adapter.md#从第三方源码调试)。
 
 ## 不同平台的差别
 

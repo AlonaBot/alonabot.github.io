@@ -59,13 +59,29 @@ The SDK provides the first parameter, `*sdk.CommandContext`, with the current us
 | `*message.ImageSegment` | An image segment |
 | `message.Chain` | The remaining message chain, including text and images |
 
-For example, `number int` binds the number after the command to `number`:
+For example, `number int` binds a number, while `sdk.UserID` and `*message.ImageSegment` bind a mention and an attached image:
 
 ```go
+package plugin
+
+import (
+	"fmt"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/message"
+)
+
+func registerParamCommands(todo *sdk.CommandGroup) {
 	todo.Command("done").Description("Mark an item as done").
 		Handle(func(c *sdk.CommandContext, number int) error {
 			return c.Reply(fmt.Sprintf("Item %d done.", number))
 		})
+
+	todo.Command("assign").Description("Assign a task with an attached photo").
+		Handle(func(c *sdk.CommandContext, target sdk.UserID, photo *message.ImageSegment) error {
+			return c.Reply(fmt.Sprintf("Assigned to %s (caption: %s)", target, photo.Caption))
+		})
+}
 ```
 
 ```text
@@ -83,21 +99,26 @@ A struct groups argument declarations into fields. This suits commands with many
 
 ```go
 type ListArgs struct {
-	Page int `arg:"page" default:"1"`
+	Page  int  `arg:"page" default:"1"`
+	Limit *int `arg:"limit"` // nil when omitted
 }
 
 func list(c *sdk.CommandContext, args ListArgs) error {
-	return c.Reply(fmt.Sprintf("Page %d", args.Page))
+	limit := 20
+	if args.Limit != nil {
+		limit = *args.Limit
+	}
+	return c.Reply(fmt.Sprintf("Page %d (limit %d)", args.Page, limit))
 }
 ```
 
-Register `todo.Command("list").Handle(list)` in `New`. `Page` is an `int`; `arg:"page"` sets its name in command usage, and `default:"1"` supplies the value when omitted:
+Register `todo.Command("list").Handle(list)` in `New`. `Page` uses `default:"1"` when omitted, while the pointer `*int` distinguishes an omitted `Limit` from zero:
 
 ```text
 > /todo list
-Page 1
-> /todo list 3
-Page 3
+Page 1 (limit 20)
+> /todo list 3 50
+Page 3 (limit 50)
 ```
 
 | Field declaration | Binding |
@@ -166,15 +187,24 @@ Menus include only single-word root commands marked with `.Menu()`, filtered for
 Among the official adapters, Telegram supports per-chat menus. Set `auto_sync_commands` to `false` on the Telegram account. When the plugin receives `event.CommandMenuReady` for a chat, it writes the whole menu with `sdk/command`:
 
 ```go
-p.OnAccount(event.CommandMenuReady).Handle(func(c *sdk.AccountContext, ready *message.CommandMenuReadyPayload) error {
-	if ready.ChatID == "" {
-		return nil
-	}
-	return command.SetMenu(c, ready.AdapterInstanceID, command.Menu{
-		Scope:    command.Scope{Type: command.MenuChat, ChatID: ready.ChatID},
-		Commands: []command.Item{{Name: "hello", Description: "Say hello"}},
+import (
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/command"
+	"github.com/AlonaBot/AlonaBot/sdk/event"
+	"github.com/AlonaBot/AlonaBot/sdk/message"
+)
+
+func registerCustomMenu(p *sdk.Plugin) {
+	p.OnAccount(event.CommandMenuReady).Handle(func(c *sdk.AccountContext, ready *message.CommandMenuReadyPayload) error {
+		if ready.ChatID == "" {
+			return nil
+		}
+		return command.SetMenu(c, ready.AdapterInstanceID, command.Menu{
+			Scope:    command.Scope{Type: command.MenuChat, ChatID: ready.ChatID},
+			Commands: []command.Item{{Name: "hello", Description: "Say hello"}},
+		})
 	})
-})
+}
 ```
 
 An empty `ready.ChatID` signals account-level readiness. To write a menu for a chat, pass the non-empty `ready.ChatID` directly as `Scope.ChatID`. It is a type-qualified chat ID such as `group:-100123456`. Topics in the same chat share a menu. Besides `command.MenuChat`, scopes include `command.MenuAdministrators` and `command.MenuMember` with a `UserID`. Each menu holds at most 100 entries. Set each language through `LanguageCode`, where an empty string is the default language.
@@ -187,23 +217,67 @@ An empty `ready.ChatID` signals account-level readiness. To write a menu for a c
 | `command.MenuStatus` | Mode, readiness and the latest error |
 | `command.SyncMenu` | Resynchronize; use it after external edits or a failed mode switch |
 
+Reading, checking status, deleting, and resynchronizing a chat menu:
+
+```go
+package plugin
+
+import (
+	"fmt"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/command"
+)
+
+func inspectAndResetMenu(c *sdk.CommandContext, instanceID, chatID string) error {
+	scope := command.Scope{Type: command.MenuChat, ChatID: chatID}
+
+	items, err := command.GetMenu(c, instanceID, scope, "")
+	if err != nil {
+		return err
+	}
+	status, err := command.MenuStatus(c, instanceID)
+	if err != nil {
+		return err
+	}
+	if err := command.DeleteMenu(c, instanceID, scope, ""); err != nil {
+		return err
+	}
+	if err := command.SyncMenu(c, instanceID); err != nil {
+		return err
+	}
+	return c.Reply(fmt.Sprintf("had %d items, ready=%v", len(items), status.Ready))
+}
+```
+
 `clear_commands_on_disable` (default `true`) controls whether menus the framework wrote are cleared when switching from automatic to manual.
 
 ### List available commands
 
-For help-style plugins, `command.List(c)` returns the commands in effect for the current session: `entry.Path` and `entry.Aliases` are names, and `entry.Description` is the command description in the current language. Group by `entry.PluginID`, display the localized `entry.PluginName` and `entry.PluginDescription`, and use `Name`, `Optional`, and `RawTail` from `entry.Params` to format usage. See the [official builtin plugin](https://github.com/AlonaBot/alonabot-plugin-builtin/blob/v0.2.0/internal/builtin/handler/help.go) for a complete example.
+For help-style plugins, `command.List(c)` returns the commands in effect for the current session: `entry.Path` and `entry.Aliases` are names, and `entry.Description` is the command description in the current language. Group by `entry.PluginID`, display the localized `entry.PluginName` and `entry.PluginDescription`, and use `Name`, `Optional`, and `RawTail` from `entry.Params` to format usage. See the [official builtin plugin](https://github.com/AlonaBot/alonabot-plugin-builtin/blob/main/internal/builtin/handler/help.go) for a complete example.
 
-For example, in an existing help Handler, append names and descriptions from the to-do plugin to `lines` (`[]string`). Use `strings.Join` to keep spaces between subcommand tokens.
+The example below lists the todo plugin's command names and descriptions, using `strings.Join` to keep spaces between subcommand tokens:
 
 ```go
-entries, err := command.List(c)
-if err != nil {
-    return err
-}
-for _, entry := range entries {
-    if entry.PluginID == "alonabot-plugin-todo" {
-        lines = append(lines, strings.Join(entry.Path, " ")+" — "+entry.Description)
-    }
+import (
+	"strings"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/command"
+)
+
+func listTodoCommands(c *sdk.CommandContext) error {
+	entries, err := command.List(c)
+	if err != nil {
+		return err
+	}
+	var lines []string
+	for _, entry := range entries {
+		if entry.PluginID == "alonabot-plugin-todo" {
+			lines = append(lines, strings.Join(entry.Path, " ")+" — "+entry.Description)
+		}
+	}
+	return c.Reply(strings.Join(lines, "\n"))
 }
 ```
 

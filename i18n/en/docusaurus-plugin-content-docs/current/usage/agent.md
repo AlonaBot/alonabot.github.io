@@ -1,91 +1,136 @@
 ---
 title: AI conversations (Agent)
-description: Chat with models and share model access across plugins.
+description: Configure model-powered conversations, tool policies, context compression, and shared LLM access.
 ---
 
-Agent is the official AI conversation component. Platform action discovery requires both Agent and Core to support component protocol 3. Docker Compose includes it; for archives or the installation script, follow [Install official components](install.md#install-official-components). It provides:
+Agent is the official AI conversation component and requires component protocol 3 on both Core and Agent. Docker Compose includes it; for archives or the installation script, follow [Install official components](install.md#install-official-components). It provides two capabilities:
 
-- Conversations with models, including calls to plugin tools.
-- Shared [model access for plugins](../advanced/llm.md), with centrally configured credentials.
+- Model-powered conversations that can invoke plugin tools, MCP tools, and platform actions.
+- Shared model and turn services for other plugins; see [Model access](../advanced/llm.md) and [Agent SDK](../advanced/agent-sdk.md).
 
 ## Configure models
 
-Open the Agent configuration in WebUI:
+Open Agent configuration in WebUI (or use the dedicated Models page after enabling Agent):
 
-1. Add a model service under **Providers**, including its endpoint and API key.
-2. Add the models you want under **Models**.
-3. Select one as **Chat model**.
+1. Add a service under **Providers** with its protocol, endpoint, and API key.
+2. Add one or more models under **Models** bound to that provider.
+3. Select a model as **Chat model**.
 
-Supported APIs: OpenAI-compatible, OpenAI Responses, Anthropic Messages, Gemini, and Ollama. Most model services provide an OpenAI-compatible endpoint.
+Supported protocols: `openai`, `openai-compatible`, `openai-responses`, `anthropic-messages`, `gemini-generate-content`, and `ollama-chat`.
 
-The Agent configuration form on the plugin details page saves and applies changes automatically. To use the separate model management page, enable Agent first, then click **Save** in the dialog. Once Agent is enabled and the settings take effect, test with `/ask hello`.
+Declare accepted media inputs in `models[].input_modalities`:
 
-List the media types the model accepts in `models[].input_modalities`: `image`, `file`, `video`, or `audio`. Text is implicit. Use `["image"]` for a vision model or `[]` for text only. On load, Agent automatically converts `image_input` values `true` and `false` to those respective lists. An existing `input_modalities` list takes precedence.
+- `[]` (empty): sync capabilities automatically from the provider or `models.dev`.
+- `["text"]`: explicitly text-only (`text` cannot be combined with other modalities).
+- `["image"]` (or any combination of `image`, `file`, `video`, `audio`): declare multimodal inputs (text is implicit). Legacy `image_input: true` is automatically migrated to `["image"]` on load.
 
-`llm.Generate` and `agent.Run` currently process only image attachments. Agent sends images directly only when the message role is `user` and the model declares `image` support. Otherwise, Agent uses `image_caption_model` to describe the image. If a required caption model is unavailable or an attachment is not an image, the call returns `errcode.FailedPrecondition`.
+```json
+{
+  "models": [
+    {
+      "name": "vision-chat",
+      "provider": "example-provider",
+      "model": "example-vision",
+      "type": "chat",
+      "input_modalities": ["image"],
+      "context_window": 128000,
+      "max_output_tokens": 4096
+    }
+  ]
+}
+```
+
+When a model does not accept images directly (or the message role is not `user`), Agent falls back to `image_caption_model`. For plugin attachment constraints and error codes, see [Model access](../advanced/llm.md).
 
 ### Example: Connect an OpenAI-compatible service
 
-Suppose your provider gives you the endpoint `https://llm.example.com/v1` and the model ID `example-chat`. Substitute the values from your provider.
+Assuming your provider gives endpoint `https://llm.example.com/v1` and model ID `example-chat` (replace with your real credentials), the equivalent Agent configuration JSON is:
 
-1. Under **Providers**, add an OpenAI template. Use `example-provider` as **Name**, select `openai-compatible` as **Protocol**, enter the endpoint as **Base URL**, and enter the provider-issued **API key**.
-2. Under **Models**, add a model. Set **Name** to `example-chat-local`, **Provider** to `example-provider`, **Model ID** to `example-chat`, and **Model type** to `chat`.
-3. Set **Chat model** to `example-chat-local`. Once the settings take effect and Agent is enabled, send `/ask Explain a to-do list in one sentence` in chat.
+```json title="plugins/alonabot-agent-official/config.json"
+{
+  "providers": [
+    {
+      "openai": {
+        "name": "example-provider",
+        "protocol": "openai-compatible",
+        "base_url": "https://llm.example.com/v1",
+        "api_keys": [
+          { "key": "sk-your-api-key" }
+        ]
+      }
+    }
+  ],
+  "models": [
+    {
+      "name": "example-chat-local",
+      "provider": "example-provider",
+      "model": "example-chat",
+      "type": "chat",
+      "input_modalities": ["image"],
+      "context_window": 128000,
+      "max_output_tokens": 4096
+    }
+  ],
+  "chat_model": "example-chat-local"
+}
+```
+
+Once applied and enabled, verify by sending `/ask Explain a to-do list in one sentence` in chat.
 
 ## Conversation triggers
 
 | Trigger | Behavior |
 | --- | --- |
 | `/ask <prompt>` | Available at any time |
-| Free conversation | Responds without a command. **Free conversation triggers** controls responses to private messages, mentions, and replies to the bot |
-| Wake words | Responds when the message contains a word from **Wake words** |
+| Free conversation | Responds without a command according to **Free conversation triggers** (`private`, `mention`, `wake_word`) |
+| Wake words | Responds when a message contains a word from **Wake words** |
 
-For groups, enable mentions or wake words to avoid responding to every message.
+In groups, prefer `mention` or `wake_word` so the bot does not reply to every message.
 
 ## Chat commands
 
-| Command | Users | Action |
+| Command | Who can run it | Action |
 | --- | --- | --- |
 | `/ask <prompt>` | Everyone | Ask a question |
-| `/new` (alias `/reset`) | Bot admins for shared groups; users for their own conversations | Clear conversation entries and compression checkpoints |
-| `/compact [focus]` | Bot admins for shared groups; users for their own conversations | Compact context manually, e.g. `/compact preserve file paths` |
-| `/agent on`, `/agent off` | Administrators | Toggle free conversation |
-| `/persona [name]` | Administrators | View or switch persona |
-| `/provider [name]` | Administrators | View or switch model |
-| `/profile [name]` | Administrators | View or switch the current session's profile |
+| `/new` (alias `/reset`) | Bot admins in shared groups; users in personal sessions | Clear conversation entries and compression checkpoints |
+| `/compact [focus]` | Bot admins in shared groups; users in personal sessions | Compact context manually, e.g. `/compact preserve file paths` |
+| `/agent on`, `/agent off` | Bot admins | Toggle free conversation |
+| `/persona [name]` | Bot admins | View or switch persona |
+| `/provider [name]` | Bot admins | View or switch model |
+| `/profile [name]` | Bot admins | View or switch the current conversation's Profile |
 
-Before using `/compact`, set the current chat model's `context_window` above its maximum output token count. The default value of `0` triggers a configuration error. In `summary` mode, you can specify what to preserve. In `truncate` mode, send `/compact` without a focus argument.
-
-Groups share a conversation by default (`member_sessions: false`). Group owners and moderators also need bot administrator privileges to reset or compact a shared conversation. In private chats and per-member group sessions, users can manage their own conversations.
+Before using `/compact`, ensure the active chat model has an effective `context_window` larger than `max_output_tokens`. `summary` mode accepts an optional focus; `truncate` mode takes no focus argument. Groups share one conversation by default (`member_sessions: false`), so even group owners and moderators need bot admin privileges to reset or compact a shared group conversation.
 
 ## Common settings
 
 | Setting | Purpose |
 | --- | --- |
-| Chat model | Model used for conversations |
-| Fallback chat models | Models tried in order when the primary model fails |
-| Personas, Default persona | Role instructions for the model |
-| History entries | Number of historical messages included |
-| Separate group conversations by member | Separate conversation per member or shared group conversation |
-| Image caption model | Model used to understand user images |
-| MCP servers | External MCP tool services |
-| Skills directory | Directory containing skill files |
-| Plugins allowed to generate text | Plugins allowed to call models; all are allowed by default |
+| `chat_model` | Default chat model |
+| `fallback_chat_models` | Models tried in order when the primary model fails |
+| `default_persona` | Default persona (managed on the Agent page) |
+| `history_entries` | Number of recent entries included |
+| `member_sessions` | Isolate conversations per member or share one per group |
+| `image_caption_model` | Vision model used to describe images for non-vision chat models |
+| `skills_dir` | External directory for skill files |
+| `llm_service_allowed_plugins` | Plugins allowed to call the shared model service; defaults to `["*"]` |
 
-Use [profiles](../advanced/profiles.md) to assign different models, personas, and triggers to different groups.
+Override models, personas, and triggers per group using [Profiles](profiles.md).
 
-## Tool calls and confirmation
+## Tool calls and confirmation {#tool-calls-and-confirmation}
 
-In addition to plugin and MCP tools, the model can use actions declared by the current adapter instance, such as looking up group information. With tool search enabled, Agent sees names and short descriptions first and loads full parameters on demand. Later turns reuse tools and inspected formats from retained history for the same chat, account, and profile. Switching targets starts a new discovery; `/new` clears the working set.
+Alongside plugin and MCP tools, the model can discover and invoke actions declared by the current Adapter instance. With `tool_search` enabled, Agent starts with names and short descriptions and loads full schemas on demand; subsequent turns reuse discovered tools and message formats for the same conversation, instance, and Profile until `/new` clears the working set.
 
-**Platform actions default to Allow**, including muting users, leaving groups, querying accounts, and actions with unspecified effects. The bot's platform privileges are not the same as the requesting user's. Before enabling Agent, use **Profiles → Tools** in WebUI to set **Deny** for actions that must not run and **Confirm** for actions that need review. Settings distinguish platforms, actions, and versions. A background task cannot execute a Confirm action when no trusted user can approve it. Core still checks the instance, chat access, and parent call; platform permissions still apply.
+:::caution Review platform action policies before enabling
+**Platform actions default to Allow**, including muting users, leaving groups, and account queries. The bot's platform privileges are not the requesting user's privileges. Before enabling Agent, open **Profiles → Tools** in WebUI to set forbidden actions to **Deny** and sensitive actions to **Confirm**, keyed by platform, action, and version.
+:::
 
-For cards or platform-native emoji, the model inspects the format and version with `GetMessageFormat`, then passes `type`, `version`, and `payload` to `SendMessage`. No per-format sending tool is needed.
+Background tasks without a trusted user cannot execute Confirm actions. Pending confirmations can be resolved by the requesting user via chat buttons, or by an administrator in WebUI or via the [Admin API](../reference/admin-api.md#live-tasks-and-tool-confirmations). For declaring tools, visibility, and confirmation behavior in plugins, see [Building tools](../advanced/tools.md).
 
-## Memory
+## Execution records, usage, and live tasks
 
-Agent can remember information across conversations, such as user preferences. View and edit memories on the Agent page.
+- **Execution records**: Agent reports per-stage records (`queue`, `context`, `model`, `tool`, `confirmation`, `delivery`, `run`) to Core; configure capture toggles and tiered retention in [Settings](settings.md#execution-records-and-tiered-retention).
+- **Usage and live tasks**: Inspect active turns, cancel running tasks, and review model usage in WebUI (**Logs and traces**, **Live tasks**) or programmatically via the [Admin API](../reference/admin-api.md#logs-traces-execution-records-and-model-usage).
 
-## Replace or disable Agent
+## Memory and replacement
 
-Disable or uninstall Agent independently of other features. Plugin model calls then fail. You can also install a community Agent component.
+Agent includes built-in cross-conversation memory editable from the Agent page in WebUI. Disable or uninstall Agent independently of other components (only plugins calling the shared model service are affected), or swap in a community Agent with `--replace`.

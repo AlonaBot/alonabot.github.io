@@ -37,10 +37,19 @@ Restart Core after manual edits.
 | `proxy` | Empty | Proxy for outbound requests |
 | `adapters` | Empty | Platform accounts; see below |
 | `reply` | See below | Reply behavior |
+| `render.enabled` | `false` | Enable the HTML rendering service; see below |
+| `render.endpoint` | Empty | HTTP(S) base URL of the rendering service |
+| `render.token` | Empty | Bearer token for the rendering service; supports `${VARIABLE}` |
 | `log.message_content` | `true` | Include message text in summaries; `false` shows character counts |
 | `log.level` | `info` | Verbosity: `debug`, `info`, `warn`, `error`, `critical` |
 | `log.file.enabled` | `true` | Write log files |
 | `log.file.max_age_days` | `30` | Log retention in days |
+| `log.capture_context` | `true` | Capture Agent execution context bodies; see below |
+| `log.capture_response` | `true` | Capture model response and reasoning bodies |
+| `log.capture_tools` | `true` | Capture tool arguments, results, delivery text, and previews |
+| `log.execution_max_age_days` | `30` | Execution record metadata retention in days (takes effect on restart) |
+| `log.body_max_age_days` | `7` | Execution body retention in days (takes effect on restart) |
+| `log.preview_max_age_days` | `7` | Media preview retention in days (takes effect on restart) |
 | `sleep.mode` | `always_on` | Let idle plugins exit to save memory; see below |
 
 ## Bot administrators
@@ -113,6 +122,58 @@ An undefined environment variable is treated as an unset field.
 | `prefix` | Text prepended to every reply |
 | `forward_threshold` | Reply length that triggers merged forwarding; `0` disables it |
 
+## Render service
+
+To render HTML, Markdown, or templates to images via `sdk/render`, configure the [htmlrender](https://github.com/AlonaBot/htmlrender) service endpoint and credentials:
+
+```json
+{
+  "render": {
+    "enabled": true,
+    "endpoint": "http://127.0.0.1:8999",
+    "token": "${RENDER_TOKEN}"
+  }
+}
+```
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `enabled` | `false` | Enable rendering; toggling preserves the saved endpoint and token |
+| `endpoint` | Empty | HTTP(S) base URL reachable by Core and component processes, without credentials, query, or fragment |
+| `token` | Empty | Service bearer token; supports `${VARIABLE}`; leave empty if the service requires no authentication |
+
+You can also edit these settings, inspect restricted rendering capability, and run a test render in WebUI or via the [Admin API](../reference/admin-api.md#render-service). Updates take effect on the next render without restarting Core.
+
+## Execution records and tiered retention
+
+Control Agent execution body capture and tiered retention under `log`:
+
+```json
+{
+  "log": {
+    "capture_context": true,
+    "capture_response": true,
+    "capture_tools": true,
+    "execution_max_age_days": 30,
+    "body_max_age_days": 7,
+    "preview_max_age_days": 7
+  }
+}
+```
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `capture_context` | `true` | Capture `body.context` (inputs, history, system prompt, persona, and plugin injections) |
+| `capture_response` | `true` | Capture `body.response`, `reasoning`, and full `candidate` |
+| `capture_tools` | `true` | Capture `body.arguments`, tool `result`, `delivery`, `confirmed` text, and media `preview` |
+| `execution_max_age_days` | `30` | Retention in days for execution record metadata (positive integer; takes effect on restart) |
+| `body_max_age_days` | `7` | Retention in days for execution text bodies (positive integer; takes effect on restart) |
+| `preview_max_age_days` | `7` | Retention in days for media previews (positive integer; takes effect on restart) |
+
+- Full request snapshots (`body.request`) and error details (`error`) are retained only when all three capture flags are `true`. Machine fields (`status`, `error_code`, `fallback_reason`) and model usage statistics are always recorded.
+- When body or preview retention expires, only the content is cleared while execution metadata remains until `execution_max_age_days`.
+- Updates through the [Admin API](../reference/admin-api.md#logs-traces-execution-records-and-model-usage) apply capture toggles immediately to new events and retention days after restarting Core.
+
 ## Proxy
 
 ```json
@@ -151,17 +212,7 @@ Plugins with background tasks stay running. To keep a particular plugin active:
 { "sleep": { "mode": "component_idle", "plugins": { "alonabot-plugin-todo": "never" } } }
 ```
 
-While Core is running, inspect and change individual plugins with a command; changes take effect immediately:
-
-```sh
-# Global settings and the state of every plugin
-alonabot sleep-policy
-
-# Never exit, custom idle timeout, back to automatic
-alonabot sleep-policy alonabot-plugin-todo never
-alonabot sleep-policy alonabot-plugin-todo 30m
-alonabot sleep-policy alonabot-plugin-todo auto
-```
+To inspect or change individual plugin sleep policies at runtime (effective immediately), see [Sleep policy](manage.md#sleep-policy).
 
 ## Invalid settings
 
@@ -170,13 +221,22 @@ alonabot sleep-policy alonabot-plugin-todo auto
 
 ## Download settings
 
-Configure component and source-build downloads in WebUI settings:
+Configure component and source-build download endpoints at the top level of `core_config.json` (or in WebUI **Settings**):
 
-| Key | Purpose |
-| --- | --- |
-| `github_download_prefix` | Mirror prefix for GitHub archive downloads |
-| `github_api_base` | GitHub API endpoint |
-| `go_download_base` | Go toolchain download URL; defaults to `https://go.dev/dl/` |
-| `goproxy` | Go module proxy; defaults to `https://proxy.golang.org,direct` |
+```json title="core_config.json"
+{
+  "github_api_base": "https://api-mirror.example",
+  "github_download_prefix": "https://proxy.example/",
+  "go_download_base": "https://golang.google.cn/dl/",
+  "goproxy": "https://goproxy.cn,direct"
+}
+```
 
-For GitHub source installs, select a branch, tag, or commit. Core downloads the toolchain, builds, and installs the component. Tasks show each step and full build logs. Toolchains and caches are stored in the data directory.
+| Key | Default | Purpose |
+| --- | --- | --- |
+| `github_api_base` | Empty (official API) | GitHub API base URL (trust root for Release archive SHA-256 digests; use only a trusted proxy) |
+| `github_download_prefix` | Empty (direct) | Mirror prefix prepended verbatim to the original GitHub asset URL (keep trailing slash if required) |
+| `go_download_base` | `https://go.dev/dl/` | HTTPS base URL for downloading the Go toolchain during source builds; must end with `/` |
+| `goproxy` | `https://proxy.golang.org,direct` | Go module proxy used during source builds |
+
+For GitHub source installs, select a branch, tag, or commit. Core downloads the toolchain, builds, and installs the component; toolchains and caches are stored in the data directory.

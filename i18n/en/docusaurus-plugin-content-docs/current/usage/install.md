@@ -3,6 +3,9 @@ title: Installation
 description: Install AlonaBot, set up management, and run it as a service.
 ---
 
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
 This guide covers AlonaBot `v0.6.0`.
 
 For deployment, use **Docker Compose**: WebUI, Agent, and Builtin are preinstalled and enabled on first startup. Configure bot accounts in WebUI, then restart Core to install and enable the official Adapter automatically. For plugin development, start with [Quick start](../quick-start.md).
@@ -19,11 +22,26 @@ The platform archives and installation script provide Core. Install other compon
 
 Download the [official Compose file](https://github.com/AlonaBot/AlonaBot/blob/main/docker-compose.yml) in a new deployment directory. If you already have a configuration, keep it rather than overwriting it.
 
+<Tabs groupId="shell">
+<TabItem value="unix" label="Linux / macOS">
+
 ```sh
 curl --fail --location -o docker-compose.yml https://raw.githubusercontent.com/AlonaBot/AlonaBot/main/docker-compose.yml
 docker compose up -d
 docker compose exec alonabot alonabot admin-token show --data-dir /data
 ```
+
+</TabItem>
+<TabItem value="powershell" label="Windows (PowerShell)">
+
+```powershell
+curl.exe --fail --location -o docker-compose.yml https://raw.githubusercontent.com/AlonaBot/AlonaBot/main/docker-compose.yml
+docker compose up -d
+docker compose exec alonabot alonabot admin-token show --data-dir /data
+```
+
+</TabItem>
+</Tabs>
 
 Open `http://127.0.0.1:7650`, copy the displayed token, and confirm you have saved it to sign in. The second command also reads the token.
 
@@ -69,15 +87,28 @@ Download the archive for your system and architecture from the [`v0.6.0` release
 
 | System | Architecture | Format |
 | --- | --- | --- |
-| Linux | amd64、arm64 | `.tar.gz` |
-| macOS | amd64、arm64 | `.tar.gz` |
+| Linux | amd64, arm64 | `.tar.gz` |
+| macOS | amd64, arm64 | `.tar.gz` |
 | Windows | amd64 | `.zip` |
 
 Extract the archive to find `alonabot` (`alonabot.exe` on Windows), `LICENSE`, and `source.json`. Run in that directory:
 
+<Tabs groupId="shell">
+<TabItem value="unix" label="Linux / macOS">
+
 ```sh
 ./alonabot run --data-dir ./data
 ```
+
+</TabItem>
+<TabItem value="powershell" label="Windows (PowerShell)">
+
+```powershell
+.\alonabot.exe run --data-dir .\data
+```
+
+</TabItem>
+</Tabs>
 
 First startup prints the management address and credentials file location. Keep Core running and [install components](#install-official-components) in another terminal. The following chapters assume `alonabot` is on `PATH`; from the extracted directory use `./alonabot`, or `alonabot.exe` on Windows.
 
@@ -85,22 +116,38 @@ For continuous operation, manage the process with your system's service manager.
 
 ## Pin a version
 
-- Docker: replace the `latest` image tag in `docker-compose.yml` with the desired version number, without a leading `v`.
-- Installation script: append `--version <version>` to the install command.
-- Manual: choose a version from the [release list](https://github.com/AlonaBot/AlonaBot/releases).
+- **Docker**: replace the `latest` tag in `docker-compose.yml` with the target version number (without a leading `v`):
+
+```yaml title="docker-compose.yml"
+services:
+  alonabot:
+    image: ghcr.io/alonabot/alonabot:0.6.0
+```
+
+- **Installation script**: append `--version <version>` (without a leading `v`):
+
+```sh
+# Linux
+sudo sh install.sh --version 0.6.0
+
+# macOS
+sh install.sh --version 0.6.0
+```
+
+- **Manual**: download the target archive from the [release list](https://github.com/AlonaBot/AlonaBot/releases).
 
 ## Install official components
 
-Use these official component versions with Core `v0.6.0`.
+Core `v0.6.0` uses component protocol 3 and requires matching protocol 3 official component releases (do not mix earlier `v0.5.0` components):
 
-| Component | Version |
-| --- | --- |
-| OneBot 11 | `v0.5.0` |
-| Telegram | `v0.5.0` |
-| QQ | `v0.2.0` |
-| Builtin | `v0.2.0` |
-| WebUI | `v0.5.0` |
-| Agent | `v0.5.0` |
+| Component | Official repository | Compatible release |
+| --- | --- | --- |
+| OneBot 11 | `AlonaBot/alonabot-adapter-onebot11` | `v0.6.0` (protocol 3) |
+| Telegram | `AlonaBot/alonabot-adapter-telegram` | `v0.6.0` (protocol 3) |
+| QQ | `AlonaBot/alonabot-adapter-qq` | Protocol 3 compatible (latest release) |
+| Builtin | `AlonaBot/alonabot-plugin-builtin` | Protocol 3 compatible (latest release) |
+| WebUI | `AlonaBot/alonabot-webui` | `v0.6.0` (protocol 3) |
+| Agent | `AlonaBot/alonabot-agent` | `v0.6.0` (protocol 3) |
 
 Official Telegram and OneBot 11 Adapters support installation from account configuration. Add at least one instance under `adapters` in `core_config.json`, then start or restart Core. Core reuses an installed Adapter or downloads, installs, and enables its latest Release from the official repository. The first download requires internet access.
 
@@ -108,7 +155,7 @@ See [Platform connections](../platforms/index.md) for account creation and Adapt
 
 After installing an archive, install and enable WebUI in another terminal:
 
-```fish
+```sh
 alonabot install --source AlonaBot/alonabot-webui --yes
 alonabot enable alonabot-webui-admin
 ```

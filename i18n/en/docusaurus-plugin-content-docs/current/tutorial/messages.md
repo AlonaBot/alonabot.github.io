@@ -39,7 +39,7 @@ sent, err := c.Send(message.Chain{
 })
 ```
 
-`message.Chain` sends content in order. `sent` contains the sent message identifiers, which you can later use to [edit or delete](../advanced/media.md#edit-and-delete) the message.
+`message.Chain` sends content in order. `sent` contains the sent message identifiers, which you can later use to [edit or delete](../advanced/messaging.md#edit-and-delete) the message.
 
 A Handler can reply multiple times:
 
@@ -52,7 +52,36 @@ func add(c *sdk.CommandContext, args AddArgs) error {
 }
 ```
 
-`Reply`, automatic replies from return values, and `Stream` use the profile's [reply behavior](../usage/settings.md#reply-behavior). Mentions, quotes, and prefixes decorate only the first configured reply in a call. `Send` and `SendTo` send directly by default. Use `send.Options{ReplyConfig: true}` for the current call's default session, for example `c.Send(content, send.Options{ReplyConfig: true})`. To send to another session, call `c.SendTo(sid, content)` directly. A partial send returns both a receipt and an error.
+`Reply`, return-value replies, and `Stream` follow the profile's [reply behavior](../usage/settings.md#reply-behavior) (mentions, quotes, and prefixes decorate only the first configured reply in a call). `Send` and `SendTo` send directly by default; pass `send.Options{ReplyConfig: true}` to opt `c.Send` into reply settings, and inspect `receipt` when a multipart send returns both a receipt and an error:
+
+```go
+package plugin
+
+import (
+	"log/slog"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/message"
+	"github.com/AlonaBot/AlonaBot/sdk/send"
+)
+
+func sendCatCard(c *sdk.CommandContext) error {
+	content := message.Chain{
+		message.ImageURL("https://example.com/cat.png"),
+		message.Text("A cat"),
+	}
+	receipt, err := c.Send(content, send.Options{ReplyConfig: true})
+	if err != nil {
+		if receipt != nil && receipt.Status == message.SendPartial {
+			slog.Warn("partial delivery", "refs", receipt.Refs(), "error", err)
+		}
+		return err
+	}
+	return nil
+}
+```
+
+For cross-session sends and strict segment-index tracking, see [Advanced messaging](../advanced/messaging.md).
 
 ## Reply through a return value
 
@@ -71,12 +100,12 @@ Returning `nil` skips the reply.
 | Expression | Result |
 | --- | --- |
 | `c.User()` | Sender, such as `telegram:123456` |
-| `c.Session()` | Session, such as `main:group:-100123` |
+| `c.Session()` | Chat conversation SID, such as `main:group:-100123` |
 | `c.Text()` | Message text |
 | `c.IsPrivate()`, `c.IsGroup()` | Whether this is a private or group chat |
 | `c.Event()` | Full event, including message ID, timestamp, and raw content |
 
-`c.User()` returns `platform:userID`. `c.Session()` returns `instance:type:chatID[#thread]`. Store them to identify users or send messages to the session later.
+`c.User()` returns `platform:userID`. `c.Session()` returns the chat conversation SID in `instance:type:chatID[#topic]` format (for example `main:group:-100123#45`), identifying a chat place—distinct from the component's **Wire Session** (the protocol 3.0 connection between a component process and Core). Store them to identify users or send messages to the conversation later.
 
 Track who owns each todo:
 
@@ -107,15 +136,15 @@ Callback contexts implement `context.Context` and can be passed to SDK clients:
 | Account events | `AccountContext` |
 | Buttons | `ButtonContext` |
 | Rules | `RuleContext` |
-| Unary and streaming RPC | `RPCContext` |
+| Unary and streaming RPC | `RPCContext` (`Continue` supported on unary RPC) |
 | AI Hook | `AgentHookContext` |
 | Static and dynamic tasks | `TaskContext` |
 | PubSub subscriptions | `SubscriptionContext` |
 | Incoming Hook | `PreEventContext`, `AccountPreEventContext` |
 | Outgoing Hooks | `BeforeSendContext`, `AfterSendContext` |
-| Continuations | `ContinuationContext` |
+| Continuations | `ContinuationContext` (started from messages, buttons, or unary `RPCContext.Continue`) |
 
-RPC handlers and AI Hooks only read the caller, user, chat and platform ID (`AdapterID()`). They do not send messages; return the result to the caller instead. Tasks and subscriptions send with explicit targets such as `SendTo`. Use `Wait` inside a continuation. The Context and its bound clients expire when the callback returns.
+RPC handlers and AI Hooks only read the caller, user, chat SID, and platform ID (`AdapterID()`). They do not send messages directly; return the result to the caller instead. A unary RPC handler can call `RPCContext.Continue` at most once to run asynchronous follow-up work in a `ContinuationContext` after returning successfully (it preserves the call's trusted identity; streaming RPCs do not support it, and returning an error drops the continuation). A continuation started by `RPCContext.Continue` has no incoming event, so `Event()` returns `nil`, and if the call had no inherited chat or actor (such as from a scheduled task), `Reply` and `Wait` are unavailable. Tasks and subscriptions send with explicit targets such as `SendTo`. Use `Wait` inside a continuation (see [Continue from inside a Handler](conversation.md#continue-from-inside-a-handler)). The Context and its bound clients expire when the callback returns.
 
 ## Errors
 
@@ -126,12 +155,39 @@ func done(c *sdk.CommandContext, number int) error {
 	if number < 1 {
 		return c.Reply("The number starts from 1.")
 	}
-	// ...
-	return c.Reply("Done.")
+	slog.Info("item completed", "user", c.User(), "number", number)
+	return c.Reply(fmt.Sprintf("Item %d done.", number))
 }
 ```
 
-When callers (such as plugins calling your service) need to tell errors apart, return coded errors from `sdk/errcode`, such as `errcode.InvalidArgument.New("invalid input")` or `errcode.InvalidArgument.Errorf("invalid field %s", name)`; `errcode.Of(err)` reads the code from an error chain. See [Error codes](../reference/errors.md) for the full list.
+When callers (such as plugins calling your service) need to distinguish error kinds, create and inspect coded errors with `sdk/errcode` (full list in [Error codes](../reference/errors.md)):
+
+```go
+package plugin
+
+import (
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/errcode"
+	"github.com/AlonaBot/AlonaBot/sdk/message"
+)
+
+func validateTitle(title string) error {
+	if title == "" {
+		return errcode.InvalidArgument.New("title is required")
+	}
+	return nil
+}
+
+func editOrReply(c *sdk.CommandContext, ref, text string) error {
+	if _, err := c.Edit(ref, message.Text(text)); err != nil {
+		if errcode.Of(err) == errcode.Unsupported {
+			return c.Reply(text)
+		}
+		return err
+	}
+	return nil
+}
+```
 
 ## Logging
 

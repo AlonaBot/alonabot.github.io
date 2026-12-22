@@ -102,7 +102,10 @@ const config: Config = {
         height: 32,
       },
       items: [
-        { type: "docSidebar", sidebarId: "docs", position: "left", label: "文档" },
+        { type: "docSidebar", sidebarId: "usageSidebar", position: "left", label: "部署与使用" },
+        { type: "docSidebar", sidebarId: "developSidebar", position: "left", label: "开发指南" },
+        { type: "docSidebar", sidebarId: "internalsSidebar", position: "left", label: "核心原理" },
+        { type: "docSidebar", sidebarId: "referenceSidebar", position: "left", label: "参考" },
         { to: "/store", position: "left", label: "插件商店" },
         { type: "localeDropdown", position: "right" },
         { href: repoUrl, label: "GitHub", position: "right" },
@@ -117,11 +120,13 @@ const config: Config = {
             { label: "概述", href: "/docs/", prependBaseUrlToHref: true },
             { label: "快速开始", href: "/docs/quick-start", prependBaseUrlToHref: true },
             { label: "教程", href: "/docs/tutorial/project", prependBaseUrlToHref: true },
+            { label: "核心原理", href: "/docs/internals/architecture", prependBaseUrlToHref: true },
           ],
         },
         {
           title: "社区",
           items: [
+            { label: "插件商店", to: "/store" },
             { label: "GitHub", href: repoUrl },
             { label: "文档仓库", href: docsRepoUrl },
           ],
@@ -132,7 +137,7 @@ const config: Config = {
     prism: {
       theme: prismThemes.github,
       darkTheme: prismThemes.vsDark,
-      additionalLanguages: ["bash", "go", "json", "yaml", "protobuf"],
+      additionalLanguages: ["bash", "go", "json", "yaml", "protobuf", "powershell"],
     },
     docs: {
       sidebar: {

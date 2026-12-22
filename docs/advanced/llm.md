@@ -1,112 +1,203 @@
 ---
 title: 调用大模型
-description: 通过 Agent 使用大模型，不用自己管理密钥和接口。
+description: 通过 sdk/llm 复用 Agent 托管的模型与密钥，进行单次生成、流式生成、向量化与多轮对话。
 ---
 
-插件不需要自己接大模型的 API。机器人主人在 [Agent](../usage/agent.md) 里配置好模型和密钥，所有插件通过 `sdk/llm` 共用。
+机器人主人在 [Agent](../usage/agent.md) 中集中配置模型与密钥，所有插件通过 `sdk/llm` 共享调用，无需自行管理 API 凭据。
 
-## 生成文本
+## 生成文本 {#generate-text}
 
-```go
+调用 `llm.Generate` 向缺省模型发送消息并获取完整回复；未安装 Agent 或未配置模型时返回 `errcode.Unavailable`，插件不在允许名单时返回 `errcode.PermissionDenied`：
+
+```go title="generate.go"
+package plugin
+
+import (
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/errcode"
+	"github.com/AlonaBot/AlonaBot/sdk/llm"
+)
+
 func New() *sdk.Plugin {
-    p := sdk.NewPlugin()
-    type AskArgs struct {
-        Question string `arg:"question,raw"`
-    }
-    p.Command("ask").Handle(func(c *sdk.CommandContext, args AskArgs) error {
-        resp, err := llm.Generate(c, llm.Request{Messages: []llm.Message{{Role: llm.RoleUser, Text: args.Question}}})
-        if err != nil {
-            return err
-        }
-        return c.Reply(resp.Text)
-    })
-    return p
+	p := sdk.NewPlugin()
+	type AskArgs struct {
+		Question string `arg:"question,raw"`
+	}
+	p.Command("ask").Handle(func(c *sdk.CommandContext, args AskArgs) error {
+		resp, err := llm.Generate(c, llm.Request{
+			Messages: []llm.Message{{Role: llm.RoleUser, Text: args.Question}},
+		})
+		if errcode.Of(err) == errcode.Unavailable {
+			return c.Reply("AI is not configured on this bot.")
+		}
+		if err != nil {
+			return err
+		}
+		return c.Reply(resp.Text)
+	})
+	return p
 }
 ```
 
-```text
-> /ask What is the capital of France?
-The capital of France is Paris.
+## 流式生成
+
+需要逐步接收输出时调用 `llm.GenerateStream(ctx, req, onDelta)`。回调按序收到 `llm.Delta`（`RequestID`、`Sequence`、`Text`），返回错误会取消请求，传 `nil` 返回 `errcode.InvalidArgument`。中途失败时 `resp.Text` 仅包含已被回调接受的片段：
+
+```go title="stream.go"
+package plugin
+
+import (
+	"log/slog"
+	"strings"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/llm"
+)
+
+func askStream(c *sdk.CommandContext, question string) error {
+	var out strings.Builder
+	req := llm.Request{
+		Messages: []llm.Message{{Role: llm.RoleUser, Text: question}},
+	}
+	resp, err := llm.GenerateStream(c, req, func(delta llm.Delta) error {
+		out.WriteString(delta.Text)
+		return nil
+	})
+	if err != nil {
+		if out.Len() > 0 {
+			_ = c.Reply(out.String())
+		}
+		return err
+	}
+	slog.Info("stream completed", "model", resp.Model, "bytes", len(resp.Text))
+	return c.Reply(resp.Text)
+}
+```
+
+若需把增量文本实时展示到聊天窗口，可结合 [消息发送与流式输出](messaging.md) 中的 `c.Stream`。
+
+## 文本向量化（Embed）
+
+`llm.Embed` 将非空字符串切片转为一一对应的向量。省略 `Model` 时使用 Agent 的 `embedding_model`（未配置返回 `errcode.FailedPrecondition`），输入为空或模型非法返回 `errcode.InvalidArgument`；用量记录失败时可能同时返回向量与错误，需一并检查 `resp.Vectors`：
+
+```go title="embed.go"
+package plugin
+
+import (
+	"fmt"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/errcode"
+	"github.com/AlonaBot/AlonaBot/sdk/llm"
+)
+
+func embedNotes(c *sdk.CommandContext) error {
+	resp, err := llm.Embed(c, llm.EmbedRequest{
+		Inputs: []string{"buy milk", "buy juice"},
+	})
+	if errcode.Of(err) == errcode.FailedPrecondition {
+		return c.Reply("No embedding model is configured on Agent.")
+	}
+	if err != nil && len(resp.Vectors) == 0 {
+		return err
+	}
+	return c.Reply(fmt.Sprintf("Model %s returned %d vectors (dim %d).",
+		resp.Model, len(resp.Vectors), len(resp.Vectors[0])))
+}
 ```
 
 ## 随请求发送图片
 
-假设 `data` 是 PNG 字节。用 `sdk/media` 上传，再把引用放进 `llm.Message.Media`：
+通过 `sdk/media` 上传图片（或直接复用[收到的图片](media.md)的 `Source.Incoming.Token`）后填入 `llm.Message.Media`，每项必填 `Token` 与 `MIME`。`llm.Generate` 会自动授予 `@agent` 读取权限；模型模态配置与图片转述规则见[配置模型](../usage/agent.md#配置模型)：
 
-```go
-ref, err := media.Upload(c, bytes.NewReader(data), "image/png")
-if err != nil {
-    return err
-}
-req := llm.Request{Messages: []llm.Message{{
-    Role: llm.RoleUser, Text: "图中有哪些趋势？",
-    Media: []llm.MediaPart{{
-        Token: ref.Token, MIME: "image/png",
-        Size: uint64(len(data)), Filename: "chart.png",
-    }},
-}}}
-resp, err := llm.Generate(c, req)
-if err != nil {
-    return err
-}
-return c.Reply(resp.Text)
-```
+```go title="vision.go"
+package plugin
 
-处理[收到的图片](media.md#接收图片)时，可直接使用 `Source.Incoming.Token`。每个附件必填 `Token` 和 `MIME`。需要工具循环时，改用 `agent.Run(c, agent.RunRequest{Input: req})`。两个入口都会自动授予 `@agent` 读取权限，`BeforeRun` 和 `BeforeRequest` 只看到媒体元数据。
+import (
+	"bytes"
+	"os"
 
-[模型配置](../usage/agent.md#配置模型)中的 `input_modalities` 接受 `image`、`file`、`video`、`audio` 四种值。`llm.Generate` 和 `agent.Run` 目前只处理图片附件，其他类型返回 `errcode.FailedPrecondition`。
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/llm"
+	"github.com/AlonaBot/AlonaBot/sdk/media"
+)
 
-只有消息角色为 `user` 且模型声明支持 `image` 时，Agent 才直接传图。其他情况下，Agent 用 `image_caption_model` 转述图片；缺少可用的转述模型时，返回 `errcode.FailedPrecondition`。
-
-## 模型与生成参数
-
-```go
+func describeChart(c *sdk.CommandContext, chartPath string) error {
+	data, err := os.ReadFile(chartPath)
+	if err != nil {
+		return err
+	}
+	ref, err := media.Upload(c, bytes.NewReader(data), "image/png")
+	if err != nil {
+		return err
+	}
 	resp, err := llm.Generate(c, llm.Request{
-		System: "You are a concise assistant. Answer in one sentence.",
-		Messages: []llm.Message{
-			{Role: llm.RoleUser, Text: "What is Go?"},
-			{Role: llm.RoleAssistant, Text: "Go is a programming language created at Google."},
-			{Role: llm.RoleUser, Text: "Who created it?"},
-		},
-		MaxOutputTokens: 200,
+		Messages: []llm.Message{{
+			Role: llm.RoleUser,
+			Text: "Summarize the key trends in this chart.",
+			Media: []llm.MediaPart{{
+				Token:    ref.Token,
+				MIME:     "image/png",
+				Size:     uint64(len(data)),
+				Filename: "chart.png",
+			}},
+		}},
 	})
 	if err != nil {
 		return err
 	}
 	return c.Reply(resp.Text)
+}
 ```
 
-| 字段 | 含义 |
-| --- | --- |
-| `System` | 系统提示，设定模型的角色和要求 |
-| `Messages` | 对话历史，`Role` 是 `user` 或 `assistant`，最后一条是这次的问题 |
-| `Model` | 指定模型。不填时用机器人主人设置的缺省模型 |
-| `MaxOutputTokens` | 回答的长度上限。不填时用模型的设置 |
+## 模型与生成参数
 
-返回的 `resp.Model` 是实际使用的模型。
+指定 `Model` 时，可设置 `Fallback: true` 允许在该模型失败后回退到 Agent 备用链（留空 `Model` 时始终启用备用链），实际使用的模型名见 `resp.Model`：
 
-## 没有配置模型时
+```go title="options.go"
+package plugin
 
-机器人主人没有安装 Agent 或没有配置模型时，调用返回错误。给用户一个明确的提示：
+import (
+	"fmt"
 
-```go
-	resp, err := llm.Generate(c, llm.Request{Messages: []llm.Message{{Role: llm.RoleUser, Text: question}}})
-	if errcode.Of(err) == errcode.Unavailable {
-		return c.Reply("AI is not configured on this bot.")
-	}
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/llm"
+)
+
+func askWithModel(c *sdk.CommandContext, question string) error {
+	resp, err := llm.Generate(c, llm.Request{
+		System: "You are a concise assistant. Answer in one sentence.",
+		Messages: []llm.Message{
+			{Role: llm.RoleUser, Text: "What is Go?"},
+			{Role: llm.RoleAssistant, Text: "Go is a programming language created at Google."},
+			{Role: llm.RoleUser, Text: question},
+		},
+		Model:           "fast-chat",
+		Fallback:        true,
+		MaxOutputTokens: 200,
+	})
 	if err != nil {
 		return err
 	}
-	return c.Reply(resp.Text)
+	return c.Reply(fmt.Sprintf("[%s] %s", resp.Model, resp.Text))
+}
 ```
 
-机器人主人也可以只允许部分插件调用模型。不在名单里时错误码是 `PERMISSION_DENIED`。
+| 字段 | 说明 |
+| --- | --- |
+| `System` | 系统提示，设定角色与约束 |
+| `Messages` | 对话列表（至少一条），`Role` 为 `llm.RoleUser` 或 `llm.RoleAssistant` |
+| `Model` | 指定模型名；留空使用 Agent 缺省 `chat_model` |
+| `Fallback` | 指定了 `Model` 且失败时是否尝试备用模型链 |
+| `MaxOutputTokens` | 输出 Token 上限；`0` 使用模型默认限制 |
 
-## 保存对话历史
+## 保存对话历史 {#保存对话历史}
 
-多轮对话需要把之前说过的话再传给模型。`sdk/conversation` 帮你按顺序保存：
+`sdk/conversation` 为插件按 `key` 持久化私有的 JSON 对象序列，提供 `List`、`Append` 和 `Clear`（共享聊天归档见[消息历史归档](history.md)）：
 
-```go
+```go title="conversation.go"
+package plugin
+
 import (
 	"encoding/json"
 
@@ -115,50 +206,68 @@ import (
 	"github.com/AlonaBot/AlonaBot/sdk/llm"
 )
 
-func chat(c *sdk.CommandContext, text string) error {
-	key := c.Session() + "|" + c.User()
-
-	// 取出历史
-	entries, _, _, err := conversation.List(c, key, 0)
-	if err != nil {
-		return err
-	}
-	var history []llm.Message
-	for _, e := range entries {
-		var m llm.Message
-		if err := json.Unmarshal(e.Entry, &m); err != nil {
+func registerChatCommands(p *sdk.Plugin) {
+	p.Command("chat").Handle(func(c *sdk.CommandContext, text string) error {
+		key := c.Session() + "|" + c.User()
+		entries, _, _, err := conversation.List(c, key, 0)
+		if err != nil {
 			return err
 		}
-		history = append(history, m)
-	}
+		var messages []llm.Message
+		for _, e := range entries {
+			var m llm.Message
+			if err := json.Unmarshal(e.Entry, &m); err != nil {
+				return err
+			}
+			messages = append(messages, m)
+		}
 
-	// 提问
-	question := llm.Message{Role: llm.RoleUser, Text: text}
-	resp, err := llm.Generate(c, llm.Request{Messages: append(history, question)})
-	if err != nil {
-		return err
-	}
+		question := llm.Message{Role: llm.RoleUser, Text: text}
+		resp, err := llm.Generate(c, llm.Request{Messages: append(messages, question)})
+		if err != nil {
+			return err
+		}
 
-	// 保存这一轮
-	answer := llm.Message{Role: llm.RoleAssistant, Text: resp.Text}
-	q, _ := json.Marshal(question)
-	a, _ := json.Marshal(answer)
-	if _, err := conversation.Append(c, key, q, a); err != nil {
-		return err
-	}
-	return c.Reply(resp.Text)
+		answer := llm.Message{Role: llm.RoleAssistant, Text: resp.Text}
+		q, err := json.Marshal(question)
+		if err != nil {
+			return err
+		}
+		a, err := json.Marshal(answer)
+		if err != nil {
+			return err
+		}
+		if _, err := conversation.Append(c, key, q, a); err != nil {
+			return err
+		}
+		return c.Reply(resp.Text)
+	})
+
+	p.Command("chat", "reset").Handle(func(c *sdk.CommandContext) error {
+		key := c.Session() + "|" + c.User()
+		if err := conversation.Clear(c, key); err != nil {
+			return err
+		}
+		return c.Reply("Conversation history cleared.")
+	})
 }
 ```
 
-`key` 决定哪些消息算同一段对话。上面按「会话 + 用户」区分，所以群里每个人有各自的上下文。清空用 `conversation.Clear(c, key)`。
-
-历史越长，每次调用越慢、越贵。实际使用时只取最近的若干条。
-
 ## 测试
 
-测试里用一个假的模型，不需要密钥，也不联网：
+在 `plugintest` 中注入假模型，无需密钥或网络即可测试：
 
-```go
+```go title="llm_test.go"
+package plugin_test
+
+import (
+	"context"
+	"testing"
+
+	"github.com/AlonaBot/AlonaBot/plugintest"
+	"github.com/AlonaBot/AlonaBot/sdk/llm"
+)
+
 func TestAsk(t *testing.T) {
 	h := plugintest.New(t).Plugin(New()).LLM(func(_ context.Context, _ llm.Request) (llm.Response, error) {
 		return llm.Response{Text: "42", Model: "fake"}, nil
@@ -168,10 +277,6 @@ func TestAsk(t *testing.T) {
 }
 ```
 
-想检查插件传给模型的内容，为回调的请求参数命名并存下来再断言。
+## 下一步
 
-## 工具循环
-
-需要模型调用工具时，通过 `sdk/agent` 的 `agent.Run` 传入 `agent.RunRequest`。其中 `Input` 使用同一 `llm.Request`，`Tools` 指定工具目录；返回 `Text`、模型与工具步骤，以及各步的完整错误。流式运行使用 `agent.RunStream`。
-
-`sdk/agent/goal` 用于创建持久目标，并查询状态、暂停、恢复或取消执行；目标按可验证条件验收。
+需要模型自动调用工具（`agent.Run` / `agent.RunStream`）、自动投递的主动对话轮次（`agent.RunTurn`）或读取会话上下文（`agent.GetContext`），请参阅 [Agent SDK](agent-sdk.md)；持久目标管理见 [Agent 持久目标](agent-goals.md)。
