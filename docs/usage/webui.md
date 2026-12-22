@@ -9,7 +9,7 @@ WebUI 是浏览器里的管理界面。Docker Compose 首次启动时自动启�
 
 浏览器打开 `http://127.0.0.1:7650`（或你设置的 `base_url`），输入管理 token。
 
-本机首次打开时，复制页面上的管理 token，确认保存后登录。也可运行 `alonabot admin-token show --data-dir <数据目录>` 读取；凭据保存在 `admin_token` 文件中。
+本机首次打开时，复制页面上的管理 token，确认保存后登录。也可运行 `alonabot admin token show --data-dir <数据目录>` 读取；凭据保存在 `admin_token` 文件中。
 
 ## 能做什么
 
@@ -47,5 +47,5 @@ Core 根据字段策略热更新或自动重启组件。查看表单内的生效
 WebUI 本身也是一个组件，可以换成社区制作的其他界面：
 
 ```sh
-alonabot install <别的 WebUI 组件> --replace --yes
+alonabot plugin install <别的 WebUI 组件> --replace --yes
 ```

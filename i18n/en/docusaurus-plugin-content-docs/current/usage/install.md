@@ -28,7 +28,7 @@ Download the [official Compose file](https://github.com/AlonaBot/AlonaBot/blob/m
 ```sh
 curl --fail --location -o docker-compose.yml https://raw.githubusercontent.com/AlonaBot/AlonaBot/main/docker-compose.yml
 docker compose up -d
-docker compose exec alonabot alonabot admin-token show --data-dir /data
+docker compose exec alonabot alonabot admin token show --data-dir /data
 ```
 
 </TabItem>
@@ -37,7 +37,7 @@ docker compose exec alonabot alonabot admin-token show --data-dir /data
 ```powershell
 curl.exe --fail --location -o docker-compose.yml https://raw.githubusercontent.com/AlonaBot/AlonaBot/main/docker-compose.yml
 docker compose up -d
-docker compose exec alonabot alonabot admin-token show --data-dir /data
+docker compose exec alonabot alonabot admin token show --data-dir /data
 ```
 
 </TabItem>
@@ -75,7 +75,7 @@ The script downloads the latest stable release by default, verifies the archive,
 | Data | `/var/lib/alonabot` | `~/Library/Application Support/AlonaBot/data` |
 | Service | `alonabot.service`, starts at boot | Current user's launchd service, starts at login |
 
-Read credentials with `alonabot admin-token show --data-dir <data-directory>`.
+Read credentials with `alonabot admin token show --data-dir <data-directory>`.
 
 With Core running, [install official components](#install-official-components) in another terminal.
 
@@ -156,8 +156,8 @@ See [Platform connections](../platforms/index.md) for account creation and Adapt
 After installing an archive, install and enable WebUI in another terminal:
 
 ```sh
-alonabot install --source AlonaBot/alonabot-webui --yes
-alonabot enable alonabot-webui-admin
+alonabot plugin install --source AlonaBot/alonabot-webui --yes
+alonabot plugin enable alonabot-webui-admin
 ```
 
 Examples use `alonabot` on PATH and run from the directory where Core was started. Manual installation uses the default `data` directory; for a system service, append its data directory to management commands. Docker Compose enables WebUI automatically.
@@ -181,7 +181,7 @@ Then open `http://127.0.0.1:7650` on your computer. See [Settings](settings.md#d
 Stop Core before regenerating the token. The previous token and active management sessions will expire:
 
 ```sh
-alonabot admin-token reset --data-dir <data-directory>
+alonabot admin token reset --data-dir <data-directory>
 ```
 
 ## Next steps

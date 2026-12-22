@@ -154,13 +154,13 @@ func startWithWebUI(ctx context.Context, plugin *sdk.Plugin) (*embedded.Core, er
   Core 启动后，在同一工作目录执行：
 
   ```sh
-  alonabot install ./webui.tar.gz --yes --data-dir ./bot-data --admin-url http://127.0.0.1:7650
-  alonabot enable alonabot-webui-admin --data-dir ./bot-data --admin-url http://127.0.0.1:7650
+  alonabot plugin install ./webui.tar.gz --yes --data-dir ./bot-data --admin-url http://127.0.0.1:7650
+  alonabot plugin enable alonabot-webui-admin --data-dir ./bot-data --admin-url http://127.0.0.1:7650
   ```
 
 为 `https://example.com/` 配置反向代理，保留请求的 Host 和路径。将 `/bot/` 下的请求交给宿主服务，由已有挂载处理组件路由和媒体。将 WebUI 的其余路径转发到 `http://127.0.0.1:7650`，包括根路径、静态资源、`/api/` 和 `/plugins/`。登录要求浏览器的协议、主机和端口与代码中的 `BaseURL` 一致。
 
-代理配置完成后，在 `https://example.com/` 打开 WebUI。用 `alonabot admin-token show --data-dir ./bot-data` 读取管理 token 并登录。
+代理配置完成后，在 `https://example.com/` 打开 WebUI。用 `alonabot admin token show --data-dir ./bot-data` 读取管理 token 并登录。
 
 ## 普通 Go 构建的组件资源
 

@@ -119,7 +119,7 @@ changelog/
 Create a Release matching the component version, such as `v1.0.0`, and upload the platform archives from `bin/`.
 
 ```sh
-alonabot install --source yourname/alonabot-plugin-todo --yes
+alonabot plugin install --source yourname/alonabot-plugin-todo --yes
 ```
 
 Core selects the host platform archive, reads its declarations, and installs it. Afterwards the component updates only from the same repository; add `--replace` to replace an installed Adapter, Agent or WebUI with one from another repository.
@@ -133,7 +133,7 @@ The official WebUI store source is [AlonaBot/plugin-store](https://github.com/Al
 Give users the archive for their platform and run:
 
 ```sh
-alonabot install ./alonabot-plugin-todo-1.0.0-linux-amd64.tar.gz --yes
+alonabot plugin install ./alonabot-plugin-todo-1.0.0-linux-amd64.tar.gz --yes
 ```
 
 WebUI upload installation also accepts a single archive.

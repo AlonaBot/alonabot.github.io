@@ -154,13 +154,13 @@ func startWithWebUI(ctx context.Context, plugin *sdk.Plugin) (*embedded.Core, er
   After Core starts, run these commands from the same working directory:
 
   ```sh
-  alonabot install ./webui.tar.gz --yes --data-dir ./bot-data --admin-url http://127.0.0.1:7650
-  alonabot enable alonabot-webui-admin --data-dir ./bot-data --admin-url http://127.0.0.1:7650
+  alonabot plugin install ./webui.tar.gz --yes --data-dir ./bot-data --admin-url http://127.0.0.1:7650
+  alonabot plugin enable alonabot-webui-admin --data-dir ./bot-data --admin-url http://127.0.0.1:7650
   ```
 
 Set up an HTTPS reverse proxy for `https://example.com/` that preserves the request Host and path. Route requests under `/bot/` to the host app, where the existing mount handles component routes and media. Forward the remaining WebUI paths to `http://127.0.0.1:7650`, including the root, static assets, `/api/`, and `/plugins/`. Browser login requires the scheme, host, and port from the `BaseURL` set in code.
 
-Once the proxy is ready, open WebUI at `https://example.com/`. Read the management token with `alonabot admin-token show --data-dir ./bot-data` and use it to sign in.
+Once the proxy is ready, open WebUI at `https://example.com/`. Read the management token with `alonabot admin token show --data-dir ./bot-data` and use it to sign in.
 
 ## Component resources in ordinary Go builds
 

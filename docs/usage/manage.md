@@ -13,38 +13,38 @@ import TabItem from "@theme/TabItem";
 管理命令默认连接正在运行的 Core，并从当前目录的 `data/` 读取 `core_config.json` 与 `admin_token`。数据目录不在默认位置时，加 `--data-dir <数据目录>`；需显式指定本机回环连接地址时，加 `--admin-url http://127.0.0.1:7650`。
 
 ```sh
-alonabot list --data-dir /var/lib/alonabot
+alonabot plugin list --data-dir /var/lib/alonabot
 ```
 
 ## 组件
 
 ```sh
 # 从 GitHub Release 安装
-alonabot install --source yourname/alonabot-plugin-todo --yes
+alonabot plugin install --source yourname/alonabot-plugin-todo --yes
 
 # 从本地平台归档安装
-alonabot install ./alonabot-plugin-todo-1.0.0-linux-amd64.tar.gz --yes
+alonabot plugin install ./alonabot-plugin-todo-1.0.0-linux-amd64.tar.gz --yes
 
 # 查看已安装组件
-alonabot list
+alonabot plugin list
 
 # 停用、启用、重启与重载配置
-alonabot disable alonabot-plugin-todo --yes
-alonabot enable alonabot-plugin-todo
-alonabot restart alonabot-plugin-todo
-alonabot reload alonabot-plugin-todo
+alonabot plugin disable alonabot-plugin-todo --yes
+alonabot plugin enable alonabot-plugin-todo
+alonabot plugin restart alonabot-plugin-todo
+alonabot plugin reload alonabot-plugin-todo
 
 # 固定版本 / 更新到最新版
-alonabot pin alonabot-plugin-todo 1.0.0
-alonabot update alonabot-plugin-todo --yes
+alonabot plugin pin alonabot-plugin-todo 1.0.0
+alonabot plugin update alonabot-plugin-todo --yes
 
 # 回退到保留的代次（程序、配置与受管数据库一并恢复）
-alonabot rollback alonabot-plugin-todo <代次ID> --yes
+alonabot plugin rollback alonabot-plugin-todo <代次ID> --yes
 
 # 卸载（保留数据 / 删除数据 / 删除数据与配置）
-alonabot uninstall alonabot-plugin-todo --yes
-alonabot uninstall alonabot-plugin-todo --purge-data --yes
-alonabot uninstall alonabot-plugin-todo --purge --yes
+alonabot plugin uninstall alonabot-plugin-todo --yes
+alonabot plugin uninstall alonabot-plugin-todo --purge-data --yes
+alonabot plugin uninstall alonabot-plugin-todo --purge --yes
 ```
 
 先运行不带 `--yes` 的命令预览受影响对象，确认后再加 `--yes` 执行。回退会舍弃目标代次之后写入的数据；保留的代次 ID 可在 WebUI 组件详情查看。
@@ -83,15 +83,15 @@ alonabot adapter instance delete main
 
 ```sh
 # 查看全局设置与各组件当前休眠策略及运行态
-alonabot sleep-policy
+alonabot plugin sleep
 
 # 查看单个组件
-alonabot sleep-policy alonabot-plugin-todo
+alonabot plugin sleep alonabot-plugin-todo
 
 # 设为永不休眠、自定义空闲时长或恢复自动判定
-alonabot sleep-policy alonabot-plugin-todo never
-alonabot sleep-policy alonabot-plugin-todo 30m
-alonabot sleep-policy alonabot-plugin-todo auto
+alonabot plugin sleep alonabot-plugin-todo never
+alonabot plugin sleep alonabot-plugin-todo 30m
+alonabot plugin sleep alonabot-plugin-todo auto
 ```
 
 ## 日志
@@ -116,9 +116,9 @@ alonabot logs --trace 0123456789abcdef0123456789abcdef
 日志文件位于数据目录的 `logs/` 下。临时调整全局或单个组件的日志级别：
 
 ```sh
-alonabot log-level
-alonabot log-level alonabot-plugin-todo debug
-alonabot log-level global info
+alonabot logs level
+alonabot logs level alonabot-plugin-todo debug
+alonabot logs level global info
 ```
 
 按追踪 ID 读取步骤树、关联日志与 Agent 执行记录，见[管理 API 参考](../reference/admin-api.md#日志追踪执行记录与模型用量)。

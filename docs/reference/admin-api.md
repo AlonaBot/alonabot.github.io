@@ -16,7 +16,7 @@ Core 管理 API 主版本 2 挂载在 `/api/v2/`，浏览器会话认证挂载�
 <TabItem value="unix" label="Linux / macOS">
 
 ```sh
-alonabot admin-token show --data-dir ./data
+alonabot admin token show --data-dir ./data
 export ALONABOT_ADMIN_TOKEN="<管理 token>"
 ```
 
@@ -24,7 +24,7 @@ export ALONABOT_ADMIN_TOKEN="<管理 token>"
 <TabItem value="powershell" label="Windows (PowerShell)">
 
 ```powershell
-alonabot admin-token show --data-dir .\data
+alonabot admin token show --data-dir .\data
 $env:ALONABOT_ADMIN_TOKEN = "<管理 token>"
 $headers = @{ Authorization = "Bearer $env:ALONABOT_ADMIN_TOKEN" }
 ```
