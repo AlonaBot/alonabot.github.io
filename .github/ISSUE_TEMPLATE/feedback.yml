@@ -1,0 +1,17 @@
+name: 文档反馈 / Documentation feedback
+description: 反馈文档错误、翻译问题或缺失的内容。Report errors, translation issues, or missing content.
+body:
+  - type: input
+    id: page
+    attributes:
+      label: 页面或主题 / Page or topic
+      description: 请贴出对应语言的页面链接，或写明缺少的主题。Link to the page in the language you read, or name the missing topic.
+    validations:
+      required: true
+  - type: textarea
+    id: feedback
+    attributes:
+      label: 问题或建议 / Problem or suggestion
+      description: 哪段说明让你卡住了？希望补充或修正什么？Which passage or step was unclear? What should we add or correct?
+    validations:
+      required: true
