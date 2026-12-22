@@ -15,13 +15,25 @@ To receive or send messages directly, see [Running an adapter on its own](../tut
 
 ## Local development
 
-Run `alonabot run` in a terminal with no platform accounts configured to open terminal chat. Use `--console` to enable it explicitly. Enter `#number` to click a button. Edits appear as new lines marked `(edited)`.
+Run `alonabot run` in a terminal with no platform accounts configured to open terminal chat, or pass `--console` to force it on. Enter `#number` to click a button; edits appear as new lines marked `(edited)`:
+
+```sh
+alonabot run . --console
+```
+
+```text
+> /poll
+Pick one:
+[1] Coffee  [2] Tea
+> #1
+You picked Coffee. (edited)
+```
 
 ## Query account capabilities
 
 Use the CLI to list active accounts and their operation catalogs:
 
-```fish
+```sh
 alonabot adapter instance list
 alonabot adapter actions main
 ```

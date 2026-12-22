@@ -16,8 +16,7 @@ This tutorial builds a todo plugin: `/todo add buy milk` adds an item, and `/tod
 3. Follow the [template README](https://github.com/AlonaBot/alonabot-plugin-template/blob/main/README.md) to prepare the template. Install the CLI from the [quick start](../quick-start.md) and pin the SDK using the commands below. When replacing hello with the todo command, update the command and expected reply in `plugin_test.go` as well.
 
 ```sh
-core_module=github.com/AlonaBot/AlonaBot
-go get "$core_module@v0.6.0"
+go get github.com/AlonaBot/AlonaBot@v0.6.0
 go mod tidy
 ```
 

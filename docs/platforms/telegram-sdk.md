@@ -1,66 +1,124 @@
 ---
 title: Telegram SDK
-description: 在插件中使用 Telegram 权限、事件与平台动作。
+description: 在插件中使用 Telegram 权限、扩展事件与类型化平台动作。
 ---
 
-账号接入见 [Telegram](telegram.md)。通用命令、消息与按钮使用 AlonaBot SDK；Telegram 专属操作由 Adapter 的 Go module 提供。
+账号接入见 [Telegram](telegram.md)。通用命令、消息与按钮使用 AlonaBot SDK；Telegram 专属能力由 Adapter 的 Go module 提供。
 
 ## 导入平台包
 
-选择同一套组件协议 3 的 Adapter 与主仓版本。将下面的两个版本变量设为配套的标签或提交哈希，再在插件工程执行：
+选择同一套组件协议 3 的 Adapter 与主仓版本（下方以 `v0.6.0` 为例；如跟踪开发提交，替换为配套提交哈希），在插件工程执行：
 
 ```sh
-go get "github.com/AlonaBot/alonabot-adapter-telegram@${ADAPTER_REV}" "github.com/AlonaBot/AlonaBot@${CORE_REV}"
+go get github.com/AlonaBot/alonabot-adapter-telegram@v0.6.0 github.com/AlonaBot/AlonaBot@v0.6.0
 ```
 
 | 包 | 用途 |
 | --- | --- |
 | `github.com/AlonaBot/alonabot-adapter-telegram/perm` | 群主与管理员权限 |
-| `github.com/AlonaBot/alonabot-adapter-telegram/event` | 平台事件声明 |
-| `github.com/AlonaBot/alonabot-adapter-telegram/action` | 类型化平台动作 |
+| `github.com/AlonaBot/alonabot-adapter-telegram/event` | 平台扩展事件声明 |
+| `github.com/AlonaBot/alonabot-adapter-telegram/action` | 类型化平台动作与消息句柄辅助函数 |
 
 ## 平台权限
 
 ```go
+package plugin
+
 import (
-    "github.com/AlonaBot/AlonaBot/sdk"
-    "github.com/AlonaBot/AlonaBot/sdk/permission"
-    "github.com/AlonaBot/alonabot-adapter-telegram/perm"
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/permission"
+	"github.com/AlonaBot/alonabot-adapter-telegram/perm"
 )
 
-func New() *sdk.Plugin {
-    p := sdk.NewPlugin()
-    p.Command("owner").Permission(permission.PermissionName(perm.ChatOwner)).
-        Handle(func(c *sdk.CommandContext) error { return c.Reply("You own this chat.") })
-    return p
+func registerTelegramCommands(p *sdk.Plugin) {
+	p.Command("owner").Permission(permission.PermissionName(perm.ChatOwner)).
+		Handle(func(c *sdk.CommandContext) error {
+			return c.Reply("You own this chat.")
+		})
 }
 ```
 
-`perm.ChatOwner` 表示群主，`perm.ChatAdmin` 表示群管理员。通用群管理权限使用 `permission.ChatAdmin`。
+`perm.ChatOwner` 表示群主，`perm.ChatAdmin` 表示群管理员；跨平台通用群管理权限使用 `permission.ChatAdmin`。
 
-## 查询聊天信息
+## 平台事件
+
+直接将 `event` 包导出的事件声明传给 `p.On` 订阅 Telegram 服务消息：
 
 ```go
+package plugin
+
 import (
-    "github.com/AlonaBot/AlonaBot/sdk"
-    tg "github.com/AlonaBot/alonabot-adapter-telegram/action"
+	"fmt"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+	tgevent "github.com/AlonaBot/alonabot-adapter-telegram/event"
+)
+
+func registerTelegramEvents(p *sdk.Plugin) {
+	p.On(tgevent.MessagePinned).Handle(func(c *sdk.EventContext, e *tgevent.MessagePinnedPayload) error {
+		return c.Reply("Pinned message #" + e.MessageID)
+	})
+
+	p.On(tgevent.ForumTopicCreated).Handle(func(c *sdk.EventContext, e *tgevent.ForumTopicCreatedPayload) error {
+		return c.Reply(fmt.Sprintf("New topic: %s", e.Name))
+	})
+}
+```
+
+其余可用事件包括 `tgevent.ForumTopicEdited`、`tgevent.ForumTopicClosed`、`tgevent.ForumTopicReopened`、`tgevent.ChatTitleChanged` 与 `tgevent.ChatMigrated`。
+
+## 平台动作、`To(sid)`、消息句柄与 `CallRaw`
+
+直接传 `c` 调用当前会话动作；指定其他会话时用 `tg.Telegram.Client(c).To(sid)`；持有消息句柄时调用 `tg.SetMessageReactionRef`（自动按句柄选择目标会话与消息 ID）；需要保留原始 JSON 与部分结果时调用 `*Def.CallRaw`：
+
+```go
+package plugin
+
+import (
+	"fmt"
+	"log/slog"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/message"
+	tg "github.com/AlonaBot/alonabot-adapter-telegram/action"
 )
 
 func chatInfo(c *sdk.CommandContext) error {
-    chat, err := tg.GetChat(c, tg.Empty{})
-    if err != nil {
-        return err
-    }
-    return c.Reply(chat.Title)
+	chat, err := tg.GetChat(c, tg.Empty{})
+	if err != nil {
+		return err
+	}
+	return c.Reply(chat.Title)
+}
+
+func otherChatMemberCount(c *sdk.CommandContext, groupID string) error {
+	sid := message.SID("main", message.ChatGroup, groupID, "")
+	count, err := tg.GetChatMemberCount(tg.Telegram.Client(c).To(sid), tg.Empty{})
+	if err != nil {
+		return err
+	}
+	return c.Reply(fmt.Sprintf("%d members", count))
+}
+
+func thumbsUpIncoming(c *sdk.CommandContext) error {
+	_, err := tg.SetMessageReactionRef(c, c.Event().Ref(), tg.SetMessageReactionParams{
+		Reaction: []tg.Reaction{{Type: "emoji", Emoji: "👍"}},
+	})
+	return err
+}
+
+func rawChatInfo(c *sdk.CommandContext) error {
+	res, err := tg.GetChatDef.CallRaw(c, tg.Empty{})
+	if res != nil {
+		slog.Info("raw telegram chat", "bytes", len(res.Raw), "title", res.Value.Title)
+	}
+	if err != nil {
+		return err
+	}
+	return c.Reply(res.Value.Title)
 }
 ```
 
-`tg.GetChat` 与 `tg.GetChatMemberCount` 都接收 `tg.Empty{}`，但平台标识独立。指定会话时把首参换成 `tg.Telegram.Client(c).To(sid)`。若已取得消息句柄，使用 `tg.SetMessageReactionRef(c, ref, params)`，目标随句柄选择，不沿用当前会话。`tg.GetChatDef.CallRaw` 可同时取得原始 JSON、解码值及平台错误。
+同类消息句柄入口还有 `tg.PinChatMessageRef` 与 `tg.UnpinChatMessageRef`。
 
-## 查询账号操作
-
-```fish
-alonabot adapter actions main
-```
-
-结果列出当前账号的操作名称与输入 Schema，用于确认平台调用参数。联调流程见[在平台上联调插件](development.md)。
+查看运行中账号的全部操作与输入 Schema，见[查询账号能力](index.md#查询账号能力)；联调流程见[在平台上联调插件](development.md)。

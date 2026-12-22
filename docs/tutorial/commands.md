@@ -59,13 +59,29 @@ SDK 根据 Handler 的函数签名生成参数声明。Core 按声明解析命�
 | `*message.ImageSegment` | 图片消息段 |
 | `message.Chain` | 剩余消息链，可包含图片和文字 |
 
-例如，`number int` 将命令后的数字绑定到 `number`：
+例如，`number int` 将命令后的数字绑定到 `number`；需要提及用户或图片附件时直接声明 `sdk.UserID` 与 `*message.ImageSegment`：
 
 ```go
+package plugin
+
+import (
+	"fmt"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/message"
+)
+
+func registerParamCommands(todo *sdk.CommandGroup) {
 	todo.Command("done").Description("Mark an item as done").
 		Handle(func(c *sdk.CommandContext, number int) error {
 			return c.Reply(fmt.Sprintf("Item %d done.", number))
 		})
+
+	todo.Command("assign").Description("Assign a task with an optional photo").
+		Handle(func(c *sdk.CommandContext, target sdk.UserID, photo *message.ImageSegment) error {
+			return c.Reply(fmt.Sprintf("Assigned to %s (caption: %s)", target, photo.Caption))
+		})
+}
 ```
 
 ```text
@@ -83,21 +99,26 @@ Item 2 done.
 
 ```go
 type ListArgs struct {
-	Page int `arg:"page" default:"1"`
+	Page  int  `arg:"page" default:"1"`
+	Limit *int `arg:"limit"` // 省略时为 nil
 }
 
 func list(c *sdk.CommandContext, args ListArgs) error {
-	return c.Reply(fmt.Sprintf("Page %d", args.Page))
+	limit := 20
+	if args.Limit != nil {
+		limit = *args.Limit
+	}
+	return c.Reply(fmt.Sprintf("Page %d (limit %d)", args.Page, limit))
 }
 ```
 
-在 `New` 里注册 `todo.Command("list").Handle(list)`。`Page` 的类型是 `int`，`arg:"page"` 指定用法中的参数名，`default:"1"` 指定省略时的值：
+在 `New` 里注册 `todo.Command("list").Handle(list)`。`Page` 用 `default:"1"` 提供默认值，`Limit` 用指针类型 `*int` 区分是否传入：
 
 ```text
 > /todo list
-Page 1
-> /todo list 3
-Page 3
+Page 1 (limit 20)
+> /todo list 3 50
+Page 3 (limit 50)
 ```
 
 | 字段声明 | 绑定方式 |
@@ -166,15 +187,24 @@ Core 根据账号配置同步菜单，菜单说明跟随语言文件翻译。
 官方 Adapter 中，Telegram 支持按聊天设置菜单。将 Telegram 账号的 `auto_sync_commands` 设为 `false`，插件收到该聊天的 `event.CommandMenuReady` 后，用 `sdk/command` 写入整份菜单：
 
 ```go
-p.OnAccount(event.CommandMenuReady).Handle(func(c *sdk.AccountContext, ready *message.CommandMenuReadyPayload) error {
-	if ready.ChatID == "" {
-		return nil
-	}
-	return command.SetMenu(c, ready.AdapterInstanceID, command.Menu{
-		Scope:    command.Scope{Type: command.MenuChat, ChatID: ready.ChatID},
-		Commands: []command.Item{{Name: "hello", Description: "Say hello"}},
+import (
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/command"
+	"github.com/AlonaBot/AlonaBot/sdk/event"
+	"github.com/AlonaBot/AlonaBot/sdk/message"
+)
+
+func registerCustomMenu(p *sdk.Plugin) {
+	p.OnAccount(event.CommandMenuReady).Handle(func(c *sdk.AccountContext, ready *message.CommandMenuReadyPayload) error {
+		if ready.ChatID == "" {
+			return nil
+		}
+		return command.SetMenu(c, ready.AdapterInstanceID, command.Menu{
+			Scope:    command.Scope{Type: command.MenuChat, ChatID: ready.ChatID},
+			Commands: []command.Item{{Name: "hello", Description: "Say hello"}},
+		})
 	})
-})
+}
 ```
 
 `ready.ChatID` 为空表示账号整体就绪。为聊天写菜单时，直接将非空的 `ready.ChatID` 传给 `Scope.ChatID`。它是带类型的聊天 ID，例如 `group:-100123456`，同一聊天的各话题共用菜单。范围除了 `command.MenuChat`，还有 `command.MenuAdministrators` 和带 `UserID` 的 `command.MenuMember`。每份菜单最多 100 条，不同语言按 `LanguageCode` 分别设置，空串是缺省语言。
@@ -187,23 +217,67 @@ p.OnAccount(event.CommandMenuReady).Handle(func(c *sdk.AccountContext, ready *me
 | `command.MenuStatus` | 查看模式、是否就绪和最近一次错误 |
 | `command.SyncMenu` | 重新同步；平台菜单被外部改乱或切换失败后用它修复 |
 
+查询、删除、检查状态与重新同步菜单的完整用法：
+
+```go
+package plugin
+
+import (
+	"fmt"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/command"
+)
+
+func inspectAndResetMenu(c *sdk.CommandContext, instanceID, chatID string) error {
+	scope := command.Scope{Type: command.MenuChat, ChatID: chatID}
+
+	items, err := command.GetMenu(c, instanceID, scope, "")
+	if err != nil {
+		return err
+	}
+	status, err := command.MenuStatus(c, instanceID)
+	if err != nil {
+		return err
+	}
+	if err := command.DeleteMenu(c, instanceID, scope, ""); err != nil {
+		return err
+	}
+	if err := command.SyncMenu(c, instanceID); err != nil {
+		return err
+	}
+	return c.Reply(fmt.Sprintf("had %d items, ready=%v", len(items), status.Ready))
+}
+```
+
 `clear_commands_on_disable`（缺省 `true`）决定从自动切到手动时是否先清空框架写入的菜单。
 
 ### 列出可用的命令
 
-写帮助类插件时，用 `command.List(c)` 取当前会话里生效的命令：`entry.Path`、`entry.Aliases` 是命令名，`entry.Description` 是当前语言的命令说明。按 `entry.PluginID` 分组，用本地化的 `entry.PluginName` 和 `entry.PluginDescription` 展示插件，再用 `entry.Params` 中的 `Name`、`Optional` 和 `RawTail` 生成参数用法。完整例子见[官方 builtin 插件](https://github.com/AlonaBot/alonabot-plugin-builtin/blob/v0.2.0/internal/builtin/handler/help.go)。
+写帮助类插件时，用 `command.List(c)` 取当前会话里生效的命令：`entry.Path`、`entry.Aliases` 是命令名，`entry.Description` 是当前语言的命令说明。按 `entry.PluginID` 分组，用本地化的 `entry.PluginName` 和 `entry.PluginDescription` 展示插件，再用 `entry.Params` 中的 `Name`、`Optional` 和 `RawTail` 生成参数用法。完整例子见[官方 builtin 插件](https://github.com/AlonaBot/alonabot-plugin-builtin/blob/main/internal/builtin/handler/help.go)。
 
-例如，在已有的帮助 Handler 中，把待办插件的命令名和说明追加到 `lines`（`[]string`）。用 `strings.Join` 保留多级命令各词之间的空格。
+下面在帮助命令中列出待办插件的命令名和说明，用 `strings.Join` 保留多级命令各词之间的空格：
 
 ```go
-entries, err := command.List(c)
-if err != nil {
-    return err
-}
-for _, entry := range entries {
-    if entry.PluginID == "alonabot-plugin-todo" {
-        lines = append(lines, strings.Join(entry.Path, " ")+" — "+entry.Description)
-    }
+import (
+	"strings"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/command"
+)
+
+func listTodoCommands(c *sdk.CommandContext) error {
+	entries, err := command.List(c)
+	if err != nil {
+		return err
+	}
+	var lines []string
+	for _, entry := range entries {
+		if entry.PluginID == "alonabot-plugin-todo" {
+			lines = append(lines, strings.Join(entry.Path, " ")+" — "+entry.Description)
+		}
+	}
+	return c.Reply(strings.Join(lines, "\n"))
 }
 ```
 

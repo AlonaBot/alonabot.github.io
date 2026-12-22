@@ -376,11 +376,50 @@
   "home.develop": {
     "message": "Build a plugin"
   },
+  "home.internals": {
+    "message": "Core internals"
+  },
+  "home.protocol": {
+    "message": "Protocol 3.0 · Go 1.27+"
+  },
+  "home.copy": {
+    "message": "Copy"
+  },
+  "home.copied": {
+    "message": "Copied"
+  },
+  "home.copyInstall": {
+    "message": "Copy install command"
+  },
   "home.features": {
     "message": "Core features"
   },
   "home.read": {
-    "message": "Explore the docs"
+    "message": "Explore by role"
+  },
+  "home.track.deploy.title": {
+    "message": "Deploy & Use"
+  },
+  "home.track.deploy.desc": {
+    "message": "Docker Compose setup, chat platforms, WebUI, and AI chat configuration."
+  },
+  "home.track.develop.title": {
+    "message": "Develop"
+  },
+  "home.track.develop.desc": {
+    "message": "From your first command plugin to AI tools, Agent turns, and custom Adapters."
+  },
+  "home.track.internals.title": {
+    "message": "Core Internals"
+  },
+  "home.track.internals.desc": {
+    "message": "Interactive walkthroughs of routing, generations, Protocol 3.0, and tool approvals."
+  },
+  "home.track.store.title": {
+    "message": "Plugin Store"
+  },
+  "home.track.store.desc": {
+    "message": "Browse official and community components, or validate and submit yours."
   },
   "home.agent": {
     "message": "AI conversations"
@@ -390,6 +429,15 @@
   },
   "home.services": {
     "message": "Plugin services"
+  },
+  "home.render": {
+    "message": "HTML rendering"
+  },
+  "home.agentSdk": {
+    "message": "Agent SDK"
+  },
+  "home.routing": {
+    "message": "Event routing"
   },
   "home.capability.isolation.title": {
     "message": "Process isolation"
@@ -528,5 +576,95 @@
   },
   "store.next": {
     "message": "Next page"
+  },
+  "store.publish.open": {
+    "message": "Submit a component"
+  },
+  "store.publish.title": {
+    "message": "Submit a component to the Plugin Store"
+  },
+  "store.publish.subtitle": {
+    "message": "Validate fields locally and prefill the official GitHub issue template. Name, version, description, and icon are read automatically from your latest Release."
+  },
+  "store.publish.close": {
+    "message": "Close dialog"
+  },
+  "store.publish.repoLabel": {
+    "message": "GitHub repository"
+  },
+  "store.publish.detect": {
+    "message": "Fetch latest Release"
+  },
+  "store.publish.detecting": {
+    "message": "Checking…"
+  },
+  "store.publish.repoNormalized": {
+    "message": "Normalized to: {repo}"
+  },
+  "store.publish.repoRequired": {
+    "message": "Enter a GitHub repository (owner/name)."
+  },
+  "store.publish.repoInvalid": {
+    "message": "Invalid repository format. Use owner/name or a full GitHub repository URL."
+  },
+  "store.publish.repoDuplicate": {
+    "message": "This repository is already listed in the official store."
+  },
+  "store.publish.detectNotFound": {
+    "message": "No public Release found. Publish a Release on GitHub first or paste the URL manually."
+  },
+  "store.publish.detectRateLimit": {
+    "message": "GitHub public API rate limit reached. Please paste the Release URL manually."
+  },
+  "store.publish.detectFailed": {
+    "message": "Could not fetch Release automatically. Please paste the Release URL manually."
+  },
+  "store.publish.detectedOk": {
+    "message": "Detected latest Release {tag} ({count} assets) and filled the URL."
+  },
+  "store.publish.roleLabel": {
+    "message": "Component role"
+  },
+  "store.publish.releaseLabel": {
+    "message": "Release URL"
+  },
+  "store.publish.releaseRequired": {
+    "message": "Enter the URL of your latest published Release."
+  },
+  "store.publish.releaseInvalid": {
+    "message": "Use the format https://github.com/owner/name/releases/tag/v1.0.0."
+  },
+  "store.publish.releaseMismatch": {
+    "message": "Release URL does not belong to the repository entered above."
+  },
+  "store.publish.tagsLabel": {
+    "message": "Search tags (optional, comma or space separated)"
+  },
+  "store.publish.tagsInvalid": {
+    "message": "Invalid tag format or length: {tags}"
+  },
+  "store.publish.tagsTooMany": {
+    "message": "Use at most {max} tags."
+  },
+  "store.publish.confirmLegend": {
+    "message": "Before submitting"
+  },
+  "store.publish.confirmArchive": {
+    "message": "The Release provides platform archives containing plugin.yaml and required assets."
+  },
+  "store.publish.confirmUnique": {
+    "message": "The repository hosts a real component with no duplicate entry in the index."
+  },
+  "store.publish.confirmReview": {
+    "message": "I understand maintainers review requests and will submit the prefilled GitHub issue."
+  },
+  "store.publish.copy": {
+    "message": "Copy prefilled URL"
+  },
+  "store.publish.copied": {
+    "message": "Issue URL copied"
+  },
+  "store.publish.submit": {
+    "message": "Open GitHub submission"
   }
 }

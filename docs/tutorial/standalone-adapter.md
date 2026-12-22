@@ -3,14 +3,17 @@ title: 独立运行 Adapter
 description: 用单个平台账号收发消息，或通过 HTTP 发送告警。
 ---
 
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
 只需要收发消息时，用 `sdk/adapter` 启动一个账号。需要命令、权限或插件时，使用[嵌入 Core](embedded.md#嵌入已有-go-应用)。Go 版本按适配器工程的 `go.mod` 要求选择。同一个机器人账号只在一个节点启动。
 
 ## 在 Go 应用中使用
 
-下面用 Telegram Adapter `v0.5.0` 举例。在 Go module 中固定依赖后，调用时传入账号配置，如 `map[string]any{"token": token}`。示例将数据保存在 `./bot-data`，省略 `DataDir` 则使用停止后删除的临时目录。该目录保存接收游标和适配器文件。
+下面用支持组件协议 3 的 Telegram Adapter `v0.6.0` 举例。在 Go module 中固定兼容版本的依赖后，调用时传入账号配置，如 `map[string]any{"token": token}`。示例将数据保存在 `./bot-data`，省略 `DataDir` 则使用停止后删除的临时目录。该目录保存接收游标和适配器文件。
 
 ```sh
-go get github.com/AlonaBot/alonabot-adapter-telegram@v0.5.0 github.com/AlonaBot/AlonaBot@v0.6.0
+go get github.com/AlonaBot/alonabot-adapter-telegram@v0.6.0 github.com/AlonaBot/AlonaBot@v0.6.0
 ```
 
 ```go
@@ -64,7 +67,7 @@ mux.Handle("/bot/", http.StripPrefix("/bot", bot.Handler(apiToken)))
 go run ./cmd/alonabot-adapter-telegram
 ```
 
-QQ 和 OneBot 11 各用自己的账号配置及入口目录。参见 [QQ](https://github.com/AlonaBot/alonabot-adapter-qq/blob/v0.2.0/docs/development.md#run-standalone) 和 [OneBot 11](https://github.com/AlonaBot/alonabot-adapter-onebot11/blob/v0.5.0/docs/development.md#run-the-adapter-directly)。
+QQ 和 OneBot 11 各用自己的账号配置及入口目录。参见 [QQ](https://github.com/AlonaBot/alonabot-adapter-qq/blob/main/docs/development.md#run-standalone) 和 [OneBot 11](https://github.com/AlonaBot/alonabot-adapter-onebot11/blob/main/docs/development.md#run-the-adapter-directly)。
 
 这些入口调用 `adapter.NewBot(telegram.New()).Run()` 或相应平台的构造函数。`Run` 读取工作目录的 `bot.json`，监听地址默认是 `127.0.0.1:8090`，保存状态到 `data/`，向标准输出打印收到的事件。按 Ctrl-C 停止。
 
@@ -93,6 +96,9 @@ func runAdapter() error {
 
 把 `BOT_API_TOKEN` 设成监听所用的 HTTP token，并把 SID 换成机器人可达的会话：
 
+<Tabs groupId="shell">
+<TabItem value="unix" label="Linux / macOS">
+
 ```sh
 curl --fail-with-body http://127.0.0.1:8090/send \
   -H "Authorization: Bearer $BOT_API_TOKEN" \
@@ -105,6 +111,19 @@ curl --fail-with-body http://127.0.0.1:8090/call \
   -H 'Content-Type: application/json' \
   -d '{"name":"telegram.get_chat","version":1,"to":"mybot:private:123456","params":{}}'
 ```
+
+</TabItem>
+<TabItem value="powershell" label="Windows (PowerShell)">
+
+```powershell
+$headers = @{ Authorization = "Bearer $env:BOT_API_TOKEN" }
+Invoke-RestMethod http://127.0.0.1:8090/send -Method Post -Headers $headers -ContentType "application/json" -Body '{"to":"mybot:private:123456","text":"Service recovered"}'
+Invoke-RestMethod http://127.0.0.1:8090/operations -Headers $headers
+Invoke-RestMethod http://127.0.0.1:8090/call -Method Post -Headers $headers -ContentType "application/json" -Body '{"name":"telegram.get_chat","version":1,"to":"mybot:private:123456","params":{}}'
+```
+
+</TabItem>
+</Tabs>
 
 ## 接入 Uptime Kuma
 

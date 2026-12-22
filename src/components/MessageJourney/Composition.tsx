@@ -1,5 +1,16 @@
 import React from "react";
-import {AbsoluteFill, Easing, interpolate, useCurrentFrame} from "remotion";
+import { AbsoluteFill, Easing, interpolate, useCurrentFrame } from "remotion";
+import {
+  BrandMarkGlyph,
+  easeProgress,
+  fadeIn,
+  FONT_MONO,
+  FONT_SANS,
+  STAGE_COLORS,
+  StageBackdrop,
+  StageHeader,
+  type Lang,
+} from "../RemotionStage/theme";
 import {
   COMMAND,
   CORE,
@@ -10,28 +21,14 @@ import {
   STEPS,
   WIDTH,
   stepAt,
-  type Lang,
   type StationId,
 } from "./scenes";
 
-// 颜色全部取站点主题变量，Player 与文档同在一个页面，明暗主题自动跟随。
-const C = {
-  text: "var(--ifm-font-color-base)",
-  muted: "var(--ifm-color-emphasis-600)",
-  boxFill: "var(--ifm-color-emphasis-100)",
-  boxStroke: "var(--ifm-color-emphasis-300)",
-  primary: "var(--ifm-color-primary)",
-  activeFill: "color-mix(in srgb, var(--ifm-color-primary) 16%, var(--ifm-background-color))",
-  reply: "var(--ifm-color-success)",
-  coreFill: "color-mix(in srgb, var(--ifm-color-primary) 5%, var(--ifm-background-color))",
-};
-
 const center = (id: StationId) => {
   const s = STATIONS[id];
-  return {x: s.x + s.w / 2, y: s.y + s.h / 2};
+  return { x: s.x + s.w / 2, y: s.y + s.h / 2 };
 };
 
-// 沿站点序列插值，progress 取 0..1。
 const along = (path: StationId[], progress: number) => {
   if (path.length === 1) return center(path[0]);
   const t = progress * (path.length - 1);
@@ -39,18 +36,31 @@ const along = (path: StationId[], progress: number) => {
   const a = center(path[i]);
   const b = center(path[i + 1]);
   const k = t - i;
-  return {x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k};
+  return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
 };
 
-const travel = (local: number, duration: number) =>
-  interpolate(local, [0, duration * 0.6], [0, 1], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-    easing: Easing.inOut(Easing.cubic),
-  });
-
-const Box: React.FC<{id: StationId; lang: Lang; active: boolean}> = ({id, lang, active}) => {
+const Box: React.FC<{ id: StationId; lang: Lang; active: boolean; tone?: "primary" | "secondary" | "success" }> = ({
+  id,
+  lang,
+  active,
+  tone = "primary",
+}) => {
   const s = STATIONS[id];
+  const stroke = active
+    ? tone === "secondary"
+      ? STAGE_COLORS.secondary
+      : tone === "success"
+        ? STAGE_COLORS.success
+        : STAGE_COLORS.primary
+    : STAGE_COLORS.line;
+  const fill = active
+    ? tone === "secondary"
+      ? STAGE_COLORS.secondarySoft
+      : tone === "success"
+        ? STAGE_COLORS.successSoft
+        : STAGE_COLORS.primarySoft
+    : STAGE_COLORS.surface;
+
   return (
     <g>
       <rect
@@ -59,17 +69,17 @@ const Box: React.FC<{id: StationId; lang: Lang; active: boolean}> = ({id, lang, 
         width={s.w}
         height={s.h}
         rx={12}
-        fill={active ? C.activeFill : C.boxFill}
-        stroke={active ? C.primary : C.boxStroke}
-        strokeWidth={active ? 3 : 1.5}
+        fill={fill}
+        stroke={stroke}
+        strokeWidth={active ? 2.4 : 1.4}
       />
       <text
         x={s.x + s.w / 2}
-        y={id === "user" || id === "plugin" ? s.y + 26 : s.y + s.h / 2 + 7}
+        y={id === "user" || id === "plugin" ? s.y + 30 : s.y + s.h / 2 + 5.5}
         textAnchor="middle"
-        fontSize={19}
-        fontWeight={active ? 700 : 500}
-        fill={C.text}
+        fontSize={lang === "en" ? 14.5 : 16.5}
+        fontWeight={active ? 700 : 550}
+        fill={STAGE_COLORS.ink}
       >
         {s.label[lang]}
       </text>
@@ -77,111 +87,269 @@ const Box: React.FC<{id: StationId; lang: Lang; active: boolean}> = ({id, lang, 
   );
 };
 
-const Bubble: React.FC<{x: number; y: number; text: string; mine: boolean; opacity?: number}> = ({x, y, text, mine, opacity = 1}) => {
-  // SVG 文本无法在渲染前测量，按全角/半角估算宽度。
-  const w = Math.max(40, Array.from(text).reduce((sum, ch) => sum + (ch.charCodeAt(0) > 0x2e80 ? 16 : 9), 0) + 20);
+const Bubble: React.FC<{
+  x: number;
+  y: number;
+  text: string;
+  mine: boolean;
+  opacity?: number;
+}> = ({ x, y, text, mine, opacity = 1 }) => {
+  const w = Math.max(
+    44,
+    Array.from(text).reduce((sum, ch) => sum + (ch.charCodeAt(0) > 0x2e80 ? 15 : 8.8), 0) + 22,
+  );
   const left = mine ? x - w : x;
   return (
     <g opacity={opacity}>
-      <rect x={left} y={y} width={w} height={34} rx={10} fill={mine ? C.primary : C.boxStroke} />
-      <text x={left + 10} y={y + 23} fontSize={15} style={{fontFamily: "var(--ifm-font-family-monospace)"}} fill={mine ? "#fff" : C.text}>
+      <rect
+        x={left}
+        y={y}
+        width={w}
+        height={34}
+        rx={10}
+        fill={mine ? STAGE_COLORS.primary : STAGE_COLORS.surfaceElevated}
+        stroke={mine ? "none" : STAGE_COLORS.line}
+        strokeWidth={1.2}
+      />
+      <text
+        x={left + 11}
+        y={y + 22}
+        fontSize={14}
+        fontWeight={mine ? 600 : 500}
+        style={{ fontFamily: FONT_MONO }}
+        fill={mine ? STAGE_COLORS.primaryInk : STAGE_COLORS.ink}
+      >
         {text}
       </text>
     </g>
   );
 };
 
-export const MessageJourneyComposition: React.FC<{lang: Lang}> = ({lang}) => {
+export const MessageJourneyComposition: React.FC<{ lang: Lang }> = ({ lang }) => {
   const frame = useCurrentFrame();
   const index = stepAt(frame);
   const step = STEPS[index];
   const local = frame - STEP_STARTS[index];
-  const p = travel(local, step.durationInFrames);
+  const p = easeProgress(local, 0, step.durationInFrames * 0.62);
   const id = (name: string) => STEPS.findIndex((s) => s.id === name);
   const sendIndex = id("send");
   const wakeIndex = id("wake");
+  const afterIndex = id("after");
 
-  // 1. 打字效果：首步按帧截取命令字符串。
   const typed = COMMAND.slice(
     0,
-    Math.round(interpolate(frame, [8, 60], [0, COMMAND.length], {extrapolateLeft: "clamp", extrapolateRight: "clamp"})),
+    Math.round(
+      interpolate(frame, [6, 56], [0, COMMAND.length], {
+        extrapolateLeft: "clamp",
+        extrapolateRight: "clamp",
+      }),
+    ),
   );
 
-  // 2. 请求包：发送阶段起已交给插件，不再显示。
   const request = index >= 1 && index < sendIndex ? along(step.path, p) : null;
-
-  // 3. 回复包：发送阶段沿 reply 路径回到用户。
   const replyPath = STEPS[sendIndex].reply!;
   const replyProgress = index === sendIndex ? p : index > sendIndex ? 1 : 0;
   const replyPos = index === sendIndex && p < 1 ? along(replyPath, p) : null;
   const replied = replyProgress >= 1;
 
-  // 4. 插件状态：唤醒阶段前半启动，到达后运行。
   const pluginState =
-    index < wakeIndex ? {zh: "休眠", en: "asleep"} : index === wakeIndex && p < 1 ? {zh: "启动中…", en: "starting…"} : {zh: "运行中", en: "running"};
+    index < wakeIndex
+      ? { zh: "休眠", en: "asleep" }
+      : index === wakeIndex && p < 1
+        ? { zh: "唤醒中…", en: "waking…" }
+        : { zh: "运行中", en: "active" };
 
   const activeStation: StationId =
-    index === sendIndex ? (replyPos ? replyPath[Math.min(Math.floor(p * (replyPath.length - 1)), replyPath.length - 1)] : "user") : index === id("after") ? "after" : step.path[step.path.length - 1];
+    index === sendIndex
+      ? replyPos
+        ? replyPath[Math.min(Math.floor(p * (replyPath.length - 1)), replyPath.length - 1)]
+        : "user"
+      : index === afterIndex
+        ? "after"
+        : step.path[step.path.length - 1];
+
+  const afterLocal = index === afterIndex ? local : -1;
+  const afterDot =
+    afterLocal >= 0
+      ? along(
+          ["send", "after"],
+          interpolate(afterLocal, [0, 42], [0, 1], {
+            extrapolateRight: "clamp",
+            easing: Easing.out(Easing.cubic),
+          }),
+        )
+      : null;
+  const archiveDot =
+    afterLocal >= 0
+      ? along(
+          ["send", "archive"],
+          interpolate(afterLocal, [0, 42], [0, 1], {
+            extrapolateRight: "clamp",
+            easing: Easing.out(Easing.cubic),
+          }),
+        )
+      : null;
 
   const user = STATIONS.user;
   const plugin = STATIONS.plugin;
-  const titleOpacity = interpolate(local, [0, 10], [0, 1], {extrapolateRight: "clamp"});
-
-  // 5. AfterSend：回执已回到用户后，独立的观察任务从消息服务流向 AfterSend。
-  const afterLocal = index === id("after") ? local : -1;
-  const afterDot =
-    afterLocal >= 0
-      ? along(["send", "after"], interpolate(afterLocal, [0, 40], [0, 1], {extrapolateRight: "clamp", easing: Easing.out(Easing.cubic)}))
-      : null;
 
   return (
-    <AbsoluteFill style={{background: "var(--ifm-background-color)"}}>
-      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} width="100%" height="100%" style={{fontFamily: "var(--ifm-font-family-base)"}}>
-        <text x={40} y={60} fontSize={30} fontWeight={700} fill={C.text} opacity={titleOpacity}>
-          {`${index + 1}. ${step.title[lang]}`}
-        </text>
-        <text x={40} y={92} fontSize={17} fill={C.muted} style={{fontFamily: "var(--ifm-font-family-monospace)"}} opacity={titleOpacity}>
-          {step.owner}
-        </text>
+    <AbsoluteFill style={{ background: STAGE_COLORS.bg }}>
+      <svg
+        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+        width="100%"
+        height="100%"
+        style={{ fontFamily: FONT_SANS }}
+      >
+        <StageBackdrop idPrefix="msg-journey" width={WIDTH} height={HEIGHT} />
 
-        <rect x={CORE.x} y={CORE.y} width={CORE.w} height={CORE.h} rx={20} fill={C.coreFill} stroke={C.primary} strokeDasharray="6 6" strokeWidth={1.5} />
-        <text x={CORE.x + 18} y={CORE.y + 32} fontSize={20} fontWeight={700} fill={C.primary}>
+        <StageHeader
+          stepIndex={index}
+          totalSteps={STEPS.length}
+          title={step.title[lang]}
+          subtitle={step.owner}
+          opacity={index === 0 ? 1 : fadeIn(local, 0, 10)}
+        />
+
+        {/* Core 边界框 */}
+        <rect
+          x={CORE.x}
+          y={CORE.y}
+          width={CORE.w}
+          height={CORE.h}
+          rx={18}
+          fill={STAGE_COLORS.bgSubtle}
+          fillOpacity={0.68}
+          stroke={STAGE_COLORS.primary}
+          strokeDasharray="7 6"
+          strokeWidth={1.6}
+        />
+        <BrandMarkGlyph x={CORE.x + 16} y={CORE.y + 12} size={26} />
+        <text x={CORE.x + 50} y={CORE.y + 31} fontSize={18} fontWeight={750} fill={STAGE_COLORS.primary}>
           Core
         </text>
+        <text
+          x={CORE.x + CORE.w - 18}
+          y={CORE.y + 30}
+          textAnchor="end"
+          fontSize={12.5}
+          fill={STAGE_COLORS.muted}
+          style={{ fontFamily: FONT_MONO }}
+        >
+          trace_id: tr_9f2a
+        </text>
+
+        {/* 拓扑导向虚线 */}
+        <g fill="none" stroke={STAGE_COLORS.line} strokeWidth={1.6} strokeDasharray="4 4">
+          <line x1={248} y1={360} x2={270} y2={360} />
+          <path d="M 418 360 H 436 V 200 H 454" />
+          <line x1={606} y1={200} x2={626} y2={200} />
+          <line x1={778} y1={200} x2={798} y2={200} />
+          <line x1={950} y1={200} x2={970} y2={200} />
+          <line x1={1046} y1={232} x2={1046} y2={328} />
+          <line x1={970} y1={360} x2={950} y2={360} />
+          <line x1={950} y1={398} x2={1148} y2={398} />
+          <path d="M 1148 456 H 1046 V 520 H 778" />
+          <line x1={626} y1={520} x2={606} y2={520} />
+          <line x1={778} y1={520} x2={798} y2={520} />
+          <path d="M 626 520 H 344 V 392" />
+        </g>
 
         {(Object.keys(STATIONS) as StationId[]).map((s) => (
-          <Box key={s} id={s} lang={lang} active={s === activeStation} />
+          <Box
+            key={s}
+            id={s}
+            lang={lang}
+            active={s === activeStation || (index === afterIndex && (s === "archive" || s === "after"))}
+            tone={s === "archive" ? "secondary" : s === "after" || (index === sendIndex && s === "send") ? "success" : "primary"}
+          />
         ))}
 
-        <Bubble x={user.x + user.w - 12} y={user.y + 50} text={typed} mine opacity={typed ? 1 : 0} />
-        <Bubble x={user.x + 12} y={user.y + 100} text={REPLY[lang]} mine={false} opacity={replied ? 1 : 0} />
+        {/* 聊天气泡 */}
+        <Bubble x={user.x + user.w - 14} y={user.y + 62} text={typed} mine opacity={typed ? 1 : 0} />
+        <Bubble x={user.x + 14} y={user.y + 116} text={REPLY[lang]} mine={false} opacity={replied ? 1 : 0} />
 
-        <text x={plugin.x + plugin.w / 2} y={plugin.y + 110} textAnchor="middle" fontSize={17} fill={index < wakeIndex ? C.muted : C.primary} fontWeight={600}>
+        {/* 插件运行态 */}
+        <text
+          x={plugin.x + plugin.w / 2}
+          y={plugin.y + 114}
+          textAnchor="middle"
+          fontSize={15}
+          fill={index < wakeIndex ? STAGE_COLORS.muted : STAGE_COLORS.success}
+          fontWeight={650}
+          style={{ fontFamily: FONT_MONO }}
+        >
           {pluginState[lang]}
         </text>
         {index < wakeIndex ? (
-          <text x={plugin.x + plugin.w / 2} y={plugin.y + 150} textAnchor="middle" fontSize={26} fill={C.muted}>
-            z z
+          <text
+            x={plugin.x + plugin.w / 2}
+            y={plugin.y + 156}
+            textAnchor="middle"
+            fontSize={24}
+            fill={STAGE_COLORS.muted}
+            style={{ fontFamily: FONT_MONO }}
+          >
+            zZ
           </text>
         ) : null}
 
+        {/* 命令拆分标注 */}
         {index === id("command") ? (
-          <g opacity={interpolate(local, [10, 30], [0, 1], {extrapolateLeft: "clamp", extrapolateRight: "clamp"})} style={{fontFamily: "var(--ifm-font-family-monospace)"}} fontSize={17}>
-            <text x={STATIONS.command.x} y={STATIONS.command.y + 95} fill={C.muted}>
+          <g
+            opacity={fadeIn(local, 8, 24)}
+            style={{ fontFamily: FONT_MONO }}
+            fontSize={14.5}
+          >
+            <rect
+              x={STATIONS.command.x - 16}
+              y={STATIONS.command.y + 74}
+              width={186}
+              height={32}
+              rx={8}
+              fill={STAGE_COLORS.surface}
+              stroke={STAGE_COLORS.line}
+              strokeWidth={1.2}
+            />
+            <text x={STATIONS.command.x - 4} y={STATIONS.command.y + 95} fill={STAGE_COLORS.muted}>
               /
             </text>
-            <text x={STATIONS.command.x + 14} y={STATIONS.command.y + 95} fill={C.primary} fontWeight={700}>
+            <text x={STATIONS.command.x + 8} y={STATIONS.command.y + 95} fill={STAGE_COLORS.primary} fontWeight={700}>
               todo add
             </text>
-            <text x={STATIONS.command.x + 104} y={STATIONS.command.y + 95} fill={C.reply}>
+            <text x={STATIONS.command.x + 92} y={STATIONS.command.y + 95} fill={STAGE_COLORS.secondary}>
               buy milk
             </text>
           </g>
         ) : null}
 
-        {request ? <circle cx={request.x} cy={request.y} r={13} fill={C.primary} /> : null}
-        {replyPos ? <circle cx={replyPos.x} cy={replyPos.y} r={13} fill={C.reply} /> : null}
-        {afterDot ? <circle cx={afterDot.x} cy={afterDot.y} r={10} fill="none" stroke={C.reply} strokeWidth={3} strokeDasharray="4 3" /> : null}
+        {/* 运动包体 */}
+        {request ? (
+          <g>
+            <circle cx={request.x} cy={request.y} r={16} fill={STAGE_COLORS.primarySoft} />
+            <circle cx={request.x} cy={request.y} r={9} fill={STAGE_COLORS.primary} />
+          </g>
+        ) : null}
+        {replyPos ? (
+          <g>
+            <circle cx={replyPos.x} cy={replyPos.y} r={16} fill={STAGE_COLORS.successSoft} />
+            <circle cx={replyPos.x} cy={replyPos.y} r={9} fill={STAGE_COLORS.success} />
+          </g>
+        ) : null}
+        {afterDot ? (
+          <circle
+            cx={afterDot.x}
+            cy={afterDot.y}
+            r={9}
+            fill="none"
+            stroke={STAGE_COLORS.success}
+            strokeWidth={3}
+            strokeDasharray="4 3"
+          />
+        ) : null}
+        {archiveDot ? (
+          <circle cx={archiveDot.x} cy={archiveDot.y} r={8} fill={STAGE_COLORS.secondary} />
+        ) : null}
       </svg>
     </AbsoluteFill>
   );

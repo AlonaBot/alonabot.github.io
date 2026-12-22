@@ -10,7 +10,8 @@ Choose a storage API:
 | API | Suitable for |
 | --- | --- |
 | Key-value storage `sdk/kv` | Small pieces of state: a toggle or last-run timestamp |
-| Database `sdk/sqlitedb` | Business data that needs queries and sorting |
+| SQLite `sdk/sqlitedb` | Business data that needs queries and sorting with minimal overhead |
+| GORM `sdk/gormdb` | GORM ORM queries and migrations on the same managed SQLite database; see [Using GORM](../advanced/gorm.md) |
 
 ## Key-value storage
 
@@ -156,9 +157,7 @@ Added: call mom
 
 Restart `alonabot run` to check persistence. During development the database is `data/plugins/alonabot-plugin-todo/dev.sqlite`.
 
-:::tip Using GORM?
-Replace `sdk/sqlitedb` with `sdk/gormdb`. `gormdb.Open(c)` returns `*gorm.DB` and also supports `Migrations`. Both access the same database; choose one per plugin. Use `sqlitedb` when you do not need GORM to reduce memory usage.
-:::
+To use GORM on the same managed SQLite database, see [Using GORM (sdk/gormdb)](../advanced/gorm.md).
 
 ## Data during a failed update
 

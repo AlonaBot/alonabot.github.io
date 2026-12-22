@@ -15,7 +15,7 @@ source: github.com/yourname/alonabot-plugin-todo
 role: plugin
 ```
 
-```fish
+```sh
 alonabot check
 go test ./...
 alonabot test
@@ -25,7 +25,7 @@ alonabot test
 
 ## Package
 
-```fish
+```sh
 alonabot pack . --target linux/amd64 --target linux/arm64 --target darwin/arm64 --target windows/amd64 --out ./bin
 ```
 
@@ -118,7 +118,7 @@ changelog/
 
 Create a Release matching the component version, such as `v1.0.0`, and upload the platform archives from `bin/`.
 
-```fish
+```sh
 alonabot install --source yourname/alonabot-plugin-todo --yes
 ```
 
@@ -132,7 +132,7 @@ The official WebUI store source is [AlonaBot/plugin-store](https://github.com/Al
 
 Give users the archive for their platform and run:
 
-```fish
+```sh
 alonabot install ./alonabot-plugin-todo-1.0.0-linux-amd64.tar.gz --yes
 ```
 

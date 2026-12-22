@@ -1,112 +1,203 @@
 ---
-title: Calling models
-description: Use models through Agent with centrally managed credentials and APIs.
+title: Calling Models
+description: Use centrally managed models via sdk/llm for single-shot generation, streaming, embeddings, vision, and multi-turn history.
 ---
 
-Bot owners configure models and credentials in [Agent](../usage/agent.md). Plugins share access through `sdk/llm`.
+Bot owners configure models and credentials in [Agent](../usage/agent.md); all plugins share access through `sdk/llm` without managing API keys themselves.
 
-## Generate text
+## Generate text {#generate-text}
 
-```go
+Call `llm.Generate` to get a complete response from the default model. Missing or unconfigured Agents return `errcode.Unavailable`; disallowed plugins receive `errcode.PermissionDenied`:
+
+```go title="generate.go"
+package plugin
+
+import (
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/errcode"
+	"github.com/AlonaBot/AlonaBot/sdk/llm"
+)
+
 func New() *sdk.Plugin {
-    p := sdk.NewPlugin()
-    type AskArgs struct {
-        Question string `arg:"question,raw"`
-    }
-    p.Command("ask").Handle(func(c *sdk.CommandContext, args AskArgs) error {
-        resp, err := llm.Generate(c, llm.Request{Messages: []llm.Message{{Role: llm.RoleUser, Text: args.Question}}})
-        if err != nil {
-            return err
-        }
-        return c.Reply(resp.Text)
-    })
-    return p
+	p := sdk.NewPlugin()
+	type AskArgs struct {
+		Question string `arg:"question,raw"`
+	}
+	p.Command("ask").Handle(func(c *sdk.CommandContext, args AskArgs) error {
+		resp, err := llm.Generate(c, llm.Request{
+			Messages: []llm.Message{{Role: llm.RoleUser, Text: args.Question}},
+		})
+		if errcode.Of(err) == errcode.Unavailable {
+			return c.Reply("AI is not configured on this bot.")
+		}
+		if err != nil {
+			return err
+		}
+		return c.Reply(resp.Text)
+	})
+	return p
 }
 ```
 
-```text
-> /ask What is the capital of France?
-The capital of France is Paris.
+## Streaming generation
+
+Call `llm.GenerateStream(ctx, req, onDelta)` to receive `llm.Delta` chunks (`RequestID`, `Sequence`, `Text`) in order. Returning an error from `onDelta` cancels the call; passing `nil` returns `errcode.InvalidArgument`. On mid-stream failure, `resp.Text` holds only deltas accepted by `onDelta`:
+
+```go title="stream.go"
+package plugin
+
+import (
+	"log/slog"
+	"strings"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/llm"
+)
+
+func askStream(c *sdk.CommandContext, question string) error {
+	var out strings.Builder
+	req := llm.Request{
+		Messages: []llm.Message{{Role: llm.RoleUser, Text: question}},
+	}
+	resp, err := llm.GenerateStream(c, req, func(delta llm.Delta) error {
+		out.WriteString(delta.Text)
+		return nil
+	})
+	if err != nil {
+		if out.Len() > 0 {
+			_ = c.Reply(out.String())
+		}
+		return err
+	}
+	slog.Info("stream completed", "model", resp.Model, "bytes", len(resp.Text))
+	return c.Reply(resp.Text)
+}
 ```
 
-## Send an image with a request
+To stream chunks live into chat, pair `llm.GenerateStream` with `c.Stream` in [Messaging and Streaming](messaging.md).
 
-Given PNG bytes in `data`, upload them with `sdk/media` and pass the reference in `llm.Message.Media`:
+## Embeddings (Embed)
 
-```go
-ref, err := media.Upload(c, bytes.NewReader(data), "image/png")
-if err != nil {
-    return err
+`llm.Embed` converts non-empty strings into vectors in input order. Omitting `Model` uses Agent's `embedding_model` (`errcode.FailedPrecondition` if missing); empty inputs or an invalid model return `errcode.InvalidArgument`. Check `resp.Vectors` even when `err != nil` in case usage recording failed after computing vectors:
+
+```go title="embed.go"
+package plugin
+
+import (
+	"fmt"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/errcode"
+	"github.com/AlonaBot/AlonaBot/sdk/llm"
+)
+
+func embedNotes(c *sdk.CommandContext) error {
+	resp, err := llm.Embed(c, llm.EmbedRequest{
+		Inputs: []string{"buy milk", "buy juice"},
+	})
+	if errcode.Of(err) == errcode.FailedPrecondition {
+		return c.Reply("No embedding model is configured on Agent.")
+	}
+	if err != nil && len(resp.Vectors) == 0 {
+		return err
+	}
+	return c.Reply(fmt.Sprintf("Model %s returned %d vectors (dim %d).",
+		resp.Model, len(resp.Vectors), len(resp.Vectors[0])))
 }
-req := llm.Request{Messages: []llm.Message{{
-    Role: llm.RoleUser, Text: "What trends does the chart show?",
-    Media: []llm.MediaPart{{
-        Token: ref.Token, MIME: "image/png",
-        Size: uint64(len(data)), Filename: "chart.png",
-    }},
-}}}
-resp, err := llm.Generate(c, req)
-if err != nil {
-    return err
-}
-return c.Reply(resp.Text)
 ```
 
-For an [incoming image](media.md), reuse `Source.Incoming.Token`. Each attachment requires `Token` and `MIME`. For a tool loop, use `agent.Run(c, agent.RunRequest{Input: req})` instead. Both calls automatically grant `@agent` read access. `BeforeRun` and `BeforeRequest` see only media metadata.
+## Send images with a request
 
-The [model configuration](../usage/agent.md#configure-models) accepts four values for `input_modalities`: `image`, `file`, `video`, and `audio`. `llm.Generate` and `agent.Run` currently process only image attachments and return `errcode.FailedPrecondition` for other attachment types.
+Upload an image with `sdk/media` (or reuse `Source.Incoming.Token` from [incoming media](media.md)) and attach it to `llm.Message.Media` with required `Token` and `MIME`. `llm.Generate` grants read access to `@agent` automatically; see [Configure models](../usage/agent.md#configure-models) for modality and captioning rules:
 
-Agent sends images directly only when the message role is `user` and the model declares `image` support. Otherwise, Agent uses `image_caption_model` to describe the image and returns `errcode.FailedPrecondition` if no suitable caption model is available.
+```go title="vision.go"
+package plugin
 
-## Models and generation parameters
+import (
+	"bytes"
+	"os"
 
-```go
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/llm"
+	"github.com/AlonaBot/AlonaBot/sdk/media"
+)
+
+func describeChart(c *sdk.CommandContext, chartPath string) error {
+	data, err := os.ReadFile(chartPath)
+	if err != nil {
+		return err
+	}
+	ref, err := media.Upload(c, bytes.NewReader(data), "image/png")
+	if err != nil {
+		return err
+	}
 	resp, err := llm.Generate(c, llm.Request{
-		System: "You are a concise assistant. Answer in one sentence.",
-		Messages: []llm.Message{
-			{Role: llm.RoleUser, Text: "What is Go?"},
-			{Role: llm.RoleAssistant, Text: "Go is a programming language created at Google."},
-			{Role: llm.RoleUser, Text: "Who created it?"},
-		},
-		MaxOutputTokens: 200,
+		Messages: []llm.Message{{
+			Role: llm.RoleUser,
+			Text: "Summarize the key trends in this chart.",
+			Media: []llm.MediaPart{{
+				Token:    ref.Token,
+				MIME:     "image/png",
+				Size:     uint64(len(data)),
+				Filename: "chart.png",
+			}},
+		}},
 	})
 	if err != nil {
 		return err
 	}
 	return c.Reply(resp.Text)
+}
+```
+
+## Model and generation options
+
+When setting an explicit `Model`, set `Fallback: true` to fall back to Agent's fallback chain on failure (an empty `Model` always uses the fallback chain). `resp.Model` reports the model actually used:
+
+```go title="options.go"
+package plugin
+
+import (
+	"fmt"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/llm"
+)
+
+func askWithModel(c *sdk.CommandContext, question string) error {
+	resp, err := llm.Generate(c, llm.Request{
+		System: "You are a concise assistant. Answer in one sentence.",
+		Messages: []llm.Message{
+			{Role: llm.RoleUser, Text: "What is Go?"},
+			{Role: llm.RoleAssistant, Text: "Go is a programming language created at Google."},
+			{Role: llm.RoleUser, Text: question},
+		},
+		Model:           "fast-chat",
+		Fallback:        true,
+		MaxOutputTokens: 200,
+	})
+	if err != nil {
+		return err
+	}
+	return c.Reply(fmt.Sprintf("[%s] %s", resp.Model, resp.Text))
+}
 ```
 
 | Field | Meaning |
 | --- | --- |
-| `System` | System prompt defining the model's role and instructions |
-| `Messages` | Conversation history; `Role` is `user` or `assistant`, with the current question last |
-| `Model` | Model selection; defaults to the owner's configured model |
-| `MaxOutputTokens` | Output token limit; defaults to model settings |
+| `System` | System prompt defining role and constraints |
+| `Messages` | Non-empty conversation history with `llm.RoleUser` or `llm.RoleAssistant` |
+| `Model` | Explicit model name; empty uses Agent's default `chat_model` |
+| `Fallback` | Try Agent's fallback chain if an explicit `Model` fails |
+| `MaxOutputTokens` | Maximum output tokens; `0` uses the model's configured limit |
 
-`resp.Model` identifies the model actually used.
+## Store conversation history {#store-conversation-history}
 
-## Handle missing configuration
+`sdk/conversation` persists ordered JSON entries private to your plugin under a `key`, providing `List`, `Append`, and `Clear` (for shared chat archives, see [Message History Archive](history.md)):
 
-Calls return an error when Agent is absent or no model is configured. Give the user a clear message:
+```go title="conversation.go"
+package plugin
 
-```go
-	resp, err := llm.Generate(c, llm.Request{Messages: []llm.Message{{Role: llm.RoleUser, Text: question}}})
-	if errcode.Of(err) == errcode.Unavailable {
-		return c.Reply("AI is not configured on this bot.")
-	}
-	if err != nil {
-		return err
-	}
-	return c.Reply(resp.Text)
-```
-
-Owners can restrict model access to selected plugins. Other plugins receive `PERMISSION_DENIED`.
-
-## Store conversation history
-
-Pass earlier messages to the model for multi-turn conversations. `sdk/conversation` stores them in order:
-
-```go
 import (
 	"encoding/json"
 
@@ -115,50 +206,68 @@ import (
 	"github.com/AlonaBot/AlonaBot/sdk/llm"
 )
 
-func chat(c *sdk.CommandContext, text string) error {
-	key := c.Session() + "|" + c.User()
-
-	// Load history
-	entries, _, _, err := conversation.List(c, key, 0)
-	if err != nil {
-		return err
-	}
-	var history []llm.Message
-	for _, e := range entries {
-		var m llm.Message
-		if err := json.Unmarshal(e.Entry, &m); err != nil {
+func registerChatCommands(p *sdk.Plugin) {
+	p.Command("chat").Handle(func(c *sdk.CommandContext, text string) error {
+		key := c.Session() + "|" + c.User()
+		entries, _, _, err := conversation.List(c, key, 0)
+		if err != nil {
 			return err
 		}
-		history = append(history, m)
-	}
+		var messages []llm.Message
+		for _, e := range entries {
+			var m llm.Message
+			if err := json.Unmarshal(e.Entry, &m); err != nil {
+				return err
+			}
+			messages = append(messages, m)
+		}
 
-	// Ask the model
-	question := llm.Message{Role: llm.RoleUser, Text: text}
-	resp, err := llm.Generate(c, llm.Request{Messages: append(history, question)})
-	if err != nil {
-		return err
-	}
+		question := llm.Message{Role: llm.RoleUser, Text: text}
+		resp, err := llm.Generate(c, llm.Request{Messages: append(messages, question)})
+		if err != nil {
+			return err
+		}
 
-	// Save this turn
-	answer := llm.Message{Role: llm.RoleAssistant, Text: resp.Text}
-	q, _ := json.Marshal(question)
-	a, _ := json.Marshal(answer)
-	if _, err := conversation.Append(c, key, q, a); err != nil {
-		return err
-	}
-	return c.Reply(resp.Text)
+		answer := llm.Message{Role: llm.RoleAssistant, Text: resp.Text}
+		q, err := json.Marshal(question)
+		if err != nil {
+			return err
+		}
+		a, err := json.Marshal(answer)
+		if err != nil {
+			return err
+		}
+		if _, err := conversation.Append(c, key, q, a); err != nil {
+			return err
+		}
+		return c.Reply(resp.Text)
+	})
+
+	p.Command("chat", "reset").Handle(func(c *sdk.CommandContext) error {
+		key := c.Session() + "|" + c.User()
+		if err := conversation.Clear(c, key); err != nil {
+			return err
+		}
+		return c.Reply("Conversation history cleared.")
+	})
 }
 ```
 
-`key` groups messages into a conversation. The example uses session and user, giving each group member a separate context. Clear it with `conversation.Clear(c, key)`.
-
-Longer histories increase latency and cost. Retrieve only the recent entries you need.
-
 ## Testing
 
-Use a fake model in tests, without credentials or network access:
+Provide a mock LLM callback in `plugintest` to test without credentials or network access:
 
-```go
+```go title="llm_test.go"
+package plugin_test
+
+import (
+	"context"
+	"testing"
+
+	"github.com/AlonaBot/AlonaBot/plugintest"
+	"github.com/AlonaBot/AlonaBot/sdk/llm"
+)
+
 func TestAsk(t *testing.T) {
 	h := plugintest.New(t).Plugin(New()).LLM(func(_ context.Context, _ llm.Request) (llm.Response, error) {
 		return llm.Response{Text: "42", Model: "fake"}, nil
@@ -168,10 +277,6 @@ func TestAsk(t *testing.T) {
 }
 ```
 
-Capture `req` inside this function to assert what the plugin sends to the model.
+## Next steps
 
-## Tool loop
-
-For model tool calls, pass an `agent.RunRequest` to `agent.Run` from `sdk/agent`. `Input` uses the same `llm.Request`, and `Tools` selects the tool catalog. Results include `Text`, model and tool steps, and each step's full error. Use `agent.RunStream` for streaming.
-
-Use `sdk/agent/goal` to create persistent goals, inspect status, and pause, resume, or cancel execution. Goals are accepted against verifiable conditions.
+For model tool loops (`agent.Run` / `agent.RunStream`), automatically delivered conversation turns (`agent.RunTurn`), and session context inspection (`agent.GetContext`), see [Agent SDK](agent-sdk.md). For persistent objectives, see [Agent Goals](agent-goals.md).

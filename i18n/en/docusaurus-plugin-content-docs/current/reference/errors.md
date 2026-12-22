@@ -15,7 +15,7 @@ import "github.com/AlonaBot/AlonaBot/sdk/errcode"
 	return err
 ```
 
-`errcode.Of` returns `0` for errors without a code. For example, `Config.Bind` returns a local mapping error. Use the [field path and target type](config-schema.md#bind-errors) to diagnose it.
+`errcode.Of` returns `0` for errors without a code. For example, `Config.Bind` returns a local mapping error. Use the [field path and target type](../advanced/config.md#bind-errors) to diagnose it.
 
 Return a coded error from your own code, such as a [service](../advanced/services.md) Handler:
 

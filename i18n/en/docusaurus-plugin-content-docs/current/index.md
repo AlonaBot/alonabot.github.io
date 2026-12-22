@@ -1,28 +1,26 @@
 ---
 slug: /
 title: Overview
-description: Deploy bots, develop Go plugins, and connect platforms and AI.
+description: Deploy bots, develop Go plugins, integrate platforms and AI, and understand AlonaBot Core internals.
 ---
 
 AlonaBot is a lightweight, cross-platform Go chatbot framework. Independent components connect chat platforms, implement plugins, and provide AI capabilities.
 
-This site covers AlonaBot `v0.6.0`. See [Installation](usage/install.md) to deploy a bot or [Quick start](quick-start.md) to write a plugin.
+This site covers AlonaBot `v0.6.0` and is organized into four top-level sections plus the Plugin Store.
 
-## Get started
+## Start by role
 
-| Goal | Start here |
-| --- | --- |
-| Deploy a bot | [Installation](usage/install.md) → [Connect Telegram](platforms/telegram.md) |
-| Write a Go plugin | [Quick start](quick-start.md) → [Commands and arguments](tutorial/commands.md) |
-| Set up AI conversations | [Agent](usage/agent.md) |
-| Connect another platform | [Build an Adapter](develop/adapter.md) |
+| Section | What you want to do | Start here |
+| --- | --- | --- |
+| **Usage** | Install Core, connect Telegram / QQ, configure AI Agent, per-session profiles, and settings | [Installation](usage/install.md) → [Connect Telegram](platforms/telegram.md) |
+| **Develop** | Build Go plugins, define AI tools and hooks, and implement custom platform Adapters | [Quick start](quick-start.md) → [Commands and arguments](tutorial/commands.md) |
+| **Internals** | Understand multi-process architecture, routing & backpressure, hibernation/generations, storage, and safety | [Architecture](internals/architecture.md) → [Feature index](internals/status.md) |
+| **Reference** | Look up CLI commands, Admin HTTP API, configuration schema, event types, and glossary | [CLI Reference](reference/cli.md) · [Admin API](reference/admin-api.md) |
 
-## Core features
+## Core capabilities
 
-- **Separate processes**: Core manages component startup, shutdown, and restarts.
+- **Separate processes**: Core manages component startup, shutdown, health checks, and generation updates.
 - **Modular components**: install and replace plugins, Adapters, Agents, and WebUI independently.
 - **Low resource usage**: disabling a component releases its process. Plugins that support hibernation exit when idle and wake on demand.
-- **Go SDK**: commands, events, SQLite, configuration forms, hot reload, and tests with a real Core.
-- **Central management**: manage accounts, models, permissions, and logs through WebUI and CLI.
-
-See [Architecture](internals/architecture.md) for component relationships, and the [CLI](reference/cli.md), [events](reference/events.md), and [configuration schema](reference/config-schema.md) references for interfaces.
+- **Layered Go SDK**: commands, messaging, config & storage, plugin RPC, AI tools, Agent SDK, and real-Core testing.
+- **Central management**: manage accounts, models, profiles, permissions, and logs via WebUI, CLI, and Admin API.

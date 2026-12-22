@@ -1,22 +1,46 @@
 ---
-title: Media, editing, and streaming
-description: Send and receive files, edit and delete messages, and stream text.
+title: Media, forwards, and quotes
+description: Send and receive images, videos, and files, grant media tokens to other plugins, and read forwards and quoted snapshots.
 ---
+
+For editing, deleting, streaming output, cross-session sends, Markdown, and outbound format queries, see [Advanced messaging](messaging.md).
 
 ## Send images and files
 
-Use a URL when one is available:
+If the file already has an HTTPS URL, send it directly:
 
 ```go
-return c.Reply("Here it is", message.ImageURL("https://example.com/chart.png"))
+package plugin
+
+import (
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/message"
+)
+
+func sendChartURL(c *sdk.CommandContext) error {
+	return c.Reply("Here it is", message.ImageURL("https://example.com/chart.png"))
+}
 ```
 
-For in-memory content, such as a generated chart, use `sdk/media`:
+When bytes are already in memory (such as a generated chart or exported file), use `sdk/media`. Payloads up to 1 MiB are sent inline; larger payloads are uploaded to Core automatically:
 
 ```go
-import "github.com/AlonaBot/AlonaBot/sdk/media"
+package plugin
 
-func export(c *sdk.CommandContext) error {
+import (
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/media"
+)
+
+func sendChart(c *sdk.CommandContext, pngBytes []byte) error {
+	img, err := media.Image(c, pngBytes)
+	if err != nil {
+		return err
+	}
+	return c.Reply("Daily chart", img)
+}
+
+func exportTodos(c *sdk.CommandContext) error {
 	file, err := media.File(c, []byte("buy milk\ncall mom\n"), "todos.txt", "text/plain")
 	if err != nil {
 		return err
@@ -25,15 +49,26 @@ func export(c *sdk.CommandContext) error {
 }
 ```
 
-| Method | Content |
+| Helper | Media type |
 | --- | --- |
 | `media.Image(c, data)` | Image |
 | `media.Video(c, data)` | Video |
-| `media.File(c, data, filename, contentType)` | File |
+| `media.File(c, data, filename, mime)` | File |
 
-Use `media.Upload` to stream large files instead of loading them entirely into memory:
+For large files, avoid loading the entire file into memory. Stream from an `io.Reader` with `media.Upload` (an empty MIME type is sniffed automatically):
 
 ```go
+package plugin
+
+import (
+	"os"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/media"
+	"github.com/AlonaBot/AlonaBot/sdk/message"
+)
+
+func sendBackup(c *sdk.CommandContext, path string) error {
 	f, err := os.Open(path)
 	if err != nil {
 		return err
@@ -45,13 +80,28 @@ Use `media.Upload` to stream large files instead of loading them entirely into m
 		return err
 	}
 	return c.Reply("Backup", message.File(ref.Source(), "backup.zip"))
+}
 ```
 
-## Receive images
+To render HTML, Markdown, or Go templates into images before sending, see [HTML rendering](render.md).
 
-An image parameter requires the user to attach an image after the command:
+## Receive images {#receive-images}
+
+Declare `*message.ImageSegment` on a command handler to require an attached image. `media.Open` returns an `io.ReadCloser` that downloads bytes on demand; always close it:
 
 ```go
+package plugin
+
+import (
+	"fmt"
+	"io"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/media"
+	"github.com/AlonaBot/AlonaBot/sdk/message"
+)
+
+func registerImageSize(p *sdk.Plugin) {
 	p.Command("size").Handle(func(c *sdk.CommandContext, img *message.ImageSegment) error {
 		r, err := media.Open(c, img.Source)
 		if err != nil {
@@ -59,151 +109,125 @@ An image parameter requires the user to attach an image after the command:
 		}
 		defer r.Close()
 
-		data, err := io.ReadAll(r)
+		n, err := io.Copy(io.Discard, r)
 		if err != nil {
 			return err
 		}
-		return c.Reply(fmt.Sprintf("%d bytes", len(data)))
+		return c.Reply(fmt.Sprintf("%d bytes", n))
 	})
-```
-
-`media.Open` returns an `io.ReadCloser`. Content downloads from the platform as it is read. Close it after use.
-
-To handle images in arbitrary messages, iterate over the chain:
-
-```go
-p.OnMessage().Handle(func(c *sdk.MessageContext) error {
-    images, err := c.GetSegments[message.ImageSegment]()
-    if err != nil {
-        return err
-    }
-    slog.Info("images received", "count", len(images))
-    return nil
-})
-```
-
-## Edit and delete
-
-Use the message identifier returned by `c.Send` to edit or delete:
-
-```go
-func work(c *sdk.CommandContext) error {
-	sent, err := c.Send(message.Text("Working..."))
-	if err != nil {
-		return err
-	}
-
-	// ... Perform time-consuming work ...
-
-	_, err = c.Edit(sent.Ref(), message.Text("Done."))
-	return err
 }
 ```
 
-Delete the message using the reference from the send receipt:
+To inspect images in arbitrary messages, filter with `c.GetSegments[message.ImageSegment]()` and pass each segment's `Source` to `media.Open`:
 
 ```go
-_, err := c.Delete(sent.Ref())
-return err
-```
+package plugin
 
-`sent.Ref()` is a string you can store for later. The incoming message reference is `c.Event().Ref()`; use it for quoted replies:
+import (
+	"log/slog"
 
-```go
-return c.Reply("Got it", message.Quote(c.Event().Ref()))
-```
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/message"
+)
 
-Editing and deletion require platform support; unsupported operations return `UNSUPPORTED`.
-
-## Streaming
-
-Use `c.Stream` for progressively generated content, such as model responses:
-
-```go
-func story(c *sdk.CommandContext) error {
-	parts := []string{"Once upon a time, ", "there was a bot. ", "The end."}
-	i := 0
-	_, err := c.Stream(func(ctx context.Context) (string, error) {
-		if i == len(parts) {
-			return "", io.EOF
+func registerImageWatcher(p *sdk.Plugin) {
+	p.OnMessage().Handle(func(c *sdk.MessageContext) error {
+		images, err := c.GetSegments[message.ImageSegment]()
+		if err != nil {
+			return err
 		}
-		part := parts[i]
-		i++
-		return part, nil
+		slog.Info("images received", "count", len(images))
+		return nil
 	})
-	return err
 }
 ```
-
-Supply a function that returns the next text chunk on each call and `io.EOF` when complete.
-
-- With editing support, the SDK sends the first chunk and appends subsequent chunks by editing the same message.
-- Without editing support, it collects the content and sends it once complete.
-
-The plugin code is the same in both cases.
-
-## Send to another session
-
-`c.SendTo` takes the destination SID. Its first field is the bot account's instance name. For example, use `main` to send to a group:
-
-```go
-sid := message.SID("main", message.ChatGroup, "-100123456", "")
-_, err := c.SendTo(sid, message.Text("Hello"))
-return err
-```
-
-Save and reuse `c.Session()` when sending to an existing session. The owner can restrict which accounts may send proactively. Replies use the incoming account.
 
 ## Share with another plugin
 
-Only the plugin that uploaded a media object can read it. To hand it to another plugin, issue a new token with `media.Grant(c, token, otherPluginID, sessions...)`; the new token can only be equal or narrower, never wider in sessions or lifetime.
-
-For example, allow `alonabot-plugin-preview` to read and send the file in the current session, then pass the new token through your RPC. Omit the session to grant read access only.
+Media tokens are readable only by the plugin that uploaded or received them. Call `media.Grant(c, token, granteePluginID, sessions...)` to issue a narrowed token with the same expiry. Omitting sessions grants read-only access; passing session SIDs also allows sending to those sessions:
 
 ```go
+package plugin
+
+import (
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/media"
+)
+
 func grantPreview(c *sdk.CommandContext, token string) (string, error) {
-    return media.Grant(c, token, "alonabot-plugin-preview", c.Session())
+	return media.Grant(c, token, "alonabot-plugin-preview", c.Session())
 }
 ```
 
-## Read forwarded messages
+Pass the granted token to the target plugin over RPC. Upload grant tokens and Adapter read leases cannot be re-granted.
 
-Expand forwarded messages in the current event with `c.GetSegments[message.ForwardSegment]()`. The `Items` in each segment preserve the available author, time, and message chain and can contain nested forwards. A partial read returns the available content and an error together:
+## Read forwards and quotes
+
+### Forwarded messages
+
+Use `c.GetSegments[message.ForwardSegment]()` to expand combined forwards in the current message. Each `item` holds its author, timestamp, and message chain (including nested forwards). Partial read failures return both the loaded items and an error:
 
 ```go
+package plugin
+
+import (
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/message"
+)
+
 func forwardedText(c *sdk.MessageContext) ([]string, error) {
-    forwards, err := c.GetSegments[message.ForwardSegment]()
-    var lines []string
-    for _, forward := range forwards {
-        for _, item := range forward.Items {
-            lines = append(lines, item.Chain.Text())
-        }
-    }
-    return lines, err
+	forwards, err := c.GetSegments[message.ForwardSegment]()
+	var lines []string
+	for _, forward := range forwards {
+		for _, item := range forward.Items {
+			lines = append(lines, item.Chain.Text())
+		}
+	}
+	return lines, err
 }
 ```
 
-Read quoted content with `c.GetSegments[message.ReferenceSegment]()`. When supplied by the platform, `Snapshot.Chain` holds text and media, and `Snapshot.Source` and `Snapshot.OccurredAt` hold the author and time. Use `media.Open` for the media bytes. Sending a quote only needs the message reference.
+### Quoted message snapshots
 
-## Send Markdown
+Use `c.GetSegments[message.ReferenceSegment]()` to read quoted messages. When the platform provides a snapshot, `Snapshot.Chain` holds the body and media, while `Snapshot.Source` and `Snapshot.OccurredAt` hold the author and timestamp; read nested media with `media.Open`:
 
 ```go
-func title(c *sdk.CommandContext, plain bool) error {
-    md := message.Markdown("**Title**\n[Link](https://example.com)")
-    if plain {
-        mdText := md.PlainText()
-        _, err := c.Send(mdText)
-        return err
-    }
-    _, err := c.Send(md)
-    return err
+package plugin
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/message"
+)
+
+func inspectQuote(c *sdk.CommandContext) error {
+	refs, err := c.GetSegments[message.ReferenceSegment]()
+	if err != nil {
+		return err
+	}
+	var lines []string
+	for _, ref := range refs {
+		if ref.Snapshot == nil {
+			continue
+		}
+		author := "unknown"
+		if ref.Snapshot.Source != nil && ref.Snapshot.Source.DisplayName != "" {
+			author = ref.Snapshot.Source.DisplayName
+		}
+		when := "unknown time"
+		if !ref.Snapshot.OccurredAt.IsZero() {
+			when = ref.Snapshot.OccurredAt.Format(time.RFC3339)
+		}
+		lines = append(lines, fmt.Sprintf("[%s] %s: %s", when, author, ref.Snapshot.Chain.Text()))
+	}
+	if len(lines) == 0 {
+		return c.Reply("No quoted content found.")
+	}
+	return c.Reply(strings.Join(lines, "\n"))
 }
 ```
 
-The syntax is CommonMark with strikethrough. When the platform does not support Markdown, or the content contains images or HTML, `c.Send(md)` returns `UNSUPPORTED`; send `md.PlainText()` instead.
-
-## Query formats for a session
-
-`c.GetMessageFormats(sid)` returns the destination's `Formats`, `Extensions`, and `Combinations`. In background code use `send.GetMessageFormats(ctx, sid)`. Check both the receipt and error when sending, since a partial delivery returns both.
-
-Send receipts record segment indexes. Pass `send.Options{KeepSegmentIndexes: true}` to require a mapping to the original segments. If a BeforeSend hook changes the normalized chain, Core returns `FAILED_PRECONDITION` before delivery.
+When sending a quote, pass only the message reference via `message.Quote(ref)`; leave `Snapshot` unset.

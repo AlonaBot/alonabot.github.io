@@ -1,22 +1,28 @@
 ---
 title: Text matching and events
-description: Trigger Handlers from message content and handle platform events.
+description: Trigger handlers from message content and subscribe to chat, account, and platform extension events.
 ---
 
-Text matchers trigger Handlers from message content. Event subscriptions handle new messages, member joins, deletions, and other platform events.
+Text matchers trigger handlers without a command prefix. Event subscriptions handle incoming messages, membership changes, deletions, account online/offline notices, and platform extension events.
 
 ## Match content
 
 ```go
+package plugin
+
+import "github.com/AlonaBot/AlonaBot/sdk"
+
+func registerMatchers(p *sdk.Plugin) {
 	p.FullMatch("hello", "hi").IgnoreCase().
 		Handle(func(c *sdk.MessageContext) error {
 			return c.Reply("Hello!")
 		})
-```
 
-```text
-> Hi
-Hello!
+	p.Regex(`^remind me in (\d+) minutes$`).
+		Handle(func(c *sdk.RegexContext) error {
+			return c.Reply("OK, in " + c.Match()[1] + " minutes.")
+		})
+}
 ```
 
 | Method | Trigger |
@@ -25,107 +31,112 @@ Hello!
 | `p.Keyword("a", "b")` | Message contains one of the values |
 | `p.StartsWith("a", "b")` | Message starts with one of the values |
 | `p.EndsWith("a", "b")` | Message ends with one of the values |
-| `p.Regex(expr)` | Message matches the regular expression |
+| `p.Regex(expr)` | Matches Go `regexp` (`c.Match()[0]` is full match, `[1:]` are capture groups) |
 
-Add `.IgnoreCase()` for case-insensitive matching. Read text with `c.Text()`.
-
-### Regular expressions
-
-`c.Match()` returns the matches: index 0 is the full match, followed by captured groups:
-
-```go
-	p.Regex(`^remind me in (\d+) minutes$`).
-		Handle(func(c *sdk.RegexContext) error {
-			return c.Reply("OK, in " + c.Match()[1] + " minutes.")
-		})
-```
-
-```text
-> remind me in 10 minutes
-OK, in 10 minutes.
-```
-
-Patterns use Go's standard `regexp` syntax.
+Chain `.IgnoreCase()` for case-insensitive matching; read the message text with `c.Text()`.
 
 ## Handle every message
 
-```go
-p.OnMessage().Rule(rule.NotCommand()).
-    Handle(func(c *sdk.MessageContext) error {
-        return c.Reply("You said: " + c.Text())
-    })
-```
-
-```text
-> good morning
-You said: good morning
-```
-
-`p.OnMessage()` registers a Handler for new messages. Use `c.Text()` for text or `c.Event()` for the full event.
-
-`rule.NotCommand()` excludes messages handled as commands, preventing `/todo list` from being echoed.
-
-### Messages addressed to the bot
-
-Set `event.MessageFilter{ToMe: true}` to handle private messages, mentions, and replies to the bot:
+`p.OnMessage()` subscribes to all new messages. Pair it with `rule.NotCommand()` to skip commands and `event.MessageFilter{ToMe: true}` to handle only private messages, mentions, and replies to the bot:
 
 ```go
-p.OnMessage().Filter(event.MessageFilter{ToMe: true}).
-    Rule(rule.NotCommand()).Handle(chat)
+package plugin
+
+import (
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/event"
+	"github.com/AlonaBot/AlonaBot/sdk/rule"
+)
+
+func registerMessageHandlers(p *sdk.Plugin) {
+	p.OnMessage().ID("echo").Rule(rule.NotCommand()).
+		Handle(func(c *sdk.MessageContext) error {
+			return c.Reply("You said: " + c.Text())
+		})
+
+	p.OnMessage().ID("chat").Filter(event.MessageFilter{ToMe: true}).
+		Rule(rule.NotCommand()).
+		Handle(func(c *sdk.MessageContext) error {
+			return c.Reply("I heard you: " + c.Text())
+		})
+}
 ```
 
-## Other events
+Multiple handlers on the same event share a default route ID and fail startup unless distinguished with `.ID(...)`.
 
-| Event | Trigger | Second parameter type |
-| --- | --- | --- |
-| `event.MessageCreated` | New message | `*message.CreatedPayload` |
-| `event.MessageEdited` | Edited message | `*message.EditedPayload` |
-| `event.MessageDeleted` | Deleted message | `*message.DeletedPayload` |
-| `event.MemberJoined` | Member joins | `*message.MemberPayload` |
-| `event.MemberLeft` | Member leaves | `*message.MemberPayload` |
-| `event.ReactionAdded` | Reaction added | `*message.ReactionAddedPayload` |
-| `event.BotOnline`, `event.BotOffline` | Bot account goes online or offline | `*message.BotOnlinePayload`, `*message.BotOfflinePayload` |
+## Chat and account events
 
-Register session events with `p.On(event)`. The Handler takes `*sdk.EventContext` and an optional payload. Register online, offline, and menu-ready account events with `p.OnAccount(event)` and use `*sdk.AccountContext`.
+| Event | Trigger | Payload type | Registration |
+| --- | --- | --- | --- |
+| `event.MessageCreated` | New message | `*message.CreatedPayload` | `p.On` |
+| `event.MessageEdited` | Message edited | `*message.EditedPayload` | `p.On` |
+| `event.MessageDeleted` | Message deleted | `*message.DeletedPayload` | `p.On` |
+| `event.MemberJoined`, `event.MemberLeft` | Member joins or leaves | `*message.MemberPayload` | `p.On` |
+| `event.ReactionAdded` | Reaction added | `*message.ReactionAddedPayload` | `p.On` |
+| `event.BotOnline`, `event.BotOffline` | Account online or offline | `*message.BotOnlinePayload`, `*message.BotOfflinePayload` | `p.OnAccount` |
+| `event.CommandMenuReady` | Manual menu ready | `*message.CommandMenuReadyPayload` | `p.OnAccount` |
 
-Welcome a new member:
+Chat events receive `*sdk.EventContext`. Account events receive `*sdk.AccountContext` (no default chat—use `c.SendTo` for outbound messages):
 
 ```go
+package plugin
+
+import (
+	"log/slog"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/event"
+	"github.com/AlonaBot/AlonaBot/sdk/message"
+)
+
+func registerEvents(p *sdk.Plugin) {
 	p.On(event.MemberJoined).
 		Handle(func(c *sdk.EventContext, e *message.MemberPayload) error {
 			return c.Reply("Welcome!", message.Mention(e.MemberExternalUserID))
 		})
+
+	p.OnAccount(event.BotOnline).
+		Handle(func(c *sdk.AccountContext, e *message.BotOnlinePayload) error {
+			slog.Info("bot account online",
+				"adapter", e.AdapterID,
+				"instance", e.AdapterInstanceID,
+				"account", e.AccountID,
+				"name", e.AccountDisplayName,
+			)
+			if sid := c.Config().String("notify_session"); sid != "" {
+				_, err := c.SendTo(sid, message.Text("Account online: "+e.AdapterInstanceID))
+				return err
+			}
+			return nil
+		})
+}
 ```
 
-Events depend on platform notifications. For example, a platform that does not report edits will never invoke `event.MessageEdited` Handlers.
-
-## Route IDs
-
-Handlers for the same event share a default route ID. Duplicate IDs fail startup. Assign distinct identifiers with `.ID(...)`:
-
-```go
-p.OnMessage().ID("log").Handle(logMessage)
-p.OnMessage().ID("chat").Filter(event.MessageFilter{ToMe: true}).Handle(chat)
-```
-
-Management uses route IDs to distinguish Handlers. Omit `.ID(...)` when the default is already unique.
+Events unsupported by a platform are never emitted.
 
 ## Platform-specific events
 
-Platforms can define additional events. Declare the struct agreed with the platform:
+Subscribe to platform extension events using the Adapter's exported event variables or by declaring `event.Chat[T](name, version)`:
 
 ```go
+package plugin
+
+import (
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/event"
+)
+
 type Poke struct {
-    TargetID string `json:"target_id"`
+	TargetID string `json:"target_id"`
 }
 
 var poke = event.Chat[Poke]("example.poke", 1)
 
 func registerPoke(p *sdk.Plugin) {
-    p.On(poke).Handle(func(c *sdk.EventContext, e *Poke) error {
-        return c.Reply("Don't poke me!")
-    })
+	p.On(poke).Handle(func(c *sdk.EventContext, e *Poke) error {
+		return c.Reply("Don't poke me!")
+	})
 }
 ```
 
-The Adapter defines event names, versions, and fields. Consult its documentation.
+For official platform events, see [Telegram SDK](../platforms/telegram-sdk.md) and [OneBot 11 SDK](../platforms/onebot11-sdk.md).

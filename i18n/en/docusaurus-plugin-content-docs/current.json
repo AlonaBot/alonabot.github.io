@@ -3,29 +3,34 @@
     "message": "v0.6.0",
     "description": "The label for version current"
   },
-  "sidebar.docs.category.进阶": {
-    "message": "Going Further",
-    "description": "The label for category '进阶' in sidebar 'docs'"
+  "sidebar.usageSidebar.category.部署与配置": {
+    "message": "Deploy & Configure"
   },
-  "sidebar.docs.category.开发组件": {
-    "message": "Building Components",
-    "description": "The label for category '开发组件' in sidebar 'docs'"
-  },
-  "sidebar.docs.category.参考": {
-    "message": "Reference",
-    "description": "The label for category '参考' in sidebar 'docs'"
-  },
-  "sidebar.docs.category.原理": {
-    "message": "Internals",
-    "description": "The label for category '原理' in sidebar 'docs'"
-  },
-  "sidebar.docs.category.插件开发": {
-    "message": "Plugin development"
-  },
-  "sidebar.docs.category.部署与管理": {
-    "message": "Deployment & management"
-  },
-  "sidebar.docs.category.平台接入": {
+  "sidebar.usageSidebar.category.平台接入": {
     "message": "Platforms"
+  },
+  "sidebar.usageSidebar.category.日常运维与 AI": {
+    "message": "Operations & AI"
+  },
+  "sidebar.developSidebar.category.插件基础": {
+    "message": "Plugin Basics"
+  },
+  "sidebar.developSidebar.category.消息与交互": {
+    "message": "Messaging & Interaction"
+  },
+  "sidebar.developSidebar.category.AI 与 Agent 开发": {
+    "message": "AI & Agent SDK"
+  },
+  "sidebar.developSidebar.category.插件进阶": {
+    "message": "Advanced Plugin"
+  },
+  "sidebar.developSidebar.category.测试、集成与发布": {
+    "message": "Testing, Hosting & Publish"
+  },
+  "sidebar.developSidebar.category.平台专属 SDK": {
+    "message": "Platform SDKs"
+  },
+  "sidebar.developSidebar.category.开发 Adapter": {
+    "message": "Building Adapters"
   }
 }

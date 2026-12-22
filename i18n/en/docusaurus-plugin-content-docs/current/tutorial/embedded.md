@@ -47,7 +47,7 @@ Check host dependencies before linking Core. Core uses `modernc.org/sqlite`. Lin
 Add this function to an existing HTTP service. It uses the official Telegram adapter. The host constructs `plugin` and supplies its configuration as `values` and its component ID as `pluginID`. Pass Telegram account settings as `account`, for example `map[string]any{"token": token}`. Set `BaseURL` to your public URL and `Admin` to your platform user ID. Start each bot account on only one node.
 
 ```sh
-go get github.com/AlonaBot/alonabot-adapter-telegram@v0.5.0 github.com/AlonaBot/AlonaBot@v0.6.0
+go get github.com/AlonaBot/alonabot-adapter-telegram@v0.6.0 github.com/AlonaBot/AlonaBot@v0.6.0
 ```
 
 ```go
@@ -118,9 +118,31 @@ func registerNotifications(p *sdk.Plugin, sid string, notices <-chan string) {
 
 ### Enable WebUI
 
-Add `Listen("127.0.0.1:7650")` to the builder. Choose one way to provide the page assets.
+Add `Listen("127.0.0.1:7650")` to the builder and choose one way to provide page assets:
 
-- If you have a matching WebUI build, call `WebUI(os.DirFS("dist"))` before `Start`. The root of `dist` must contain `index.html`.
+- If you have a matching WebUI build, call `WebUI(os.DirFS("dist"))` before `Start` (`dist` must contain `index.html` at its root):
+
+```go
+package main
+
+import (
+	"context"
+	"os"
+
+	"github.com/AlonaBot/AlonaBot/embedded"
+	"github.com/AlonaBot/AlonaBot/sdk"
+)
+
+func startWithWebUI(ctx context.Context, plugin *sdk.Plugin) (*embedded.Core, error) {
+	return embedded.New().
+		DataDir("./bot-data").
+		BaseURL("https://example.com/bot").
+		Listen("127.0.0.1:7650").
+		WebUI(os.DirFS("dist")).
+		Plugin(plugin).
+		Start(ctx)
+}
+```
 - To install the official WebUI archive, save the archive that matches Core as `webui.tar.gz` in the working directory. Create or update `./bot-data/core_config.json` with this field, keeping any existing settings. The CLI uses the saved `base_url` for the request Host and `--admin-url` for the loopback connection address.
 
   ```json
@@ -131,7 +153,7 @@ Add `Listen("127.0.0.1:7650")` to the builder. Choose one way to provide the pag
 
   After Core starts, run these commands from the same working directory:
 
-  ```fish
+  ```sh
   alonabot install ./webui.tar.gz --yes --data-dir ./bot-data --admin-url http://127.0.0.1:7650
   alonabot enable alonabot-webui-admin --data-dir ./bot-data --admin-url http://127.0.0.1:7650
   ```
@@ -148,9 +170,11 @@ Choose how to supply component resources.
 - `sdk.NewPlugin(component.Metadata{ID: "alonabot-plugin-notify"})`: Set a stable ID in code. You can also set `Name`, `Version`, `ConfigSchema`, `I18n`, and `Assets`.
 - `sdk.NewPlugin(component.FromFS(files))`: Load project resources from an `fs.FS` with `plugin.yaml` at its root.
 
-For example, use `go:embed` to include an existing `plugin.yaml` in the binary. Add the schema, translation, or asset paths to the `//go:embed` directive if they exist in your project.
+Declare metadata inline with `component.Metadata`, or load `plugin.yaml`, schemas, translations, and assets via `go:embed` with `component.FromFS`:
 
 ```go
+package plugin
+
 import (
 	"embed"
 
@@ -161,11 +185,38 @@ import (
 //go:embed plugin.yaml
 var files embed.FS
 
-func New() *sdk.Plugin {
+func NewFromFS() *sdk.Plugin {
 	return sdk.NewPlugin(component.FromFS(files))
+}
+
+func NewInline(schemaJSON []byte) *sdk.Plugin {
+	return sdk.NewPlugin(component.Metadata{
+		ID:           "alonabot-plugin-notify",
+		Name:         "Notify",
+		Version:      "1.0.0",
+		ConfigSchema: schemaJSON,
+	})
 }
 ```
 
-`adapter.NewRegistry[I](platform, metadata)` takes the same resources. Its default component ID is `alonabot-adapter-<platform>`, and `ConfigSchema` describes account settings. Core places `Assets` in a managed directory. Read them from `assets/` under `component.PackageDir(ctx)`. CLI-injected project resources take precedence.
+`adapter.NewRegistry[I](platform, metadata)` accepts the same metadata type (default ID `alonabot-adapter-<platform>`, with `ConfigSchema` describing account settings). Core stages `Assets` under `assets/` inside `component.PackageDir(ctx)`; CLI-injected project resources take precedence:
+
+```go
+package myadapter
+
+import (
+	"github.com/AlonaBot/AlonaBot/sdk/adapter"
+	"github.com/AlonaBot/AlonaBot/sdk/component"
+)
+
+func NewRegistry(accountSchema []byte) *adapter.Registry[*MyInstance] {
+	return adapter.NewRegistry[*MyInstance]("myplatform", component.Metadata{
+		ID:           "alonabot-adapter-myplatform",
+		Name:         "My Platform",
+		Version:      "1.0.0",
+		ConfigSchema: accountSchema,
+	})
+}
+```
 
 Ordinary Go builds infer RPC and tool schemas from Go types. Scalar command parameters default to names such as `arg1`. To fix the parameter name and capture the remaining text, declare a `Tail string` field tagged `arg:"tail,raw"` in the argument struct.

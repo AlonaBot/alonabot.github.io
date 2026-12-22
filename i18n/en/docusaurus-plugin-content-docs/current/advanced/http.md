@@ -1,73 +1,127 @@
 ---
 title: Pages and HTTP endpoints
-description: Add plugin management pages and receive external callbacks.
+description: Add plugin management pages with the Page Kit and receive external webhook callbacks.
 ---
 
-Plugins can provide HTTP endpoints for management pages in WebUI and external callbacks such as webhooks.
+Plugins expose WebUI management pages and external webhooks using Go's standard `net/http`—Core owns the HTTP listener. Register routes with `p.HTTP(method, path).Handle(handler)` while constructing a plugin or subplugin; call `Handle` exactly once per route.
 
-Write Handlers with Go's standard `net/http` package. The framework listens on the port.
+## Plugin pages and Page Kit
 
-Register routes with `p.HTTP(method, path).Handle(handler)` while constructing the plugin or subplugin. Call `Handle` once per route. If it is missing or called twice, startup reports the HTTP method and path.
+`PageTitle` registers a route as a plugin page inside WebUI. WebUI assembles the HTML and injects shared theme styles plus `window.AlonaBot` before your scripts. Register page static assets with `Auth(web.AuthStatic)` (GET / HEAD only), keep data routes behind the default admin session auth, and fetch data via `AlonaBot.request`.
 
-## Plugin pages
-
-```go
+```go title="plugin.go"
 package plugin
 
 import (
+	"embed"
+	"encoding/json"
 	"net/http"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/web"
 )
 
-const pageHTML = `<!doctype html>
-<html>
-<head>
-  <meta charset="utf-8">
-</head>
-<body>
-  <div class="ab-card">
-    <div class="ab-card-header">To-do</div>
-    <div class="ab-card-body">
-      <p id="count">Loading...</p>
-      <button class="ab-btn ab-btn-primary" id="refresh">Refresh</button>
-    </div>
-  </div>
-  <script>
-    async function load() {
-      const res = await AlonaBot.request("GET", "/api/count");
-      document.getElementById("count").textContent = res.data.count + " items";
-    }
-    document.getElementById("refresh").onclick = load;
-    load();
-  </script>
-</body>
-</html>`
+//go:embed web/index.html web/assets/*
+var webFS embed.FS
 
 func New() *sdk.Plugin {
 	p := sdk.NewPlugin()
 
-	p.HTTP(http.MethodGet, "/page").PageTitle("To-do").Handle(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Write([]byte(pageHTML))
-	}))
+	p.HTTP(http.MethodGet, "/page").PageTitle("To-do").
+		Handle(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			data, err := webFS.ReadFile("web/index.html")
+			if err != nil {
+				http.Error(w, "page missing", http.StatusInternalServerError)
+				return
+			}
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write(data)
+		}))
 
-	p.HTTP(http.MethodGet, "/api/count").Handle(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	// Sandboxed pages load static assets without credentials, so mark them AuthStatic.
+	p.HTTP(http.MethodGet, "/assets/").Auth(web.AuthStatic).
+		Handle(http.StripPrefix("/assets/", http.FileServerFS(webFS)))
+
+	// Data endpoints keep default admin session auth and are called via AlonaBot.request.
+	p.HTTP(http.MethodGet, "/api/items").Handle(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"count": 3}`))
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"items": []map[string]string{
+				{"title": "Buy milk", "status": "open"},
+				{"title": "Call mom", "status": "done"},
+			},
+		})
 	}))
 
 	return p
 }
 ```
 
-`PageTitle("To-do")` registers the route as a plugin page, shown in WebUI plugin details with the title `To-do`.
+```html title="web/index.html"
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="assets/page.css">
+</head>
+<body>
+  <div class="ab-card">
+    <div class="ab-card-header" id="title">To-do</div>
+    <div class="ab-card-body">
+      <input class="ab-input" id="filter" placeholder="Filter...">
+      <button class="ab-btn ab-btn-primary" id="refresh">Refresh</button>
+      <table class="ab-table">
+        <thead>
+          <tr><th id="col-title">Title</th><th id="col-status">Status</th></tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </div>
+  <script>
+    async function renderText() {
+      document.getElementById("title").textContent = await AlonaBot.t("pages./page");
+      document.getElementById("refresh").textContent = await AlonaBot.t("ui.refresh");
+    }
 
-WebUI assembles extension HTML and injects shared styles and scripts before business scripts. Keep only business assets in the page and access the shared API through `window.AlonaBot`. Use the WebUI shipped with the integrated distribution or a matching standalone WebUI.
+    async function load() {
+      const res = await AlonaBot.request("GET", "/api/items");
+      if (!res.ok) return;
+      const keyword = document.getElementById("filter").value.toLowerCase();
+      const tbody = document.getElementById("rows");
+      tbody.replaceChildren();
+      for (const item of res.data.items) {
+        if (keyword && !item.title.toLowerCase().includes(keyword)) continue;
+        const tr = document.createElement("tr");
+        const tdTitle = document.createElement("td");
+        tdTitle.textContent = item.title;
+        const tdStatus = document.createElement("td");
+        const badge = document.createElement("span");
+        badge.className = "ab-badge";
+        badge.textContent = item.status;
+        tdStatus.appendChild(badge);
+        tr.append(tdTitle, tdStatus);
+        tbody.appendChild(tr);
+      }
+    }
 
-### Page kit
+    AlonaBot.onTheme((theme) => {
+      document.documentElement.dataset.theme = theme;
+    });
+    AlonaBot.onLocale(() => {
+      renderText();
+    });
+    document.getElementById("refresh").onclick = load;
+    document.getElementById("filter").oninput = load;
+    load();
+  </script>
+</body>
+</html>
+```
 
-WebUI supplies styles that follow light and dark themes. Common classes:
+### Page Kit reference
+
+Theme-aware CSS classes supplied by WebUI:
 
 | Element | Classes |
 | --- | --- |
@@ -77,25 +131,17 @@ WebUI supplies styles that follow light and dark themes. Common classes:
 | Table | `ab-table` |
 | Badge | `ab-badge` |
 
-WebUI exposes `window.AlonaBot`:
+`window.AlonaBot` bridge methods:
 
 | Method | Purpose |
 | --- | --- |
-| `AlonaBot.request(method, path, body?)` | Call this plugin's endpoints; returns `status`, `ok`, and parsed JSON in `data` |
-| `AlonaBot.t(key, args?)` | Read localized text; see [Internationalization](i18n.md) |
-| `AlonaBot.onTheme(fn)` | Subscribe to theme changes |
-| `AlonaBot.onLocale(fn)` | Subscribe to language changes |
+| `AlonaBot.request(method, path, body?)` | Calls plugin endpoints; returns `status`, `ok`, `data`, `headers`, `body`, `body_base64`, `text()`, `json()` |
+| `AlonaBot.t(key, args?)` | Looks up localized text; see [Internationalization](i18n.md) |
+| `AlonaBot.onTheme(fn)` | Subscribes to theme changes; fires immediately and returns an unsubscribe function |
+| `AlonaBot.onLocale(fn)` | Subscribes to locale changes; fires immediately and returns an unsubscribe function |
 
-Use `AlonaBot.request` for plugin requests. Pages run in a restricted environment, and direct `fetch` requests lack the required authentication.
-
-WebUI supplies the plugin name and search field above the page.
-
-- The object `AlonaBot.request` returns also has `headers`, `body` (text) and `body_base64`, plus `text()` and `json()` methods; network failures reject the Promise, while HTTP error statuses are read from the result.
-- `onTheme(fn)` and `onLocale(fn)` deliver the current state immediately and return an unsubscribe function; re-render text with `await AlonaBot.t(...)` inside the `onLocale` callback.
-- ⌘K / Ctrl+K inside the page is forwarded to the WebUI to open global search.
-- Open extension pages inside WebUI so the shared resources and bridge are available. Resolve page-relative paths against `document.baseURI`.
-
-Pages run in a sandbox, so images, scripts and other resources load without the login state. Register the page's own static assets with `Auth(web.AuthStatic)` (GET and HEAD only), or the browser gets 401; keep the default login requirement on the page and its data routes and fetch data through `AlonaBot.request`.
+- Do not call protected endpoints with raw `fetch`: sandboxed pages carry no cookies. `AlonaBot.request` rejects only on network errors; inspect `status` / `ok` for HTTP errors.
+- WebUI renders the page header and global search (⌘K / Ctrl+K forwards to WebUI). Resolve relative asset paths against `document.baseURI`.
 
 ### Translate page titles
 
@@ -103,41 +149,77 @@ Pages run in a sandbox, so images, scripts and other resources load without the 
 { "pages": { "/page": "待办" } }
 ```
 
-## URLs and authentication
+## URLs, authentication, and admin grants
 
-Plugin endpoints live under `/plugins/<plugin-ID>/`. With default settings, the page above is:
+Plugin routes are served under `/plugins/<plugin-ID>/` (for example `http://127.0.0.1:7650/plugins/alonabot-plugin-todo/page`) and **require an authenticated management session by default**.
 
-```text
-http://127.0.0.1:7650/plugins/alonabot-plugin-todo/page
+When a private route needs the per-request admin grant for a management call, read it with `web.AdminGrant(r)` (the grant expires as soon as the handler returns):
+
+```go
+package plugin
+
+import (
+	"log/slog"
+	"net/http"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/web"
+)
+
+func registerAdminAction(p *sdk.Plugin) {
+	p.HTTP(http.MethodPost, "/api/sync").Handle(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		grant := web.AdminGrant(r)
+		if grant == "" {
+			http.Error(w, "missing admin grant", http.StatusForbidden)
+			return
+		}
+		// Pass grant to management calls within this request lifetime.
+		slog.Info("authorized admin action", "has_grant", true)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+}
 ```
-
-**Endpoints require an authenticated management session by default.** The `/api/count` example inherits this authentication.
-
-When a management API requires an admin grant, read it from the current private route request with `web.AdminGrant(r)`. The grant expires when the Handler returns.
 
 ## External callbacks
 
-External services such as GitHub webhooks have no management session. Declare their endpoints public and **verify the request origin yourself**:
-
-Register the route in `New` using `net/http`, `io`, `crypto/hmac`, `crypto/sha256`, and `encoding/hex` alongside `sdk/web`.
+External services such as GitHub webhooks lack a management session. Declare a public callback mode with `Auth(...)` and **verify the request origin yourself**. Declare a required secret field `webhook_secret` in `plugin_config_schema.json`:
 
 ```go
-p.HTTP(http.MethodPost, "/webhook").Auth(web.AuthCallbackSignature).Handle(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-	body, err := io.ReadAll(r.Body)
-	if err != nil {
-		http.Error(w, "bad request", http.StatusBadRequest)
-		return
-	}
-	if !validSignature(r.Header.Get("X-Hub-Signature-256"), body, p.Config().String("webhook_secret")) {
-		http.Error(w, "invalid signature", http.StatusUnauthorized)
-		return
-	}
-	// Process the verified payload.
-	w.WriteHeader(http.StatusNoContent)
-}))
-```
+package plugin
 
-```go
+import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"io"
+	"net/http"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/send"
+	"github.com/AlonaBot/AlonaBot/sdk/web"
+)
+
+func registerWebhook(p *sdk.Plugin) {
+	p.HTTP(http.MethodPost, "/webhook").Auth(web.AuthCallbackSignature).
+		Handle(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			body, err := io.ReadAll(r.Body)
+			if err != nil {
+				http.Error(w, "bad request", http.StatusBadRequest)
+				return
+			}
+			if !validSignature(r.Header.Get("X-Hub-Signature-256"), body, p.Config().String("webhook_secret")) {
+				http.Error(w, "invalid signature", http.StatusUnauthorized)
+				return
+			}
+			session := p.Config().String("notify_session")
+			if err := send.SendText(r.Context(), session, "New push to main."); err != nil {
+				http.Error(w, "delivery failed", http.StatusBadGateway)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+		}))
+}
+
 func validSignature(header string, body []byte, secret string) bool {
 	if secret == "" {
 		return false
@@ -149,28 +231,36 @@ func validSignature(header string, body []byte, secret string) bool {
 }
 ```
 
-The `Auth` method declares your verification method:
-
-| Argument | Verification |
+| `web.Auth` constant | Declared verification |
 | --- | --- |
-| `web.AuthCallbackSignature` | Request signed with a shared secret |
-| `web.AuthCallbackState` | Shared random value in the URL |
-| `web.AuthCallbackNonce` | One-time random value |
+| `web.AuthCallbackSignature` | Shared-secret request signature |
+| `web.AuthCallbackState` | Shared random state token in URL |
+| `web.AuthCallbackNonce` | One-time random nonce |
+| `web.AuthStatic` | Public static asset (GET / HEAD only) |
 
-The framework records this declaration; your Handler performs verification. Public endpoints are accessible to anyone.
+Core records the declaration but does not verify callback signatures for you.
 
-## Send from a callback
+## Security and safe HTML rendering
 
-In a function called by the HTTP handler, use `sdk/send` with the destination SID:
+- Plugin pages run in a browser sandbox isolated from WebUI credentials; cookies set by plugins are stripped.
+- Always render server-side HTML with `html/template` so untrusted values are escaped automatically:
 
 ```go
-return send.SendText(r.Context(), session, "New push to main.")
+package plugin
+
+import (
+	"html/template"
+	"net/http"
+)
+
+var summaryTmpl = template.Must(template.New("summary").Parse(
+	`<!doctype html><html><body><div class="ab-card"><div class="ab-card-body">{{.Title}}</div></div></body></html>`,
+))
+
+func serveSummary(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_ = summaryTmpl.Execute(w, struct{ Title string }{
+		Title: r.URL.Query().Get("title"),
+	})
+}
 ```
-
-## Page security
-
-When writing pages, account for these response rules:
-
-- Pages run in a browser sandbox that isolates WebUI login credentials.
-- Plugin-set cookies are stripped.
-- Escape user input with `html/template` when generating HTML.

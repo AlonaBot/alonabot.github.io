@@ -16,8 +16,7 @@ description: 插件工程里每个文件的作用，以及 New 函数怎么写�
 3. 按[模板 README](https://github.com/AlonaBot/alonabot-plugin-template/blob/main/README.zh-CN.md)整理模板，按[快速上手](../quick-start.md)安装 CLI，再用下列命令固定 SDK。将示例改为 todo 命令时，同步调整 `plugin_test.go` 的命令与预期回复。
 
 ```sh
-core_module=github.com/AlonaBot/AlonaBot
-go get "$core_module@v0.6.0"
+go get github.com/AlonaBot/AlonaBot@v0.6.0
 go mod tidy
 ```
 

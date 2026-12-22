@@ -10,7 +10,8 @@ description: 用键值存储保存简单状态，用 SQLite 保存业务数据�
 | 方式 | 适合 |
 | --- | --- |
 | 键值存储 `sdk/kv` | 少量简单状态：一个开关、上次运行的时间 |
-| 数据库 `sdk/sqlitedb` | 需要查询、排序的业务数据 |
+| SQLite 原生接口 `sdk/sqlitedb` | 需要查询、排序的业务数据，体积与内存占用最小 |
+| GORM 封装 `sdk/gormdb` | 同一受管 SQLite 数据库上的 ORM 读写与迁移，见[使用 GORM](../advanced/gorm.md) |
 
 ## 键值存储
 
@@ -156,9 +157,7 @@ Added: call mom
 
 重启 `alonabot run`，数据还在：开发时数据库文件是 `data/plugins/alonabot-plugin-todo/dev.sqlite`。
 
-:::tip 习惯用 GORM？
-把 `sdk/sqlitedb` 换成 `sdk/gormdb`，`gormdb.Open(c)` 返回 `*gorm.DB`，同样有 `Migrations`。两者用的是同一个数据库，一个插件里选一种即可。不需要 GORM 时用 `sqlitedb`，占用的内存更少。
-:::
+希望通过 GORM 操作同一受管 SQLite 数据库时，见[使用 GORM（sdk/gormdb）](../advanced/gorm.md)。
 
 ## 更新出错时数据会怎样
 

@@ -3,20 +3,39 @@ title: 快速上手
 description: 安装 CLI，创建插件，在终端里和它对话。
 ---
 
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
 创建一个回复 `/hello` 的插件，在终端里直接和它对话。
 
 CLI 和组件 SDK 均使用 AlonaBot `v0.6.0`。部署方法见[安装指南](usage/install.md)。
 
 ## 1. 安装 CLI
 
-安装 [Go](https://go.dev/dl/) 1.27.1 或更高版本，并将 Go 的可执行文件目录加入 `PATH`（默认为 `$(go env GOPATH)/bin`）。
+安装 [Go](https://go.dev/dl/) 1.27.1 或更高版本，运行 `go env GOPATH` 查看 Go 工作目录，并将 `<GOPATH>/bin` 加入系统 `PATH`。
 
 ```sh
-core_module=github.com/AlonaBot/AlonaBot
-go install "$core_module/cmd/alonabot@v0.6.0"
+go install github.com/AlonaBot/AlonaBot/cmd/alonabot@v0.6.0
 ```
 
-用 `go version -m "$(command -v alonabot)"` 检查二进制的模块版本，`mod` 行应显示 `v0.6.0`。
+检查已安装二进制的模块版本，`mod` 行应显示 `v0.6.0`：
+
+<Tabs groupId="shell">
+<TabItem value="unix" label="Linux / macOS">
+
+```sh
+go version -m "$(command -v alonabot)"
+```
+
+</TabItem>
+<TabItem value="powershell" label="Windows (PowerShell)">
+
+```powershell
+go version -m (Get-Command alonabot).Source
+```
+
+</TabItem>
+</Tabs>
 
 ## 2. 创建插件
 

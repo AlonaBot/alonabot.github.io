@@ -3,6 +3,9 @@ title: 安装
 description: 安装 AlonaBot，配置管理界面并长期运行。
 ---
 
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
 本页以 AlonaBot `v0.6.0` 为准。
 
 想直接部署机器人，建议使用 **Docker Compose**：首次启动预装并启用 WebUI、Agent 与 Builtin，打开管理界面后配置机器人账号，重启 Core 即可自动安装并启用对应的官方 Adapter。想开发插件，可以从[快速上手](../quick-start.md)开始。
@@ -19,11 +22,26 @@ description: 安装 AlonaBot，配置管理界面并长期运行。
 
 在新的部署目录下载[官方 Compose 文件](https://github.com/AlonaBot/AlonaBot/blob/main/docker-compose.yml)。如果已有配置，请保留它，不要直接覆盖。
 
+<Tabs groupId="shell">
+<TabItem value="unix" label="Linux / macOS">
+
 ```sh
 curl --fail --location -o docker-compose.yml https://raw.githubusercontent.com/AlonaBot/AlonaBot/main/docker-compose.yml
 docker compose up -d
 docker compose exec alonabot alonabot admin-token show --data-dir /data
 ```
+
+</TabItem>
+<TabItem value="powershell" label="Windows (PowerShell)">
+
+```powershell
+curl.exe --fail --location -o docker-compose.yml https://raw.githubusercontent.com/AlonaBot/AlonaBot/main/docker-compose.yml
+docker compose up -d
+docker compose exec alonabot alonabot admin-token show --data-dir /data
+```
+
+</TabItem>
+</Tabs>
 
 打开 `http://127.0.0.1:7650`，复制界面显示的 token 并确认保存，即可登录。第二条命令也可读取 token。
 
@@ -75,9 +93,22 @@ Core 启动后，在另一终端[安装官方组件](#安装官方组件)。
 
 解压后可见 `alonabot`（Windows 为 `alonabot.exe`）、`LICENSE` 和 `source.json`。在解压目录运行：
 
+<Tabs groupId="shell">
+<TabItem value="unix" label="Linux / macOS">
+
 ```sh
 ./alonabot run --data-dir ./data
 ```
+
+</TabItem>
+<TabItem value="powershell" label="Windows (PowerShell)">
+
+```powershell
+.\alonabot.exe run --data-dir .\data
+```
+
+</TabItem>
+</Tabs>
 
 首次启动后，终端显示管理地址和凭据文件位置。保持 Core 运行，在另一终端[安装所需组件](#安装官方组件)。后文假定 `alonabot` 已加入 `PATH`；在解压目录中执行时使用 `./alonabot`，Windows 使用 `alonabot.exe`。
 
@@ -85,22 +116,38 @@ Core 启动后，在另一终端[安装官方组件](#安装官方组件)。
 
 ## 固定版本
 
-- Docker：把 `docker-compose.yml` 中的镜像标签 `latest` 改为目标版本号。镜像标签不带 `v`。
-- 安装脚本：在安装命令后加 `--version <版本号>`。
-- 手动：从[发行列表](https://github.com/AlonaBot/AlonaBot/releases)选择指定版本的归档。
+- **Docker**：将 `docker-compose.yml` 中的镜像标签 `latest` 改为不带 `v` 的版本号：
+
+```yaml title="docker-compose.yml"
+services:
+  alonabot:
+    image: ghcr.io/alonabot/alonabot:0.6.0
+```
+
+- **安装脚本**：在安装命令后加 `--version <版本号>`（不带 `v`）：
+
+```sh
+# Linux
+sudo sh install.sh --version 0.6.0
+
+# macOS
+sh install.sh --version 0.6.0
+```
+
+- **手动**：从[发行列表](https://github.com/AlonaBot/AlonaBot/releases)下载指定版本的归档。
 
 ## 安装官方组件
 
-与 Core `v0.6.0` 配套的官方组件版本如下。
+Core `v0.6.0` 使用组件协议 3，需搭配同样支持协议 3 的官方组件发行版（不要混用旧版 `v0.5.0` 组件）：
 
-| 组件 | 版本 |
-| --- | --- |
-| OneBot 11 | `v0.5.0` |
-| Telegram | `v0.5.0` |
-| QQ | `v0.2.0` |
-| Builtin | `v0.2.0` |
-| WebUI | `v0.5.0` |
-| Agent | `v0.5.0` |
+| 组件 | 官方仓库 | 配套版本 |
+| --- | --- | --- |
+| OneBot 11 | `AlonaBot/alonabot-adapter-onebot11` | `v0.6.0`（协议 3） |
+| Telegram | `AlonaBot/alonabot-adapter-telegram` | `v0.6.0`（协议 3） |
+| QQ | `AlonaBot/alonabot-adapter-qq` | 协议 3 兼容版（最新 Release） |
+| Builtin | `AlonaBot/alonabot-plugin-builtin` | 协议 3 兼容版（最新 Release） |
+| WebUI | `AlonaBot/alonabot-webui` | `v0.6.0`（协议 3） |
+| Agent | `AlonaBot/alonabot-agent` | `v0.6.0`（协议 3） |
 
 官方 Telegram 和 OneBot 11 Adapter 支持按账号配置自动安装：在 `core_config.json` 的 `adapters` 中添加至少一个实例，启动或重启 Core，Core 会复用已安装的 Adapter；尚未安装时，从对应官方仓库的最新 Release 下载、安装并启用。首次下载需要联网。
 
@@ -108,7 +155,7 @@ Core 启动后，在另一终端[安装官方组件](#安装官方组件)。
 
 归档安装后，在另一个终端安装并启用 WebUI：
 
-```fish
+```sh
 alonabot install --source AlonaBot/alonabot-webui --yes
 alonabot enable alonabot-webui-admin
 ```

@@ -138,7 +138,14 @@ Without permission, the Handler is skipped and no reply is sent.
 | Call between two plugins | Add multiple `Plugin(...)` entries |
 | Simulate a platform without a feature | `Capabilities("message.send")` retains only the listed capabilities |
 
-`h.Text` and similar calls wait for processing to finish, so call them in order within a test; use `h.Submit` to inject in parallel. See [Advanced testing](../advanced/testing.md) for simulated platform responses, multiple accounts and a controllable clock.
+For example, keep only `message.send` to verify a plain-text fallback when Markdown is unavailable:
+
+```go
+h := plugintest.New(t).Plugin(p).Capabilities("message.send").Start()
+h.Text(plugintest.Private("alice"), plugintest.User{ID: "alice"}, "/md").RequireReply(t, "Hello")
+```
+
+`h.Text` and similar calls wait for processing to finish, so call them in order within a test; use `h.Submit` to inject in parallel. See [Advanced testing](../advanced/testing.md) for simulated platform responses, Adapter call inspection, multiple accounts, and a controllable clock.
 
 ## Test on a real platform
 

@@ -39,7 +39,7 @@ sent, err := c.Send(message.Chain{
 })
 ```
 
-`message.Chain` 是一串内容，按顺序发出。`sent` 里有发出的消息的标识，之后可以用来[编辑或撤回](../advanced/media.md#编辑和撤回)。
+`message.Chain` 是一串内容，按顺序发出。`sent` 里有发出的消息的标识，之后可以用来[编辑或撤回](../advanced/messaging.md#编辑和撤回)。
 
 一次调用里可以回复多次：
 
@@ -52,7 +52,36 @@ func add(c *sdk.CommandContext, args AddArgs) error {
 }
 ```
 
-`Reply`、返回值自动回复和 `Stream` 使用配置文件的[回复方式](../usage/settings.md#回复方式)。提及、引用和前缀只装饰本次调用的第一条配置回复。`Send` 和 `SendTo` 缺省直接发送。`send.Options{ReplyConfig: true}` 适用于当前调用的默认会话，例如 `c.Send(content, send.Options{ReplyConfig: true})`。发往其他会话时，直接调用 `c.SendTo(sid, content)`。部分发送成功时，调用同时返回回执和错误。
+`Reply`、返回值自动回复和 `Stream` 使用配置文件的[回复方式](../usage/settings.md#回复方式)。提及、引用和前缀只装饰本次调用的第一条配置回复。`Send` 和 `SendTo` 缺省直接发送；需要让 `c.Send` 遵循回复方式时传入 `send.Options{ReplyConfig: true}`，多段消息部分成功时会同时返回回执与错误：
+
+```go
+package plugin
+
+import (
+	"log/slog"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/message"
+	"github.com/AlonaBot/AlonaBot/sdk/send"
+)
+
+func sendCatCard(c *sdk.CommandContext) error {
+	content := message.Chain{
+		message.ImageURL("https://example.com/cat.png"),
+		message.Text("A cat"),
+	}
+	receipt, err := c.Send(content, send.Options{ReplyConfig: true})
+	if err != nil {
+		if receipt != nil && receipt.Status == message.SendPartial {
+			slog.Warn("partial delivery", "refs", receipt.Refs(), "error", err)
+		}
+		return err
+	}
+	return nil
+}
+```
+
+发往其他会话或需要精确映射片段下标时，见[消息进阶](../advanced/messaging.md)。
 
 ## 用返回值回复
 
@@ -71,12 +100,12 @@ Handler 返回 `(message.Content, error)` 时，框架自动发送返回的内�
 | 写法 | 得到 |
 | --- | --- |
 | `c.User()` | 发消息的用户，如 `telegram:123456` |
-| `c.Session()` | 所在的会话，如 `main:group:-100123` |
+| `c.Session()` | 所在的聊天会话 SID，如 `main:group:-100123` |
 | `c.Text()` | 消息里的文字 |
 | `c.IsPrivate()`、`c.IsGroup()` | 是私聊还是群聊 |
 | `c.Event()` | 完整的事件，包括消息 ID、时间、原始内容 |
 
-`c.User()` 返回 `平台:用户ID`，`c.Session()` 返回 `实例:类型:会话ID[#话题]`。把它们存进数据库，之后可以区分用户或向保存的会话发送消息。
+`c.User()` 返回 `平台:用户ID`；`c.Session()` 返回聊天会话 SID，格式为 `实例:类型:会话ID[#话题]`（例如 `main:group:-100123#45`），用来标识聊天位置，区别于组件进程与 Core 之间的协议连接 **Wire Session**。把 `c.User()` 与 `c.Session()` 存进数据库，之后可以区分用户或向保存的会话发送消息。
 
 给待办清单加上「谁的待办」：
 
@@ -107,15 +136,15 @@ Added for console:local: buy milk
 | 账号事件 | `AccountContext` |
 | 按钮 | `ButtonContext` |
 | 规则 | `RuleContext` |
-| 普通与流式 RPC | `RPCContext` |
+| 普通与流式 RPC | `RPCContext`（普通 RPC 支持 `Continue`） |
 | AI Hook | `AgentHookContext` |
 | 静态与动态任务 | `TaskContext` |
 | PubSub 订阅 | `SubscriptionContext` |
 | 入站 Hook | `PreEventContext`、`AccountPreEventContext` |
 | 出站 Hook | `BeforeSendContext`、`AfterSendContext` |
-| 延续 | `ContinuationContext` |
+| 延续 | `ContinuationContext`（可由消息、按钮或普通 RPC 的 `Continue` 启动） |
 
-RPC 与 AI Hook 只读取调用方、用户、会话和平台 ID（`AdapterID()`），不收发消息，结果返回给调用方处理。任务和订阅用 `SendTo` 等显式目标操作发送消息；等待消息放在延续中调用 `Wait`。回调返回后，Context 及其绑定的客户端共同失效。
+RPC 与 AI Hook 只读取调用方、用户、聊天会话 SID 和平台 ID（`AdapterID()`），不在处理函数内直接收发消息，结果返回给调用方处理。普通 RPC 处理函数可在返回前调用一次 `RPCContext.Continue`，在返回成功后启动一个独立的 `ContinuationContext` 后台延续（保留当前调用的可信身份，流式 RPC 不支持，返回错误时丢弃延续）；由 `RPCContext.Continue` 启动的延续没有入站事件，`Event()` 返回 `nil`，若原始调用没有继承会话或用户（例如来自定时任务），则无法调用 `Reply` 或 `Wait`。任务和订阅用 `SendTo` 等显式目标操作发送消息；等待用户下一条消息放在延续中调用 `Wait`（见[多轮对话](conversation.md#在-handler-中途转入延续调用)）。回调返回后，Context 及其绑定的客户端共同失效。
 
 ## 出错时
 
@@ -126,12 +155,39 @@ func done(c *sdk.CommandContext, number int) error {
 	if number < 1 {
 		return c.Reply("The number starts from 1.")
 	}
-	// ...
-	return c.Reply("Done.")
+	slog.Info("item completed", "user", c.User(), "number", number)
+	return c.Reply(fmt.Sprintf("Item %d done.", number))
 }
 ```
 
-需要让调用方（比如调用你服务的插件）区分错误类型时，用 `sdk/errcode` 返回带错误码的错误，例如 `errcode.InvalidArgument.New("invalid input")` 或 `errcode.InvalidArgument.Errorf("invalid field %s", name)`；用 `errcode.Of(err)` 读取错误链里的错误码，全部错误码见[错误码](../reference/errors.md)。
+需要让调用方（比如调用你服务的插件）区分错误类型时，用 `sdk/errcode` 构造与识别错误码，全部错误码见[错误码](../reference/errors.md)：
+
+```go
+package plugin
+
+import (
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/errcode"
+	"github.com/AlonaBot/AlonaBot/sdk/message"
+)
+
+func validateTitle(title string) error {
+	if title == "" {
+		return errcode.InvalidArgument.New("title is required")
+	}
+	return nil
+}
+
+func editOrReply(c *sdk.CommandContext, ref, text string) error {
+	if _, err := c.Edit(ref, message.Text(text)); err != nil {
+		if errcode.Of(err) == errcode.Unsupported {
+			return c.Reply(text)
+		}
+		return err
+	}
+	return nil
+}
+```
 
 ## 日志
 

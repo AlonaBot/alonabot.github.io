@@ -47,7 +47,7 @@ go run .
 将下面的函数加入已有 HTTP 服务。使用官方 Telegram Adapter，`plugin` 是宿主构造的插件，`values` 是它的配置，`pluginID` 是它的组件 ID。`account` 包含 Telegram 账号配置，如 `map[string]any{"token": token}`。按应用的实际域名和管理员平台用户 ID 修改 `BaseURL`、`Admin`。每个机器人账号只在一个节点启动。
 
 ```sh
-go get github.com/AlonaBot/alonabot-adapter-telegram@v0.5.0 github.com/AlonaBot/AlonaBot@v0.6.0
+go get github.com/AlonaBot/alonabot-adapter-telegram@v0.6.0 github.com/AlonaBot/AlonaBot@v0.6.0
 ```
 
 ```go
@@ -118,9 +118,31 @@ func registerNotifications(p *sdk.Plugin, sid string, notices <-chan string) {
 
 ### 开启 WebUI
 
-在建造者上加 `Listen("127.0.0.1:7650")`。准备页面资源时，选择以下一种方式。
+在建造者上加 `Listen("127.0.0.1:7650")`。准备页面资源时，选择以下一种方式：
 
-- 已构建配套 WebUI 时，在 `Start` 前调用 `WebUI(os.DirFS("dist"))`，让 `dist` 的根目录包含 `index.html`。
+- 已构建配套 WebUI 时，在 `Start` 前调用 `WebUI(os.DirFS("dist"))`（`dist` 根目录包含 `index.html`）：
+
+```go
+package main
+
+import (
+	"context"
+	"os"
+
+	"github.com/AlonaBot/AlonaBot/embedded"
+	"github.com/AlonaBot/AlonaBot/sdk"
+)
+
+func startWithWebUI(ctx context.Context, plugin *sdk.Plugin) (*embedded.Core, error) {
+	return embedded.New().
+		DataDir("./bot-data").
+		BaseURL("https://example.com/bot").
+		Listen("127.0.0.1:7650").
+		WebUI(os.DirFS("dist")).
+		Plugin(plugin).
+		Start(ctx)
+}
+```
 - 使用官方 WebUI 归档时，将与 Core 配套的归档保存为当前目录的 `webui.tar.gz`。创建或更新 `./bot-data/core_config.json`，添加以下字段，保留已有设置。CLI 用磁盘上的 `base_url` 设置请求 Host，用 `--admin-url` 指定实际连接的回环地址。
 
   ```json
@@ -131,7 +153,7 @@ func registerNotifications(p *sdk.Plugin, sid string, notices <-chan string) {
 
   Core 启动后，在同一工作目录执行：
 
-  ```fish
+  ```sh
   alonabot install ./webui.tar.gz --yes --data-dir ./bot-data --admin-url http://127.0.0.1:7650
   alonabot enable alonabot-webui-admin --data-dir ./bot-data --admin-url http://127.0.0.1:7650
   ```
@@ -148,9 +170,11 @@ func registerNotifications(p *sdk.Plugin, sid string, notices <-chan string) {
 - `sdk.NewPlugin(component.Metadata{ID: "alonabot-plugin-notify"})`：在代码里指定稳定的 ID，也可填写 `Name`、`Version`、`ConfigSchema`、`I18n` 和 `Assets`。
 - `sdk.NewPlugin(component.FromFS(files))`：从包含 `plugin.yaml` 的 `fs.FS` 根目录读取现有工程资源。
 
-例如，用 `go:embed` 将工程现有的 `plugin.yaml` 放进二进制。需要配置 Schema、翻译或资源时，在 `//go:embed` 指令中加上实际存在的文件或目录。
+例如，用 `component.Metadata` 直接在代码中声明元数据，或用 `component.FromFS` 通过 `go:embed` 加载工程中的 `plugin.yaml`、`i18n` 与 `assets`：
 
 ```go
+package plugin
+
 import (
 	"embed"
 
@@ -161,11 +185,38 @@ import (
 //go:embed plugin.yaml
 var files embed.FS
 
-func New() *sdk.Plugin {
+func NewFromFS() *sdk.Plugin {
 	return sdk.NewPlugin(component.FromFS(files))
+}
+
+func NewInline(schemaJSON []byte) *sdk.Plugin {
+	return sdk.NewPlugin(component.Metadata{
+		ID:           "alonabot-plugin-notify",
+		Name:         "Notify",
+		Version:      "1.0.0",
+		ConfigSchema: schemaJSON,
+	})
 }
 ```
 
-`adapter.NewRegistry[I](platform, metadata)` 使用同一种资源；省略资源时组件 ID 为 `alonabot-adapter-<平台>`，`ConfigSchema` 对应账号设置。Core 将 `Assets` 布置到组件受管目录，用 `component.PackageDir(ctx)` 下的 `assets/` 读取。CLI 注入的工程资源优先。
+Adapter 使用同一种资源对象传入 `adapter.NewRegistry[I](platform, metadata)`；省略资源时组件 ID 为 `alonabot-adapter-<平台>`，`ConfigSchema` 对应账号设置。Core 将 `Assets` 布置到组件受管目录，通过 `component.PackageDir(ctx)` 下的 `assets/` 读取；CLI 注入的工程资源优先：
+
+```go
+package myadapter
+
+import (
+	"github.com/AlonaBot/AlonaBot/sdk/adapter"
+	"github.com/AlonaBot/AlonaBot/sdk/component"
+)
+
+func NewRegistry(accountSchema []byte) *adapter.Registry[*MyInstance] {
+	return adapter.NewRegistry[*MyInstance]("myplatform", component.Metadata{
+		ID:           "alonabot-adapter-myplatform",
+		Name:         "My Platform",
+		Version:      "1.0.0",
+		ConfigSchema: accountSchema,
+	})
+}
+```
 
 普通 Go 构建会从类型推导 RPC 和工具 Schema，命令的标量参数名缺省为 `arg1` 等。要固定参数名并接收剩余原文，在参数结构体中给 `Tail string` 字段标注 `arg:"tail,raw"`。

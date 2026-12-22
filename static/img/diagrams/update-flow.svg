@@ -1,13 +1,59 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 510" role="img" aria-label="组件更新成功与失败的流程">
-<title>组件更新成功与失败的流程</title><desc>停止旧版本后复制受管数据库，在副本上启动并准备新版本。提交前失败时丢弃候选并恢复旧版本和原数据库；成功时提交新代次，旧代次保留。</desc>
-<defs><marker id="update-flow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="var(--ifm-color-primary,#0e7c92)"/></marker></defs>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 510" role="img" aria-label="候选代次更新成功与失败回退流程">
+<title>候选代次更新成功与失败回退流程</title>
+<desc>写入 Journal 并停止旧代次后复制受管数据库，在副本上准备候选代次。准备成功提交新代次；提交前失败则丢弃副本并恢复旧代次与原数据库。</desc>
+<defs>
+  <marker id="upd-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 0 1 L 9 5 L 0 9 z" fill="var(--ifm-color-primary,#0e7c92)"/>
+  </marker>
+  <marker id="upd-arrow-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 0 1 L 9 5 L 0 9 z" fill="var(--alona-success,#168b56)"/>
+  </marker>
+  <marker id="upd-arrow-back" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+    <path d="M 0 1 L 9 5 L 0 9 z" fill="var(--alona-secondary,#ff8a2b)"/>
+  </marker>
+</defs>
 <style>
-text{font-family:system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;fill:var(--alona-ink,#1f2a44)}
-.label{font-size:19px;font-weight:600}.detail{font-size:16px;fill:var(--alona-muted,#5e6b82)}
-.node{fill:var(--alona-surface,#fff);stroke:var(--alona-line,#dfe5ec);stroke-width:1.5}
-.core{fill:var(--ifm-code-background,#eaf0f5);stroke:var(--ifm-color-primary,#0e7c92);stroke-width:1.5}
-.success{fill:var(--alona-surface,#fff);stroke:var(--ifm-color-primary,#0e7c92);stroke-width:2}
-.edge{fill:none;stroke:var(--ifm-color-primary,#0e7c92);stroke-width:2}.guide{stroke:var(--alona-line,#dfe5ec);stroke-width:1.5;stroke-dasharray:5 6}
+  text{font-family:system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;fill:var(--alona-ink,#18243c)}
+  .mono{font-family:ui-monospace,'SF Mono','JetBrains Mono',Menlo,monospace;font-size:12px;fill:var(--alona-muted,#566882)}
+  .label{font-size:17px;font-weight:650}
+  .detail{font-size:14px;fill:var(--alona-muted,#566882)}
+  .node{fill:var(--alona-surface,#ffffff);stroke:var(--alona-line,#dce5f0);stroke-width:1.5}
+  .core{fill:var(--alona-bg-subtle,#f4f8fc);stroke:var(--ifm-color-primary,#0e7c92);stroke-width:2}
+  .ok{fill:var(--alona-surface,#ffffff);stroke:var(--alona-success,#168b56);stroke-width:2}
+  .back{fill:var(--alona-surface,#ffffff);stroke:var(--alona-secondary,#ff8a2b);stroke-width:2}
+  .edge{fill:none;stroke:var(--ifm-color-primary,#0e7c92);stroke-width:2}
+  .edge-ok{fill:none;stroke:var(--alona-success,#168b56);stroke-width:2}
+  .edge-back{fill:none;stroke:var(--alona-secondary,#ff8a2b);stroke-width:2;stroke-dasharray:6 4}
 </style>
-<rect class="node" x="200" y="15" width="320" height="58" rx="12"/><text x="360" y="50" class="label" text-anchor="middle">停止旧版本</text><path class="edge" d="M 360 73 V 105" marker-end="url(#update-flow-arrow)"/><rect class="node" x="200" y="108" width="320" height="65" rx="12"/><text x="360" y="133.5" class="label" text-anchor="middle">复制受管数据库</text><text x="360" y="159.5" class="detail" text-anchor="middle">新版本在副本上工作</text><path class="edge" d="M 360 173 V 205" marker-end="url(#update-flow-arrow)"/><rect class="core" x="200" y="208" width="320" height="70" rx="12"/><text x="360" y="236" class="label" text-anchor="middle">准备新版本</text><text x="360" y="262" class="detail" text-anchor="middle">配置 → 迁移 → OnStart → 登记</text><path class="edge" d="M 260 278 V 323 H 175 V 365" marker-end="url(#update-flow-arrow)"/><text x="95" y="345" class="detail" text-anchor="middle">准备成功</text><path class="edge" d="M 460 278 V 323 H 550 V 365" marker-end="url(#update-flow-arrow)"/><text x="625" y="345" class="detail" text-anchor="middle">提交前失败</text><rect class="success" x="20" y="368" width="310" height="106" rx="12"/><text x="175" y="401" class="label" text-anchor="middle">提交新代次</text><text x="175" y="427" class="detail" text-anchor="middle">通过 OnReady 后接收消息</text><text x="175" y="453" class="detail" text-anchor="middle">旧代次暂时保留</text><rect class="node" x="390" y="368" width="310" height="106" rx="12"/><text x="545" y="401" class="label" text-anchor="middle">恢复旧版本</text><text x="545" y="427" class="detail" text-anchor="middle">丢弃候选数据库副本</text><text x="545" y="453" class="detail" text-anchor="middle">使用原数据库</text>
+<rect class="node" x="200" y="16" width="360" height="58" rx="12"/>
+<text x="380" y="44" class="label" text-anchor="middle">写入 Journal 并停止旧代次</text>
+<text x="380" y="64" class="mono" text-anchor="middle">STOP GEN #1</text>
+<path class="edge" d="M 380 74 V 104" marker-end="url(#upd-arrow)"/>
+
+<rect class="node" x="200" y="108" width="360" height="64" rx="12"/>
+<text x="380" y="135" class="label" text-anchor="middle">复制受管 SQLite 数据库</text>
+<text x="380" y="158" class="detail" text-anchor="middle">候选代次只在独立副本上迁移和写入</text>
+<path class="edge" d="M 380 172 V 202" marker-end="url(#upd-arrow)"/>
+
+<rect class="core" x="200" y="206" width="360" height="76" rx="14"/>
+<text x="380" y="236" class="label" text-anchor="middle">准备候选代次（Candidate）</text>
+<text x="380" y="262" class="mono" text-anchor="middle">OnConfigLoad → Migrate → OnStart → Register</text>
+
+<path class="edge-ok" d="M 280 282 V 326 H 190 V 364" marker-end="url(#upd-arrow-ok)"/>
+<text x="116" y="346" class="detail" text-anchor="middle">准备成功</text>
+
+<path class="edge-back" d="M 480 282 V 326 H 570 V 364" marker-end="url(#upd-arrow-back)"/>
+<text x="646" y="346" class="detail" text-anchor="middle">提交前失败</text>
+
+<rect class="ok" x="28" y="368" width="324" height="114" rx="14"/>
+<text x="190" y="401" class="label" text-anchor="middle">提交新代次（Active）</text>
+<text x="190" y="427" class="detail" text-anchor="middle">执行 OnReady / OnActivated 开放流量</text>
+<text x="190" y="451" class="detail" text-anchor="middle">旧代次保留，随时可手动 rollback</text>
+<text x="190" y="472" class="mono" text-anchor="middle">COMMITTED</text>
+
+<rect class="back" x="408" y="368" width="324" height="114" rx="14"/>
+<text x="570" y="401" class="label" text-anchor="middle">丢弃副本并恢复旧代次</text>
+<text x="570" y="427" class="detail" text-anchor="middle">清理候选数据库副本与进程</text>
+<text x="570" y="451" class="detail" text-anchor="middle">原数据库零污染，立即恢复旧版本</text>
+<text x="570" y="472" class="mono" text-anchor="middle">RESTORED GEN #1</text>
 </svg>

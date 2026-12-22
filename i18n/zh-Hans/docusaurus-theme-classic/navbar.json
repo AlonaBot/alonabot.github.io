@@ -11,9 +11,21 @@
     "message": "GitHub",
     "description": "Navbar item with label GitHub"
   },
-  "item.label.文档": {
-    "message": "文档",
-    "description": "Navbar item with label 文档"
+  "item.label.部署与使用": {
+    "message": "部署与使用",
+    "description": "Navbar item with label 部署与使用"
+  },
+  "item.label.开发指南": {
+    "message": "开发指南",
+    "description": "Navbar item with label 开发指南"
+  },
+  "item.label.核心原理": {
+    "message": "核心原理",
+    "description": "Navbar item with label 核心原理"
+  },
+  "item.label.参考": {
+    "message": "参考",
+    "description": "Navbar item with label 参考"
   },
   "item.label.插件商店": {
     "message": "插件商店",

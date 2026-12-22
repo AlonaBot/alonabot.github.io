@@ -15,7 +15,7 @@ source: github.com/yourname/alonabot-plugin-todo
 role: plugin
 ```
 
-```fish
+```sh
 alonabot check
 go test ./...
 alonabot test
@@ -25,7 +25,7 @@ alonabot test
 
 ## 打包
 
-```fish
+```sh
 alonabot pack . --target linux/amd64 --target linux/arm64 --target darwin/arm64 --target windows/amd64 --out ./bin
 ```
 
@@ -118,7 +118,7 @@ changelog/
 
 创建与组件版本对应的 Release（示例为 `v1.0.0`），上传 `bin/` 中的平台归档。
 
-```fish
+```sh
 alonabot install --source yourname/alonabot-plugin-todo --yes
 ```
 
@@ -132,7 +132,7 @@ WebUI 商店的官方源是 [AlonaBot/plugin-store](https://github.com/AlonaBot/
 
 将对应平台的归档交给使用者，执行：
 
-```fish
+```sh
 alonabot install ./alonabot-plugin-todo-1.0.0-linux-amd64.tar.gz --yes
 ```
 

@@ -14,13 +14,26 @@ Each enabled plugin is a running program. Owners may install dozens on a small s
 - **Defer expensive initialization.** Load large files and establish connections in `OnStart` or on first use, rather than package variables or `init`.
 - **Bound in-memory caches.** Store large datasets in a database or files.
 - **Prefer `sdk/sqlitedb`.** It uses about 1.5 MiB less memory than `sdk/gormdb`.
-- **Import SDK packages by feature.** The root `sdk` package provides the plugin object, Handler context and registration methods; scheduled tasks, services, broadcasts, buttons, media, conversations, AI tools, platform actions, dynamic options, command menus and HTTP routes live in `sdk/task`, `sdk/rpc`, `sdk/pubsub`, `sdk/button`, `sdk/media`, `sdk/conversation`, `sdk/tool`, `sdk/action`, `sdk/options`, `sdk/command` and `sdk/web`. Packages you do not import are not linked.
+- **Import SDK packages by feature.** The root `sdk` package provides the plugin object, Handler contexts, and registration methods; packages you do not import are not linked. Public v0.6.0 subpackages are:
+  - Core and runtime: `sdk/component`, `sdk/config`, `sdk/errcode`, `sdk/i18n`, `sdk/options`, `sdk/packages`, `sdk/debug`
+  - Messaging, routing, and UI: `sdk/message`, `sdk/event`, `sdk/send`, `sdk/rule`, `sdk/permission`, `sdk/button`, `sdk/command`, `sdk/media`, `sdk/render`
+  - Collaboration, scheduling, and HTTP: `sdk/rpc`, `sdk/pubsub`, `sdk/task`, `sdk/web`
+  - Storage and history: `sdk/sqlitedb`, `sdk/gormdb`, `sdk/kv`, `sdk/conversation`, `sdk/history`
+  - Models and Agent: `sdk/llm`, `sdk/agent`, `sdk/agent/hook`, `sdk/agent/goal`, `sdk/tool`, `sdk/visible`
+  - Platform integration: `sdk/adapter`, `sdk/action`
 
 ## Hibernation
 
 When the bot owner enables idle hibernation, plugins that stay unused for a while exit; the framework starts them again for a command, event, service call, HTTP request or due scheduled task. Plugins may hibernate by default (`sleep_capable` in `plugin.yaml` defaults to `true`).
 
-- If the plugin relies on in-memory state or runs background work outside Handlers (its own goroutines, long-lived connections), set `sleep_capable: false` in `plugin.yaml` to keep it running.
+- If the plugin relies on in-memory state or runs background work outside Handlers (its own goroutines, long-lived connections), disable hibernation in `plugin.yaml` to keep it resident:
+
+```yaml title="plugin.yaml"
+id: alonabot-plugin-watcher
+role: plugin
+sleep_capable: false
+```
+
 - A plugin that may hibernate must resume after a restart: keep state that matters in the database or key-value storage.
 - Due scheduled tasks wake the plugin, so scheduled work does not require staying resident.
 
@@ -29,7 +42,13 @@ When the bot owner enables idle hibernation, plugins that stay unused for a whil
 - Store business data in the [managed database](../tutorial/storage.md) for failed-update recovery.
 - Keep published migrations unchanged; append migrations for schema changes.
 - Access another plugin's data through its [service](../advanced/services.md).
-- Declare external database credentials as secrets. Add `prepare_effects: external` to `plugin.yaml` to inform owners that external data needs its own recovery strategy.
+- Declare external database credentials as secrets, and add `prepare_effects: external` to `plugin.yaml` to inform owners that external data needs its own recovery strategy:
+
+```yaml title="plugin.yaml"
+id: alonabot-plugin-analytics
+role: plugin
+prepare_effects: external
+```
 
 ## Logging
 
@@ -37,7 +56,22 @@ When the bot owner enables idle hibernation, plugins that stay unused for a whil
 - **Reserve standard output for framework communication.** `fmt.Println` and `print` corrupt it.
 - Write logs in English.
 - Exclude secrets, tokens, full configuration, and connection URLs containing passwords.
-- When the plugin's own data is corrupt and it cannot continue, log CRITICAL with `slog.Log(context.Background(), sdk.LevelCritical, "component data is corrupt", "error", err)` so the owner acts immediately.
+- When the plugin's own data is corrupt and it cannot continue, log CRITICAL with `sdk.LevelCritical` so the owner acts immediately:
+
+```go
+package component
+
+import (
+	"context"
+	"log/slog"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+)
+
+func reportCorruption(ctx context.Context, err error) {
+	slog.Log(ctx, sdk.LevelCritical, "component data is corrupt", "error", err)
+}
+```
 
 ## Text
 

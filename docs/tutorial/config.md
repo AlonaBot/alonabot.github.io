@@ -65,7 +65,7 @@ if err := c.Config().Object("limits").Bind(&limits); err != nil {
 return c.Reply(fmt.Sprintf("Per user: %d, per chat: %d", limits.PerUser, limits.PerChat))
 ```
 
-`Object("limits")` 把读取起点移到该对象下，`PerUser` 对应 `per_user`。结构体可以省略不用的字段。标签、列表和模板的写法见[结构体绑定](../reference/config-schema.md#bind)。下文继续使用原来的 `limit`。
+`Object("limits")` 把读取起点移到该对象下，`PerUser` 对应 `per_user`。结构体可以省略不用的字段。标签、列表和模板的写法见[结构体绑定](../advanced/config.md#bind)。下文继续使用原来的 `limit`。
 
 ## 修改配置的值
 
@@ -128,7 +128,7 @@ Handler 之外（比如启动时要用配置建立连接），用 `p.Config()`�
 	})
 ```
 
-`OnStart` 在插件每次启动时执行一次，见[生命周期回调](../advanced/hooks.md#生命周期回调)。`p.Config()` 从 `OnStart` 起可用，在 `OnConfigLoad` 里或更早调用会 panic。
+`OnStart` 在插件每次启动时执行一次，见[生命周期回调](../advanced/hooks.md#lifecycle-callbacks)。`p.Config()` 从 `OnStart` 起可用，在 `OnConfigLoad` 里或更早调用会 panic。
 
 ## 翻译配置项的说明
 
@@ -162,7 +162,9 @@ p.OnConfigChanged(func(ctx context.Context, change config.Change) error {
 
 `config.Change` 包含 `Old`、`New`、`ChangedPaths`、`PreviousRevision` 和 `Revision`。需要更新运行资源时从 `change.New` 读取；回调报错时保留旧运行态，成功后 SDK 发布新快照。在途 Handler 沿用冻结的配置。
 
-`Bind` 不会保留目标指针。配置变更后，在回调或下一次 Handler 中重新绑定。`p.Config()` 读基础值，`c.Config()` 包含当前[配置文件覆盖](../advanced/profiles.md)。保存的子插件视图在每次绑定时读取一次当前基础配置；上次绑定得到的子视图仍指向旧快照。
+`Bind` 不会保留目标指针。配置变更后，在回调或下一次 Handler 中重新绑定。`p.Config()` 读基础值，`c.Config()` 包含当前[配置文件覆盖](../usage/profiles.md)。保存的子插件视图在每次绑定时读取一次当前基础配置；上次绑定得到的子视图仍指向旧快照。
+
+需要动态选项、自定义配置页或高级绑定时，见[高级配置与动态选项](../advanced/config.md)。
 
 字段默认策略为 `restart`。WebUI 自动保存并应用修改。一次提交的字段全为 `hot` 时执行一次热更新回调；混合变化通过重启共同生效。显式 `alonabot reload` 仍走候选代次流程。
 

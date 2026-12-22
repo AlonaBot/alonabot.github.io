@@ -1,18 +1,19 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { translate } from "@docusaurus/Translate";
 import { useHistory, useLocation } from "@docusaurus/router";
 import useIsBrowser from "@docusaurus/useIsBrowser";
 import { fetchCatalog, matchesSearch, selectEntries, pageSize, roles, type Catalog, type Role, type StoreEntry } from "./catalog";
+import PublishModal from "./PublishModal";
 import styles from "./styles.module.css";
 
-const roleLabels = () => ({
+const roleLabels = (): Record<Role, string> => ({
   plugin: translate({ id: "store.role.plugin", message: "插件" }),
   adapter: translate({ id: "store.role.adapter", message: "适配器" }),
   agent: "Agent",
   webui: "WebUI",
 });
 
-function Icon({ name, className }: { name: "search" | "close" | "star" | "verified" | "package" | "chevron" | "grid" | "tag" | "descending" | "ascending" | "previous" | "next"; className?: string }): ReactNode {
+function Icon({ name, className }: { name: "search" | "close" | "star" | "verified" | "package" | "chevron" | "grid" | "tag" | "descending" | "ascending" | "previous" | "next" | "plus"; className?: string }): ReactNode {
   const paths = {
     chevron: <path d="m7 10 5 5 5-5" />,
     grid: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>,
@@ -23,6 +24,7 @@ function Icon({ name, className }: { name: "search" | "close" | "star" | "verifi
     next: <path d="m10 6 6 6-6 6" />,
     search: <><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></>,
     close: <path d="m6 6 12 12M6 18 18 6" />,
+    plus: <path d="M12 5v14M5 12h14" />,
     star: <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z" />,
     verified: <><path d="m12 2 3 2 3.6.4.9 3.5 2 3.1-2 3.1-.9 3.5-3.6.4-3 2-3-2-3.6-.4-.9-3.5-2-3.1 2-3.1.9-3.5L9 4Z" fill="currentColor" stroke="currentColor" /><path d="m8 11 2.5 2.5L16 8" className={styles.checkmark} /></>,
     package: <><path d="m12 3 9 5v9l-9 5-9-5V8Zm-9 5 9 5 9-5M12 13v9M7.5 5.5l9 5" /></>,
@@ -30,7 +32,7 @@ function Icon({ name, className }: { name: "search" | "close" | "star" | "verifi
   return <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>{paths[name]}</svg>;
 }
 
-function StoreCard({ entry }: { entry: StoreEntry }): ReactNode {
+function StoreCard({ entry, labels }: { entry: StoreEntry; labels: Record<Role, string> }): ReactNode {
   const [failedIconURL, setFailedIconURL] = useState<string>();
   const owner = entry.repo.split("/")[0];
   const official = owner.toLowerCase() === "alonabot";
@@ -51,11 +53,16 @@ function StoreCard({ entry }: { entry: StoreEntry }): ReactNode {
         </div>
         <span className={styles.repo}>{entry.repo}</span>
       </div>
-      <span className={styles.role}>{roleLabels()[entry.role]}</span>
+      <span className={styles.role} data-role={entry.role}>{labels[entry.role]}</span>
     </header>
     <p className={styles.description}>{entry.description || unknown}</p>
     {entry.tags.length > 0 && <ul className={styles.tags} aria-label={translate({ id: "store.tags", message: "标签" })}>
-      {entry.tags.map((tag, index) => <li key={`${index}-${tag}`}>#{tag}</li>)}
+      {entry.tags.map((tag, index) => (
+        <li key={`${index}-${tag}`} className={styles.tagChip}>
+          <span className={styles.tagDot} aria-hidden="true" />
+          <span>{tag}</span>
+        </li>
+      ))}
     </ul>}
     {!official && <div className={styles.owner}>
       <img src={`https://github.com/${owner}.png?size=48`} width="24" height="24" alt="" loading="lazy" />
@@ -85,7 +92,6 @@ function FilterMenu({ label, icon, children, iconOnly = false }: { label: string
       ref.current?.querySelector("summary")?.focus();
     }
   }} onBlur={event => {
-    // 点击 label 的文字时，焦点会暂时为空，随后才激活关联的选项。
     if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) ref.current?.removeAttribute("open");
   }}>
     <summary aria-label={label} title={label}>{icon}{!iconOnly && <span>{label}</span>}<Icon name="chevron" /></summary>
@@ -111,6 +117,7 @@ export default function PluginStore(): ReactNode {
   const [tagSearch, setTagSearch] = useState("");
   const [state, setState] = useState<LoadState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
+  const [publishOpen, setPublishOpen] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -137,6 +144,10 @@ export default function PluginStore(): ReactNode {
   }
 
   const catalog = state.status === "ready" ? state.catalog : undefined;
+  const existingRepos = useMemo(
+    () => new Set((catalog?.items ?? []).map(entry => entry.repo.toLowerCase())),
+    [catalog],
+  );
   const searched = catalog?.items.filter(entry => matchesSearch(entry, query)) ?? [];
   const items = selectEntries(catalog?.items ?? [], { query, role, tags: selectedTags, ascending });
   const pageCount = Math.ceil(items.length / pageSize);
@@ -162,6 +173,16 @@ export default function PluginStore(): ReactNode {
         <span className={`${styles.skeleton} ${styles.skeletonTotal}`} aria-hidden="true" />
         <span className={styles.srOnly}>{loading}</span>
       </> : null}</p>
+      <div className={styles.headingActions}>
+        <button
+          type="button"
+          className={`button button--primary ${styles.publishButton}`}
+          onClick={() => setPublishOpen(true)}
+        >
+          <Icon name="plus" />
+          <span>{translate({ id: "store.publish.open", message: "发布组件到商店" })}</span>
+        </button>
+      </div>
     </header>
     <div className={styles.controls}>
       <label className={styles.search}>
@@ -192,7 +213,10 @@ export default function PluginStore(): ReactNode {
             <div className={styles.optionList}>
               {tags.filter(tag => tag.toLowerCase().includes(tagSearch.toLowerCase())).map(tag => <label key={tag} className={styles.option}>
                 <input type="checkbox" checked={selectedTags.includes(tag)} onChange={event => changeFilters({ tag: event.target.checked ? [...selectedTags, tag] : selectedTags.filter(value => value !== tag) }, true)} />
-                <span>#{tag}</span>
+                <span className={styles.optionTag}>
+                  <span className={styles.tagDot} aria-hidden="true" />
+                  <span>{tag}</span>
+                </span>
               </label>)}
               {!tags.some(tag => tag.toLowerCase().includes(tagSearch.toLowerCase())) && <p className={styles.menuEmpty}>{translate({ id: "store.noTags", message: "没有匹配的标签" })}</p>}
             </div>
@@ -213,7 +237,7 @@ export default function PluginStore(): ReactNode {
       </div>
       {selectedTags.length > 0 && <div className={styles.selectedTags}>
         {selectedTags.map(tag => <button type="button" key={tag} onClick={() => changeFilters({ tag: selectedTags.filter(value => value !== tag) })}
-          aria-label={translate({ id: "store.removeTag", message: "移除标签 {tag}" }, { tag })}>#{tag}<Icon name="close" /></button>)}
+          aria-label={translate({ id: "store.removeTag", message: "移除标签 {tag}" }, { tag })}><span className={styles.tagDotActive} aria-hidden="true" /><span>{tag}</span><Icon name="close" /></button>)}
       </div>}
     </div>
     <section aria-label={translate({ id: "store.results", message: "插件列表" })} aria-busy={state.status === "loading"}>
@@ -242,7 +266,7 @@ export default function PluginStore(): ReactNode {
         <pre>{state.error}</pre>
         <button type="button" className="button button--secondary" onClick={() => setAttempt(value => value + 1)}>{translate({ id: "store.retry", message: "重试" })}</button>
       </div>}
-      {catalog && (items.length > 0 ? <div className={styles.grid}>{visibleItems.map(entry => <StoreCard entry={entry} key={entry.repo.toLowerCase()} />)}</div>
+      {catalog && (items.length > 0 ? <div className={styles.grid}>{visibleItems.map(entry => <StoreCard entry={entry} labels={labels} key={entry.repo.toLowerCase()} />)}</div>
         : <div className={styles.empty} role="status">
           <p>{catalog.items.length === 0
             ? translate({ id: "store.empty", message: "官方目录暂无可展示的插件" })
@@ -263,5 +287,11 @@ export default function PluginStore(): ReactNode {
       <summary>{translate({ id: "store.entryErrors", message: "{count} 个条目的索引生成失败" }, { count: catalog.errors.length })}</summary>
       <ul>{catalog.errors.map((error, index) => <li key={index}><strong>{error.repo}</strong><pre>{error.error}</pre></li>)}</ul>
     </details>}
+    <PublishModal
+      open={publishOpen}
+      existingRepos={existingRepos}
+      roleLabels={labels}
+      onClose={() => setPublishOpen(false)}
+    />
   </main>;
 }

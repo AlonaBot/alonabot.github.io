@@ -1,13 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 145" role="img" aria-label="通信帧的字节结构">
-<title>通信帧的字节结构</title><desc>每帧由四字节大端无符号长度和 Protobuf 内容组成。长度仅计算内容，不包含长度字段自身；一帧最大四 MiB。</desc>
-<defs><marker id="wire-frame-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="var(--ifm-color-primary,#0e7c92)"/></marker></defs>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 170" role="img" aria-label="通信帧的字节结构">
+<title>通信帧的字节结构</title>
+<desc>每帧由 4 字节大端无符号长度和 Protobuf Envelope 组成，单帧上限 4 MiB。</desc>
 <style>
-text{font-family:system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;fill:var(--alona-ink,#1f2a44)}
-.label{font-size:19px;font-weight:600}.detail{font-size:16px;fill:var(--alona-muted,#5e6b82)}
-.node{fill:var(--alona-surface,#fff);stroke:var(--alona-line,#dfe5ec);stroke-width:1.5}
-.core{fill:var(--ifm-code-background,#eaf0f5);stroke:var(--ifm-color-primary,#0e7c92);stroke-width:1.5}
-.success{fill:var(--alona-surface,#fff);stroke:var(--ifm-color-primary,#0e7c92);stroke-width:2}
-.edge{fill:none;stroke:var(--ifm-color-primary,#0e7c92);stroke-width:2}.guide{stroke:var(--alona-line,#dfe5ec);stroke-width:1.5;stroke-dasharray:5 6}
+  text{font-family:system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;fill:var(--alona-ink,#18243c)}
+  .mono{font-family:ui-monospace,'SF Mono','JetBrains Mono',Menlo,monospace;font-size:12.5px;fill:var(--alona-muted,#566882)}
+  .label{font-size:17px;font-weight:650}
+  .detail{font-size:13.5px;fill:var(--alona-muted,#566882)}
+  .len{fill:var(--alona-soft,#e5f6fa);stroke:var(--ifm-color-primary,#0e7c92);stroke-width:2}
+  .env{fill:var(--alona-bg-subtle,#f4f8fc);stroke:var(--alona-secondary,#ff8a2b);stroke-width:1.8}
+  .field{fill:var(--alona-surface,#ffffff);stroke:var(--alona-line,#dce5f0);stroke-width:1.2}
 </style>
-<rect class="core" x="20" y="25" width="190" height="95" rx="10"/><rect class="node" x="220" y="25" width="480" height="95" rx="10"/><text x="115" y="65" class="label" text-anchor="middle">长度</text><text x="115" y="94" class="detail" text-anchor="middle">4 字节 · 大端</text><text x="460" y="65" class="label" text-anchor="middle">内容</text><text x="460" y="94" class="detail" text-anchor="middle">Protobuf 编码</text>
+<rect class="len" x="18" y="22" width="196" height="124" rx="12"/>
+<text x="116" y="64" class="label" text-anchor="middle">长度前缀</text>
+<text x="116" y="90" class="mono" text-anchor="middle">uint32 · 4B 大端</text>
+<text x="116" y="118" class="detail" text-anchor="middle">1 B ~ 4 MiB</text>
+
+<rect class="env" x="228" y="22" width="514" height="124" rx="12"/>
+<text x="248" y="54" class="label">Protobuf Envelope</text>
+<text x="722" y="54" class="mono" text-anchor="end">COMPONENT PROTOCOL 3.0</text>
+<rect class="field" x="248" y="72" width="72" height="52" rx="8"/><text x="284" y="103" class="mono" text-anchor="middle">type</text>
+<rect class="field" x="328" y="72" width="76" height="52" rx="8"/><text x="366" y="103" class="mono" text-anchor="middle">call_id</text>
+<rect class="field" x="412" y="72" width="104" height="52" rx="8"/><text x="464" y="103" class="mono" text-anchor="middle">parent_call</text>
+<rect class="field" x="524" y="72" width="88" height="52" rx="8"/><text x="568" y="103" class="mono" text-anchor="middle">deadline</text>
+<rect class="field" x="620" y="72" width="102" height="52" rx="8"/><text x="671" y="103" class="mono" text-anchor="middle">payload</text>
 </svg>

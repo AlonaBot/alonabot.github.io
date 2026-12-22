@@ -15,7 +15,7 @@ import "github.com/AlonaBot/AlonaBot/sdk/errcode"
 	return err
 ```
 
-没有错误码时，`errcode.Of` 返回 `0`。例如，`Config.Bind` 返回的是本地映射错误，需根据[字段路径和目标类型排查](config-schema.md#bind-errors)。
+没有错误码时，`errcode.Of` 返回 `0`。例如，`Config.Bind` 返回的是本地映射错误，需根据[字段路径和目标类型排查](../advanced/config.md#bind-errors)。
 
 自己的代码里要返回带错误码的错误（比如在[服务](../advanced/services.md)的 Handler 里）：
 

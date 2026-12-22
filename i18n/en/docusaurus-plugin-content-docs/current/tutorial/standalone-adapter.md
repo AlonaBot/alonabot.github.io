@@ -3,14 +3,17 @@ title: Run an adapter on its own
 description: Receive and send messages on one platform account, or deliver alerts over HTTP.
 ---
 
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
 Use `sdk/adapter` to start one account for receiving and sending messages. For commands, permissions, or plugins, [embed Core](embedded.md#embed-core-in-a-go-application). Use the Go version required by the adapter's `go.mod`. Start each bot account on only one node.
 
 ## Use an adapter in a Go app
 
-This example uses Telegram. Pass account settings such as `map[string]any{"token": token}`. This example stores data in `./bot-data`. If you omit `DataDir`, the bot stores its receive cursor and adapter files in a temporary directory that it removes on shutdown.
+This example uses the protocol 3 Telegram Adapter (`v0.6.0`). Pass account settings such as `map[string]any{"token": token}`. This example stores data in `./bot-data`. If you omit `DataDir`, the bot stores its receive cursor and adapter files in a temporary directory that it removes on shutdown.
 
 ```sh
-go get github.com/AlonaBot/alonabot-adapter-telegram@v0.5.0 github.com/AlonaBot/AlonaBot@v0.6.0
+go get github.com/AlonaBot/alonabot-adapter-telegram@v0.6.0 github.com/AlonaBot/AlonaBot@v0.6.0
 ```
 
 ```go
@@ -64,7 +67,7 @@ Create `bot.json` in the official adapter's source directory. This example uses 
 go run ./cmd/alonabot-adapter-telegram
 ```
 
-For QQ and OneBot 11, use the account settings and entry point for [QQ](https://github.com/AlonaBot/alonabot-adapter-qq/blob/v0.2.0/docs/development.md#run-standalone) or [OneBot 11](https://github.com/AlonaBot/alonabot-adapter-onebot11/blob/v0.5.0/docs/development.md#run-the-adapter-directly).
+For QQ and OneBot 11, use the account settings and entry point for [QQ](https://github.com/AlonaBot/alonabot-adapter-qq/blob/main/docs/development.md#run-standalone) or [OneBot 11](https://github.com/AlonaBot/alonabot-adapter-onebot11/blob/main/docs/development.md#run-the-adapter-directly).
 
 These commands call `adapter.NewBot(telegram.New()).Run()` or the corresponding platform constructor. `Run` reads `bot.json` in the working directory, listens at `127.0.0.1:8090` by default, saves state in `data/`, and prints incoming events to stdout. Press Ctrl-C to stop.
 
@@ -93,6 +96,9 @@ The `Run` listener and `bot.Handler(apiToken)` serve the following endpoints. In
 
 Set `BOT_API_TOKEN` to the listener's HTTP token and replace the SID with a chat your bot can reach.
 
+<Tabs groupId="shell">
+<TabItem value="unix" label="Linux / macOS">
+
 ```sh
 curl --fail-with-body http://127.0.0.1:8090/send \
   -H "Authorization: Bearer $BOT_API_TOKEN" \
@@ -105,6 +111,19 @@ curl --fail-with-body http://127.0.0.1:8090/call \
   -H 'Content-Type: application/json' \
   -d '{"name":"telegram.get_chat","version":1,"to":"mybot:private:123456","params":{}}'
 ```
+
+</TabItem>
+<TabItem value="powershell" label="Windows (PowerShell)">
+
+```powershell
+$headers = @{ Authorization = "Bearer $env:BOT_API_TOKEN" }
+Invoke-RestMethod http://127.0.0.1:8090/send -Method Post -Headers $headers -ContentType "application/json" -Body '{"to":"mybot:private:123456","text":"Service recovered"}'
+Invoke-RestMethod http://127.0.0.1:8090/operations -Headers $headers
+Invoke-RestMethod http://127.0.0.1:8090/call -Method Post -Headers $headers -ContentType "application/json" -Body '{"name":"telegram.get_chat","version":1,"to":"mybot:private:123456","params":{}}'
+```
+
+</TabItem>
+</Tabs>
 
 ## Connect Uptime Kuma
 

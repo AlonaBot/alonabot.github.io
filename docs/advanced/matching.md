@@ -1,131 +1,142 @@
 ---
 title: 文本匹配与事件
-description: 不用命令前缀，按消息内容触发；处理进群、撤回等事件。
+description: 不用命令前缀按消息内容触发，以及订阅会话、账号和平台扩展事件。
 ---
 
-文本匹配根据消息内容触发 Handler；事件订阅处理新消息、成员加入、消息撤回等平台事件。
+文本匹配按消息内容触发 Handler；事件订阅处理新消息、成员变动、消息撤回、账号上下线及平台扩展事件。
 
 ## 按内容匹配
 
 ```go
+package plugin
+
+import "github.com/AlonaBot/AlonaBot/sdk"
+
+func registerMatchers(p *sdk.Plugin) {
 	p.FullMatch("hello", "hi").IgnoreCase().
 		Handle(func(c *sdk.MessageContext) error {
 			return c.Reply("Hello!")
 		})
-```
 
-```text
-> Hi
-Hello!
-```
-
-| 方法 | 什么时候触发 |
-| --- | --- |
-| `p.FullMatch("a", "b")` | 消息正好是其中一个 |
-| `p.Keyword("a", "b")` | 消息里包含其中一个 |
-| `p.StartsWith("a", "b")` | 消息以其中一个开头 |
-| `p.EndsWith("a", "b")` | 消息以其中一个结尾 |
-| `p.Regex(expr)` | 消息符合正则表达式 |
-
-加 `.IgnoreCase()` 不区分大小写。Handler 里用 `c.Text()` 取消息的文字。
-
-### 正则表达式
-
-用 `c.Match()` 取匹配结果，第 0 项是整个匹配，之后是各个括号里的内容：
-
-```go
 	p.Regex(`^remind me in (\d+) minutes$`).
 		Handle(func(c *sdk.RegexContext) error {
 			return c.Reply("OK, in " + c.Match()[1] + " minutes.")
 		})
+}
 ```
 
-```text
-> remind me in 10 minutes
-OK, in 10 minutes.
-```
+| 方法 | 触发条件 |
+| --- | --- |
+| `p.FullMatch("a", "b")` | 消息全文等于其中之一 |
+| `p.Keyword("a", "b")` | 消息包含其中之一 |
+| `p.StartsWith("a", "b")` | 消息以其中之一开头 |
+| `p.EndsWith("a", "b")` | 消息以其中之一结尾 |
+| `p.Regex(expr)` | 符合 Go 标准库 `regexp` 表达式（`c.Match()[0]` 为整段，`[1:]` 为捕获组） |
 
-正则用的是 Go 标准库 `regexp` 的语法。
+加 `.IgnoreCase()` 忽略大小写；用 `c.Text()` 读取消息文本。
 
 ## 处理所有消息
 
-```go
-p.OnMessage().Rule(rule.NotCommand()).
-    Handle(func(c *sdk.MessageContext) error {
-        return c.Reply("You said: " + c.Text())
-    })
-```
-
-```text
-> good morning
-You said: good morning
-```
-
-`p.OnMessage()` 为新消息登记 Handler。用 `c.Text()` 读文字，用 `c.Event()` 读完整事件。
-
-`rule.NotCommand()` 让命令不触发它，否则 `/todo list` 也会被复述一遍。
-
-### 只处理发给机器人的消息
-
-设置 `event.MessageFilter{ToMe: true}`，在私聊、被 @ 或收到对机器人消息的回复时处理：
+`p.OnMessage()` 订阅全部新消息；配合 `rule.NotCommand()` 可跳过已作为命令处理的消息，配合 `event.MessageFilter{ToMe: true}` 只处理私聊、被 @ 或回复机器人的消息：
 
 ```go
-p.OnMessage().Filter(event.MessageFilter{ToMe: true}).
-    Rule(rule.NotCommand()).Handle(chat)
+package plugin
+
+import (
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/event"
+	"github.com/AlonaBot/AlonaBot/sdk/rule"
+)
+
+func registerMessageHandlers(p *sdk.Plugin) {
+	p.OnMessage().ID("echo").Rule(rule.NotCommand()).
+		Handle(func(c *sdk.MessageContext) error {
+			return c.Reply("You said: " + c.Text())
+		})
+
+	p.OnMessage().ID("chat").Filter(event.MessageFilter{ToMe: true}).
+		Rule(rule.NotCommand()).
+		Handle(func(c *sdk.MessageContext) error {
+			return c.Reply("I heard you: " + c.Text())
+		})
+}
 ```
 
-## 其他事件
+相同事件的多个 Handler 默认共用路由 ID，重复注册会在启动时报错，须用 `.ID(...)` 区分。
 
-| 事件 | 什么时候发生 | 第二个参数的类型 |
-| --- | --- | --- |
-| `event.MessageCreated` | 有新消息 | `*message.CreatedPayload` |
-| `event.MessageEdited` | 消息被编辑 | `*message.EditedPayload` |
-| `event.MessageDeleted` | 消息被撤回 | `*message.DeletedPayload` |
-| `event.MemberJoined` | 有人进群 | `*message.MemberPayload` |
-| `event.MemberLeft` | 有人退群 | `*message.MemberPayload` |
-| `event.ReactionAdded` | 有人给消息点了表情 | `*message.ReactionAddedPayload` |
-| `event.BotOnline`、`event.BotOffline` | 机器人账号上线、下线 | `*message.BotOnlinePayload`、`*message.BotOfflinePayload` |
+## 会话事件与账号事件
 
-会话事件用 `p.On(event)` 登记，Handler 接收 `*sdk.EventContext`，可选载荷参数。账号上下线和菜单就绪事件用 `p.OnAccount(event)` 登记，接收 `*sdk.AccountContext`。
+| 事件 | 触发时机 | 载荷类型 | 登记入口 |
+| --- | --- | --- | --- |
+| `event.MessageCreated` | 新消息 | `*message.CreatedPayload` | `p.On` |
+| `event.MessageEdited` | 消息被编辑 | `*message.EditedPayload` | `p.On` |
+| `event.MessageDeleted` | 消息被撤回 | `*message.DeletedPayload` | `p.On` |
+| `event.MemberJoined`、`event.MemberLeft` | 成员进群、退群 | `*message.MemberPayload` | `p.On` |
+| `event.ReactionAdded` | 消息新增表情回应 | `*message.ReactionAddedPayload` | `p.On` |
+| `event.BotOnline`、`event.BotOffline` | 机器人账号上线、下线 | `*message.BotOnlinePayload`、`*message.BotOfflinePayload` | `p.OnAccount` |
+| `event.CommandMenuReady` | 手动菜单可接管 | `*message.CommandMenuReadyPayload` | `p.OnAccount` |
 
-欢迎新成员：
+会话事件接收 `*sdk.EventContext`，账号事件接收 `*sdk.AccountContext`（无默认会话，发消息时用 `c.SendTo`）：
 
 ```go
+package plugin
+
+import (
+	"log/slog"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/event"
+	"github.com/AlonaBot/AlonaBot/sdk/message"
+)
+
+func registerEvents(p *sdk.Plugin) {
 	p.On(event.MemberJoined).
 		Handle(func(c *sdk.EventContext, e *message.MemberPayload) error {
 			return c.Reply("Welcome!", message.Mention(e.MemberExternalUserID))
 		})
+
+	p.OnAccount(event.BotOnline).
+		Handle(func(c *sdk.AccountContext, e *message.BotOnlinePayload) error {
+			slog.Info("bot account online",
+				"adapter", e.AdapterID,
+				"instance", e.AdapterInstanceID,
+				"account", e.AccountID,
+				"name", e.AccountDisplayName,
+			)
+			if sid := c.Config().String("notify_session"); sid != "" {
+				_, err := c.SendTo(sid, message.Text("Account online: "+e.AdapterInstanceID))
+				return err
+			}
+			return nil
+		})
+}
 ```
 
-平台不支持的事件不会发生。比如某个平台不通知消息被编辑，`event.MessageEdited` 的 Handler 在那里就永远不会被调用。
-
-## 路由 ID
-
-相同事件的处理函数默认使用相同的路由 ID，重复注册会在启动时报错。用 `.ID(...)` 分别指定标识：
-
-```go
-p.OnMessage().ID("log").Handle(logMessage)
-p.OnMessage().ID("chat").Filter(event.MessageFilter{ToMe: true}).Handle(chat)
-```
-
-管理界面用路由 ID 区分这些处理函数。默认 ID 已唯一时可省略 `.ID(...)`。
+平台不产生的事件永远不会触发对应 Handler。
 
 ## 平台特有的事件
 
-平台可以提供标准事件之外的事件。用法是声明一个和平台约定好的结构体：
+平台可以声明标准事件之外的扩展事件。订阅时使用对应 Adapter 导出的事件变量，或按约定声明 `event.Chat[T](name, version)`：
 
 ```go
+package plugin
+
+import (
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/event"
+)
+
 type Poke struct {
-    TargetID string `json:"target_id"`
+	TargetID string `json:"target_id"`
 }
 
 var poke = event.Chat[Poke]("example.poke", 1)
 
 func registerPoke(p *sdk.Plugin) {
-    p.On(poke).Handle(func(c *sdk.EventContext, e *Poke) error {
-        return c.Reply("Don't poke me!")
-    })
+	p.On(poke).Handle(func(c *sdk.EventContext, e *Poke) error {
+		return c.Reply("Don't poke me!")
+	})
 }
 ```
 
-事件的名字、版本和字段由对应的 Adapter 规定，以它的文档为准。
+官方平台的扩展事件见 [Telegram SDK](../platforms/telegram-sdk.md) 与 [OneBot 11 SDK](../platforms/onebot11-sdk.md)。

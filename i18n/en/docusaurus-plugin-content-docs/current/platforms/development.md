@@ -3,13 +3,16 @@ title: Test plugins on a platform
 description: Connect a plugin under development to a real Telegram bot.
 ---
 
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
 Run the todo plugin with a configured Telegram account to test real messages while retaining hot reload.
 
 To test a platform from your own Go program, see [Embedding and standalone operation](../tutorial/embedded.md).
 
 ## CLI setup
 
-Install the [CLI](../quick-start.md) and Go 1.27.1. Put the Telegram Adapter `v0.5.0` source next to the todo project. Use SDK `v0.6.0` in your todo plugin.
+Install the [CLI](../quick-start.md) and Go 1.27.1. Put the matching protocol 3 Telegram Adapter (`v0.6.0`) source next to the todo project, and use SDK `v0.6.0` in your todo plugin.
 
 Run from the todo project directory and keep using its `./data` directory.
 
@@ -38,10 +41,24 @@ Keep the existing fields and add this `adapters` section. `main` is the account 
 
 ## 3. Run
 
-```fish
-set -gx TELEGRAM_BOT_TOKEN '123456:ABC-DEF...'
+<Tabs groupId="shell">
+<TabItem value="unix" label="Linux / macOS">
+
+```sh
+export TELEGRAM_BOT_TOKEN="123456:ABC-DEF..."
 alonabot run . ../alonabot-adapter-telegram
 ```
+
+</TabItem>
+<TabItem value="powershell" label="Windows (PowerShell)">
+
+```powershell
+$env:TELEGRAM_BOT_TOKEN = "123456:ABC-DEF..."
+alonabot run . ../alonabot-adapter-telegram
+```
+
+</TabItem>
+</Tabs>
 
 The CLI builds the specified Telegram Adapter and starts the configured account. Terminal chat is off by default when a platform account is configured.
 
@@ -89,6 +106,49 @@ Add `--console` to use terminal chat alongside Telegram:
 ```sh
 alonabot run . ../alonabot-adapter-telegram --console
 ```
+
+## Develop with a third-party Adapter
+
+Install a third-party Adapter from its source repository after verifying the source. For a plugin under development in `./my-plugin`, start Core in terminal one:
+
+```sh
+alonabot run ./my-plugin --data-dir ./qq-dev-data --log-level debug
+```
+
+Open terminal two in the same working directory, set the generated admin token, install the Adapter, and create an account (replacing the example repository, component ID, and config path):
+
+<Tabs groupId="shell">
+<TabItem value="unix" label="Linux / macOS">
+
+```sh
+export ALONABOT_ADMIN_TOKEN="token-from-this-core"
+
+# Inspect the initial trust prompt, then confirm installation
+alonabot install --source author/alonabot-adapter-qq --data-dir ./qq-dev-data
+alonabot install --source author/alonabot-adapter-qq --data-dir ./qq-dev-data --yes
+
+# Creating an account binds the component, enables the Adapter, and starts the account
+alonabot adapter instance create alonabot-adapter-qq qq-main --config ./qq-account.json --data-dir ./qq-dev-data
+```
+
+</TabItem>
+<TabItem value="powershell" label="Windows (PowerShell)">
+
+```powershell
+$env:ALONABOT_ADMIN_TOKEN = "token-from-this-core"
+
+# Inspect the initial trust prompt, then confirm installation
+alonabot install --source author/alonabot-adapter-qq --data-dir ./qq-dev-data
+alonabot install --source author/alonabot-adapter-qq --data-dir ./qq-dev-data --yes
+
+# Creating an account binds the component, enables the Adapter, and starts the account
+alonabot adapter instance create alonabot-adapter-qq qq-main --config ./qq-account.json --data-dir ./qq-dev-data
+```
+
+</TabItem>
+</Tabs>
+
+Saving code in `./my-plugin` recompiles and restarts it while the installed Adapter stays on its installed version. For Adapter hot development, see [Debug third-party source](../develop/adapter.md#debug-third-party-source).
 
 ## Platform differences
 

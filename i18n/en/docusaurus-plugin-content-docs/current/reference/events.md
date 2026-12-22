@@ -19,7 +19,23 @@ description: Standard events, permissions, and identifier formats.
 | `event.CommandMenuReady` | `bot.command_menu_ready` | Account's command menu can be written | `*message.CommandMenuReadyPayload` |
 | `event.CommandInvoked` | `command.invoked` | Records the outcome of an invocation, including policy denials | `*message.CommandInvokedPayload` |
 
-`CommandInvokedPayload` contains the plugin ID (`PluginID`), route ID (`RouteID`), command name (`CommandName`), outcome (`Result`), and elapsed Handler call time in milliseconds (`DurationMS`). When policy denies the command before the Handler runs, `DurationMS` is 0. A Handler that returns `PERMISSION_DENIED` also produces a `denied` result, with the measured call time. The payload omits command arguments and chat content.
+`CommandInvokedPayload` carries `PluginID`, `RouteID`, `CommandName`, `Result` (`message.CommandOK`, `message.CommandError`, or `message.CommandDenied`), and elapsed Handler runtime in milliseconds (`DurationMS`). When policy denies a command before the Handler runs, `DurationMS` is `0`; a Handler returning `PERMISSION_DENIED` also reports `message.CommandDenied` with the measured runtime. Command arguments and chat text are omitted.
+
+```go
+p.On(event.CommandInvoked).ID("command.audit").
+	Handle(func(c *sdk.EventContext, e *message.CommandInvokedPayload) error {
+		slog.Info("command invoked",
+			"plugin", e.PluginID,
+			"route", e.RouteID,
+			"command", e.CommandName,
+			"result", e.Result,
+			"duration_ms", e.DurationMS,
+			"user", c.User(),
+			"session", c.Session(),
+		)
+		return nil
+	})
+```
 
 Use `On` for session events, `OnMessage` for new messages, `OnAccount` for account events, and `OnButton` for issued button actions. See [Text matching and events](../advanced/matching.md). Platform events are covered in [Telegram SDK](../platforms/telegram-sdk.md) and [OneBot 11 SDK](../platforms/onebot11-sdk.md).
 
@@ -42,18 +58,23 @@ Methods vary by [callback context](../tutorial/messages.md#context-by-callback).
 | Method | Result |
 | --- | --- |
 | `c.User()` | Triggering user; empty for calls without a user, such as tasks |
-| `c.Session()` | Current session, or an empty string |
-| `c.Instance()` | Receiving bot account name |
+| `c.Session()` | Trusted default chat SID (for example `main:group:-100123456`), or `""` when there is no chat |
+| `c.Instance()` | Receiving or inherited default Adapter instance ID, or `""` when there is no target |
+| `c.AdapterID()` | Platform ID of the receiving or inherited default Adapter (for example `telegram`), or `""` when there is no target |
+| `c.Caller()` | Direct caller's plugin ID (available in service, hook, visibility, availability, and tool callbacks); `""` for a direct Core call |
 | `c.Text()` | Message text |
 | `c.Event()` | Full event |
-| `c.ChatType()`, `c.IsPrivate()`, `c.IsGroup()` | Chat type from the current event or inherited by a RPC call. Without an inbound event, it is `message.ChatUnspecified` |
+| `c.GetSegments[T]()` | Copies of matching segments of type `T` from the current message in order (fetches unexpanded forwards or references on demand) |
+| `c.GetMessageFormats(sid)` | Outbound message formats, platform extensions, and composition rules supported by the target chat SID |
+| `c.ChatType()`, `c.IsPrivate()`, `c.IsGroup()` | Chat type from the current event or inherited by an RPC call. Without an inbound event, it is `message.ChatUnspecified` |
 | `c.Has(permission)` | Permission check |
 | `c.Config()` | Configuration |
 | `c.T(key, ...)` | Text in the current user's language |
-| `c.Match()` | Full match and captures in `RegexContext` |
+| `c.Match()` | Full match and captures in `RegexContext` or `RuleContext` |
 | `c.Reply(...)`, `c.Send(...)`, `c.SendTo(...)` | Send messages |
 | `c.Edit(...)`, `c.Delete(...)` | Edit or delete |
 | `c.Stream(...)` | Stream output |
+| `c.Continue(fn)` | Schedule a follow-up continuation callback after an event or unary RPC Handler succeeds |
 | `c.Wait(duration)` | Wait for the user's next message in `ContinuationContext` |
 | `c.StopPropagation()` | Stop later Handlers |
 
@@ -83,7 +104,31 @@ User, session, and message identifiers are strings suitable for database storage
 | Topic | `instance:type:chatID#topicID` | `main:group:-100123456#42` | `c.Session()` | `message.SID("main", message.ChatGroup, "-100123456", "42")` |
 | Message | `session/messageID` | `main:group:-100123456/789` | `sent.Ref()`, `c.Event().Ref()` | `message.Ref(sid, id)` |
 
-Parse with `message.ParseUID`, `message.ParseSID`, and `message.ParseRef`. These helpers handle escaping of special characters.
+Always build and parse identifiers with `message.UID`, `message.SID`, `message.Ref`, and their `Parse*` counterparts so special characters are escaped safely (malformed strings return `errcode.InvalidArgument`):
+
+```go
+// Build and parse a user identifier
+uid := message.UID("telegram", "123456789")
+adapterID, externalUserID, err := message.ParseUID(uid)
+if err != nil {
+	return err
+}
+
+// Build and parse a conversation identifier (with topic)
+sid := message.SID("main", message.ChatGroup, "-100123456", "42")
+instance, chatType, chatID, topicID, err := message.ParseSID(sid)
+if err != nil {
+	return err
+}
+
+// Build and parse a message reference
+ref := message.Ref(sid, "789")
+parsedSID, platformMsgID, err := message.ParseRef(ref)
+if err != nil {
+	return err
+}
+_, _, _, _, _, _, _, _ = adapterID, externalUserID, instance, chatType, chatID, topicID, parsedSID, platformMsgID
+```
 
 ## Message content
 

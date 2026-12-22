@@ -10,9 +10,13 @@
 | `i18n/en/docusaurus-plugin-content-docs/current/` | 与中文路径对应的英文正文 |
 | `i18n/` | 导航、页脚、搜索与文档分类等界面翻译 |
 | `src/pages/` | 首页、插件商店入口及首页布局样式 |
+| `src/components/RemotionStage/` | 统一 Remotion 展示壳（`ambient` / `stepped` 双模式、明暗联动、双语与降级） |
+| `src/components/HeroArchitecture/` | 首页 Core 架构交互动效 |
+| `src/components/MessageJourney/`、`LifecycleGenerations/`、`WireProtocolFlow/`、`ExecutionConfirmFlow/` | 核心原理章节的 Remotion 步骤同步演示 |
 | `src/components/PluginStore/` | 官方快照读取、商店卡片与搜索筛选 |
-| `src/css/custom.css` | 全站阅读样式、颜色和明暗主题 |
-| `static/img/` | 标志、透明角色插画和文档图示 |
+| `src/css/custom.css` | 全站阅读样式、双极品牌主题变量（亮色白+蓝 / 深色橙+黑） |
+| `static/img/` | 品牌标志、Social Card 与双语静态架构图示 |
+| `CONTEXT.md` | 站点领域词汇表（与主仓库术语表对齐） |
 | `sidebars.ts` | 文档分组与阅读顺序 |
 | `docusaurus.config.ts` | 站点、语言、插件、导航与构建配置 |
 | `.github/workflows/build.yml` | PR 构建检查和 GitHub Pages 部署 |

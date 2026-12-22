@@ -1,0 +1,131 @@
+.stageWrap {
+  margin: 1.75rem 0;
+}
+
+.ambientWrap {
+  margin: 0;
+}
+
+.stageGrid {
+  display: grid;
+  gap: 1rem;
+}
+
+.playerFrame,
+.placeholder {
+  position: relative;
+  border: 1px solid var(--alona-line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--ifm-background-color);
+}
+
+.ambientFrame {
+  border-radius: 14px;
+}
+
+.placeholder {
+  width: 100%;
+  background: var(--alona-bg-subtle);
+}
+
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: stage-step;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.steps li {
+  counter-increment: stage-step;
+  border: 1px solid transparent;
+  border-left: 3px solid var(--alona-line);
+  border-radius: 0 8px 8px 0;
+  padding: 0.45rem 0.85rem;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.steps li:hover {
+  background: var(--alona-bg-subtle);
+}
+
+.steps li.active {
+  border-color: var(--alona-line);
+  border-left-color: var(--ifm-color-primary);
+  background: var(--alona-bg-subtle);
+}
+
+.steps button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.18rem;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.titleRow {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.title {
+  font-weight: 600;
+  font-size: 0.94rem;
+  color: var(--alona-ink);
+}
+
+.title::before {
+  content: counter(stage-step) ". ";
+  font-family: var(--ifm-font-family-monospace);
+  color: var(--alona-muted);
+}
+
+.active .title,
+.active .title::before {
+  color: var(--ifm-color-primary);
+}
+
+.owner {
+  margin-left: auto;
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.74rem;
+  color: var(--alona-muted);
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
+.steps p {
+  margin: 0.45rem 0 0.1rem;
+  font-size: 0.875rem;
+  line-height: 1.65;
+  color: var(--alona-muted);
+}
+
+.steps li:not(.active) p {
+  display: none;
+}
+
+.caption {
+  margin-top: 0.6rem;
+  font-size: 0.84rem;
+  color: var(--alona-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .steps li {
+    transition: none;
+  }
+}

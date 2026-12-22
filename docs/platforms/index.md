@@ -15,13 +15,25 @@ Adapter 负责平台连接与消息转换，插件通过统一 SDK 处理命令�
 
 ## 本地开发
 
-没有配置平台账号时，在终端执行 `alonabot run` 会开启终端对话。需要强制开启时加 `--console`。输入 `#编号` 点击按钮，编辑结果显示为带 `(edited)` 的新行。
+没有配置平台账号时，在终端执行 `alonabot run` 会开启终端对话；已配置账号时可加 `--console` 强制开启。输入 `#编号` 点击按钮，消息编辑会显示为带 `(edited)` 的新行：
+
+```sh
+alonabot run . --console
+```
+
+```text
+> /poll
+Pick one:
+[1] Coffee  [2] Tea
+> #1
+You picked Coffee. (edited)
+```
 
 ## 查询账号能力
 
 通过 CLI 查看正在运行的账号及其操作目录：
 
-```fish
+```sh
 alonabot adapter instance list
 alonabot adapter actions main
 ```

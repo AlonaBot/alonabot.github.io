@@ -37,10 +37,19 @@ Core 的设置都在数据目录下的 `core_config.json` 里。第一次启动�
 | `proxy` | 空 | 访问外网用的代理 |
 | `adapters` | 空 | 平台账号，见下 |
 | `reply` | 见下 | 回复的方式 |
+| `render.enabled` | `false` | 是否启用 HTML 渲染服务，见下 |
+| `render.endpoint` | 空 | 渲染服务 HTTP(S) 基址 |
+| `render.token` | 空 | 渲染服务 Bearer 令牌，支持 `${变量名}` |
 | `log.message_content` | `true` | 摘要中显示消息文字；`false` 改为显示字数 |
 | `log.level` | `info` | 日志详细程度：`debug`、`info`、`warn`、`error`、`critical` |
 | `log.file.enabled` | `true` | 是否写日志文件 |
 | `log.file.max_age_days` | `30` | 日志文件保留天数 |
+| `log.capture_context` | `true` | 是否记录 Agent 执行上下文正文，见下 |
+| `log.capture_response` | `true` | 是否记录模型回复与推理正文 |
+| `log.capture_tools` | `true` | 是否记录工具参数、结果、投递正文与预览 |
+| `log.execution_max_age_days` | `30` | 执行记录元数据保留天数（重启生效） |
+| `log.body_max_age_days` | `7` | 执行记录正文保留天数（重启生效） |
+| `log.preview_max_age_days` | `7` | 执行记录媒体预览保留天数（重启生效） |
 | `sleep.mode` | `always_on` | 是否让空闲的插件暂时退出以节省内存，见下 |
 
 ## 机器人管理员
@@ -113,6 +122,58 @@ Core 的设置都在数据目录下的 `core_config.json` 里。第一次启动�
 | `prefix` | 每条回复前面加的文字 |
 | `forward_threshold` | 回复超过多少字时改用合并转发，0 表示不用 |
 
+## 渲染服务
+
+需要通过 `sdk/render` 将 HTML、Markdown 或模板渲染为图片时，配置 [htmlrender](https://github.com/AlonaBot/htmlrender) 服务地址和凭据：
+
+```json
+{
+  "render": {
+    "enabled": true,
+    "endpoint": "http://127.0.0.1:8999",
+    "token": "${RENDER_TOKEN}"
+  }
+}
+```
+
+| 键 | 缺省值 | 含义 |
+| --- | --- | --- |
+| `enabled` | `false` | 启用渲染服务；仅切换开关时保留已保存的地址和令牌 |
+| `endpoint` | 空 | Core 和组件进程均可访问的 HTTP(S) 基址，不能含用户名、密码、查询参数或片段 |
+| `token` | 空 | 服务鉴权令牌，支持 `${变量名}`；服务未开启鉴权时留空 |
+
+也可以在 WebUI 设置页或通过[管理 API](../reference/admin-api.md#渲染服务)修改、检查受限渲染能力并执行试渲染，新设置在下一次渲染时立即生效。
+
+## 执行记录与分级保留
+
+Agent 执行记录的采集开关和分级保留天数配置在 `log` 下：
+
+```json
+{
+  "log": {
+    "capture_context": true,
+    "capture_response": true,
+    "capture_tools": true,
+    "execution_max_age_days": 30,
+    "body_max_age_days": 7,
+    "preview_max_age_days": 7
+  }
+}
+```
+
+| 键 | 缺省值 | 含义 |
+| --- | --- | --- |
+| `capture_context` | `true` | 记录 `body.context`（输入、历史、系统提示词、人格与插件注入） |
+| `capture_response` | `true` | 记录 `body.response`、推理过程 `reasoning` 与完整候选 `candidate` |
+| `capture_tools` | `true` | 记录 `body.arguments`、工具结果 `result`、投递正文 `delivery`、已确认正文 `confirmed` 与媒体预览 `preview` |
+| `execution_max_age_days` | `30` | 执行记录元数据的保留天数（正整数，重启后生效） |
+| `body_max_age_days` | `7` | 执行记录正文的保留天数（正整数，重启后生效） |
+| `preview_max_age_days` | `7` | 媒体预览的保留天数（正整数，重启后生效） |
+
+- 请求快照 `body.request` 与错误详情 `error` 仅在三项采集开关同时为 `true` 时保留；`status`、`error_code`、回退原因等机器字段和模型用量统计始终保留。
+- 正文和预览到期后仅清空内容，执行记录本身保留至 `execution_max_age_days` 到期。
+- 通过[管理 API](../reference/admin-api.md#日志追踪执行记录与模型用量)修改时，采集开关对新事件立即生效，保留天数在重启 Core 后生效。
+
 ## 代理
 
 ```json
@@ -151,17 +212,7 @@ Core 的设置都在数据目录下的 `core_config.json` 里。第一次启动�
 { "sleep": { "mode": "component_idle", "plugins": { "alonabot-plugin-todo": "never" } } }
 ```
 
-运行中也可以用命令查看和调整单个插件，立即生效：
-
-```sh
-# 全局设置与每个插件的状态
-alonabot sleep-policy
-
-# 永不退出、自定义空闲时长、恢复自动
-alonabot sleep-policy alonabot-plugin-todo never
-alonabot sleep-policy alonabot-plugin-todo 30m
-alonabot sleep-policy alonabot-plugin-todo auto
-```
+运行中查看与调整单个插件的休眠策略（立即生效）见[休眠策略](manage.md#休眠策略)。
 
 ## 文件写错了
 
@@ -170,13 +221,22 @@ alonabot sleep-policy alonabot-plugin-todo auto
 
 ## 下载设置
 
-在 WebUI 的设置中配置组件和源码构建所需的下载地址：
+在 `core_config.json` 顶层（或 WebUI 的**设置**页）配置组件和源码构建所需的下载地址：
 
-| 键 | 用途 |
-| --- | --- |
-| `github_download_prefix` | GitHub 归档下载镜像前缀 |
-| `github_api_base` | GitHub API 地址 |
-| `go_download_base` | Go 工具链下载地址，默认 `https://go.dev/dl/` |
-| `goproxy` | Go module 代理，默认 `https://proxy.golang.org,direct` |
+```json title="core_config.json"
+{
+  "github_api_base": "https://api-mirror.example",
+  "github_download_prefix": "https://proxy.example/",
+  "go_download_base": "https://golang.google.cn/dl/",
+  "goproxy": "https://goproxy.cn,direct"
+}
+```
 
-从 GitHub 源码安装时选择分支、标签或提交，Core 下载工具链、构建并安装组件；在任务中查看步骤和完整构建日志。下载的工具链与缓存保存在数据目录。
+| 键 | 缺省值 | 用途 |
+| --- | --- | --- |
+| `github_api_base` | 空（官方 API） | GitHub API 基址（决定 Release 归档摘要的信任根，仅填可信反代） |
+| `github_download_prefix` | 空（直连） | 拼接在原始 GitHub 归档 URL 前的镜像前缀（保留所需末尾斜线） |
+| `go_download_base` | `https://go.dev/dl/` | 源码构建下载 Go 工具链的 HTTPS 基址，须以 `/` 结尾 |
+| `goproxy` | `https://proxy.golang.org,direct` | 源码构建使用的 Go module 代理 |
+
+从 GitHub 源码安装时选择分支、标签或提交，Core 自动下载工具链、构建并安装组件；下载的工具链与缓存保存在数据目录。
