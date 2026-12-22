@@ -574,7 +574,12 @@
   "store.previous": {
     "message": "Previous page"
   },
-  "store.jump": { "message": "Go to page" },
+  "store.jump": {
+    "message": "Go to"
+  },
+  "store.jumpGo": {
+    "message": "Go"
+  },
   "store.next": {
     "message": "Next page"
   },

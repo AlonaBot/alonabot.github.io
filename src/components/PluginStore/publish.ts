@@ -471,18 +471,14 @@ export async function inspectRepository(
 /** 按 AlonaBot/plugin-store submit-plugin.yml 字段构造预填 GitHub Issue URL。 */
 export function buildSubmitIssueURL(input: {
   repo: string;
-  role: Role;
   tags: readonly string[];
-  releaseUrl: string;
 }): string {
   const params = new URLSearchParams();
   params.set("template", "submit-plugin.yml");
   params.set("title", `[Index] ${input.repo}`);
   params.set("repo", input.repo);
-  params.set("role", input.role);
   if (input.tags.length > 0) {
     params.set("tags", input.tags.join(","));
   }
-  params.set("release_url", input.releaseUrl);
   return `https://github.com/${OFFICIAL_STORE_REPO}/issues/new?${params.toString()}`;
 }

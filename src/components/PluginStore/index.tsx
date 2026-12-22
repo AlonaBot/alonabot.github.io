@@ -281,19 +281,27 @@ export default function PluginStore(): ReactNode {
           {hasFilters && <button type="button" className="button button--secondary" onClick={clearFilters}>{clear}</button>}
         </div>)}
       {pageCount > 1 && <nav className={styles.pagination} aria-label={translate({ id: "store.pagination", message: "插件分页" })}>
-        <span role="status">{translate({ id: "store.pageStatus", message: "第 {page} / {pages} 页，共 {count} 项" }, { page, pages: pageCount, count: total })}</span>
-        <button type="button" disabled={page === 1} onClick={() => changeFilters({ page: String(page - 1) })} aria-label={translate({ id: "store.previous", message: "上一页" })}><Icon name="previous" /></button>
-        {pageNumbers.map((value, index) => <span className={styles.pageNumber} key={value}>
-          {index > 0 && value - pageNumbers[index - 1] > 1 && <span aria-hidden="true">…</span>}
-          <button type="button" aria-current={page === value ? "page" : undefined} onClick={() => changeFilters({ page: String(value) })}>{value}</button>
-        </span>)}
-        <button type="button" disabled={page === pageCount} onClick={() => changeFilters({ page: String(page + 1) })} aria-label={translate({ id: "store.next", message: "下一页" })}><Icon name="next" /></button>
-        <form key={page} onSubmit={event => {
+        <span className={styles.pageStatus} role="status">{translate({ id: "store.pageStatus", message: "第 {page} / {pages} 页，共 {count} 项" }, { page, pages: pageCount, count: total })}</span>
+        <div className={styles.pageControls}>
+          <button type="button" className={styles.pageNavBtn} disabled={page === 1} onClick={() => changeFilters({ page: String(page - 1) })} aria-label={translate({ id: "store.previous", message: "上一页" })}><Icon name="previous" /></button>
+          {pageNumbers.map((value, index) => <span className={styles.pageNumber} key={value}>
+            {index > 0 && value - pageNumbers[index - 1] > 1 && <span className={styles.pageEllipsis} aria-hidden="true">…</span>}
+            <button type="button" className={styles.pageBtn} aria-current={page === value ? "page" : undefined} onClick={() => changeFilters({ page: String(value) })}>{value}</button>
+          </span>)}
+          <button type="button" className={styles.pageNavBtn} disabled={page === pageCount} onClick={() => changeFilters({ page: String(page + 1) })} aria-label={translate({ id: "store.next", message: "下一页" })}><Icon name="next" /></button>
+        </div>
+        <form key={page} className={styles.pageJump} onSubmit={event => {
           event.preventDefault();
-          changeFilters({ page: String(new FormData(event.currentTarget).get("page")) });
+          const rawPage = Number(new FormData(event.currentTarget).get("page"));
+          if (!Number.isFinite(rawPage)) return;
+          const target = Math.min(pageCount, Math.max(1, Math.trunc(rawPage)));
+          if (target !== page) changeFilters({ page: String(target) });
         }}>
-          <label>{translate({ id: "store.jump", message: "跳至" })} <input name="page" type="number" required min={1} max={pageCount} defaultValue={page} /></label>
-          <button type="submit" aria-label={translate({ id: "store.jump", message: "跳至" })}><Icon name="next" /></button>
+          <label className={styles.pageJumpLabel} htmlFor="store-page-jump">{translate({ id: "store.jump", message: "跳至" })}</label>
+          <div className={styles.pageJumpGroup}>
+            <input id="store-page-jump" name="page" type="number" inputMode="numeric" required min={1} max={pageCount} defaultValue={page} aria-label={translate({ id: "store.jump", message: "跳至" })} />
+            <button type="submit" className={styles.pageJumpSubmit}>{translate({ id: "store.jumpGo", message: "跳转" })}</button>
+          </div>
         </form>
       </nav>}
     </section>
