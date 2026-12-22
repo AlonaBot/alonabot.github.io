@@ -157,6 +157,8 @@ Added: call mom
 
 Restart `alonabot run` to check persistence. During development the database is `data/plugins/alonabot-plugin-todo/dev.sqlite`.
 
+When a plugin has several features, keep its queries in one package. See [Share database code](../advanced/subplugins.md#share-database-code).
+
 To use GORM on the same managed SQLite database, see [Using GORM (sdk/gormdb)](../advanced/gorm.md).
 
 ## Data during a failed update
