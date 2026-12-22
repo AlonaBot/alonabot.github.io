@@ -157,6 +157,8 @@ Added: call mom
 
 重启 `alonabot run`，数据还在：开发时数据库文件是 `data/plugins/alonabot-plugin-todo/dev.sqlite`。
 
+插件有多个功能时，把数据库读写集中到一个包，见[共用数据库代码](../advanced/subplugins.md#共用数据库代码)。
+
 希望通过 GORM 操作同一受管 SQLite 数据库时，见[使用 GORM（sdk/gormdb）](../advanced/gorm.md)。
 
 ## 更新出错时数据会怎样

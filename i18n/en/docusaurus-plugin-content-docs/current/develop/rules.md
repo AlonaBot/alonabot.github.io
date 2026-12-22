@@ -11,7 +11,7 @@ Each enabled plugin is a running program. Owners may install dozens on a small s
 
 - **Import only necessary packages.** Prefer the standard library, including `net/http`.
 - **Use shared model access.** Call through Agent with [`sdk/llm`](../advanced/llm.md) instead of embedding vendor SDKs.
-- **Defer expensive initialization.** Load large files and establish connections in `OnStart` or on first use, rather than package variables or `init`.
+- **Defer expensive initialization.** Load large files and establish connections in lifecycle callbacks or on first use, rather than package variables or `init`.
 - **Bound in-memory caches.** Store large datasets in a database or files.
 - **Prefer `sdk/sqlitedb`.** It uses about 1.5 MiB less memory than `sdk/gormdb`.
 - **Import SDK packages by feature.** The root `sdk` package provides the plugin object, Handler contexts, and registration methods; packages you do not import are not linked. Public v0.6.0 subpackages are:
@@ -80,8 +80,9 @@ func reportCorruption(ctx context.Context, err error) {
 
 ## Startup and shutdown
 
-- Open resources in `OnStart` and close them in `OnStop`.
-- Stop background goroutines in `OnStop`.
+- Use `OnStart` to validate configuration and load data. Close any temporary resources before it returns, since `OnStop` may not run after a failed startup.
+- Open connections and files that `OnStop` closes in `OnActivated`.
+- Start background goroutines in `OnActivated` and exit when its `ctx` is canceled.
 - Return a fresh object from `New` without package-level shared state.
 
 ## Calls
