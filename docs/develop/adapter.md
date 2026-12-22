@@ -284,7 +284,9 @@ Core 先验证整批事件，再在同一事务提交会话状态和游标。`ad
 
 ## 启动时检查账号
 
-在 `Start` 中使用传入的 `ctx` 验证凭据（例如请求平台的身份接口），失败即返回错误，便于管理者在 WebUI 或 CLI 中立即看到原因。运行期间遇到不可恢复的故障（如 token 被吊销）时，调用 `core.ReportFailure` 关闭上报并通知 Core：
+在 `Start` 中使用传入的 `ctx` 验证凭据（例如请求平台的身份接口），失败即返回错误，便于管理者在 WebUI 或 CLI 中立即看到原因。连不上平台时返回 `errcode.Unavailable`：账号会显示「重连中」，Core 反复调用 `Start`，直到平台恢复。其他错误使账号变为「失败」，不再重试。
+
+运行期间遇到不可恢复的故障（如 token 被吊销）时，调用 `core.ReportFailure` 关闭上报并通知 Core：
 
 ```go
 package component
@@ -292,7 +294,6 @@ package component
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
 
 	"github.com/AlonaBot/AlonaBot/sdk/adapter"
@@ -313,7 +314,7 @@ func verifyCredentials(ctx *adapter.Context, cfg accountConfig) (adapter.Account
 
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return adapter.Account{}, err
+		return adapter.Account{}, errcode.Unavailable.New("platform is unreachable")
 	}
 	defer resp.Body.Close()
 
@@ -321,7 +322,7 @@ func verifyCredentials(ctx *adapter.Context, cfg accountConfig) (adapter.Account
 		return adapter.Account{}, errcode.Unauthenticated.New("platform rejected account token")
 	}
 	if resp.StatusCode != http.StatusOK {
-		return adapter.Account{}, fmt.Errorf("platform /me returned %s", resp.Status)
+		return adapter.Account{}, errcode.Unavailable.New("platform /me returned " + resp.Status)
 	}
 
 	var me struct {

@@ -284,7 +284,9 @@ Core validates the entire batch, then commits conversation state and the cursor 
 
 ## Validate accounts at startup
 
-Validate credentials in `Start` using the startup `ctx` (for example by calling the platform identity endpoint) and return errors immediately so owners see the cause in WebUI or CLI. For an unrecoverable runtime failure (such as a revoked token), call `core.ReportFailure`:
+Validate credentials in `Start` using the startup `ctx` (for example by calling the platform identity endpoint) and return errors immediately so owners see the cause in WebUI or CLI. Return `errcode.Unavailable` when the platform cannot be reached: the account shows **Reconnecting** and Core calls `Start` again until the platform is back. Any other error marks the account as **Failed** and is not retried.
+
+For an unrecoverable runtime failure (such as a revoked token), call `core.ReportFailure`:
 
 ```go
 package component
@@ -292,7 +294,6 @@ package component
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
 
 	"github.com/AlonaBot/AlonaBot/sdk/adapter"
@@ -313,7 +314,7 @@ func verifyCredentials(ctx *adapter.Context, cfg accountConfig) (adapter.Account
 
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return adapter.Account{}, err
+		return adapter.Account{}, errcode.Unavailable.New("platform is unreachable")
 	}
 	defer resp.Body.Close()
 
@@ -321,7 +322,7 @@ func verifyCredentials(ctx *adapter.Context, cfg accountConfig) (adapter.Account
 		return adapter.Account{}, errcode.Unauthenticated.New("platform rejected account token")
 	}
 	if resp.StatusCode != http.StatusOK {
-		return adapter.Account{}, fmt.Errorf("platform /me returned %s", resp.Status)
+		return adapter.Account{}, errcode.Unavailable.New("platform /me returned " + resp.Status)
 	}
 
 	var me struct {
