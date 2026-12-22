@@ -286,6 +286,17 @@
   color: var(--alona-muted);
 }
 
+.pagination input {
+  width: 5em;
+  height: 34px;
+  margin-right: 6px;
+  padding-inline: 8px;
+  border: 1px solid var(--alona-line);
+  border-radius: 7px;
+  background: var(--alona-surface);
+  color: var(--alona-ink);
+}
+
 .pagination button {
   display: inline-flex;
   align-items: center;

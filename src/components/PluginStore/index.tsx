@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { translate } from "@docusaurus/Translate";
 import { useHistory, useLocation } from "@docusaurus/router";
 import useIsBrowser from "@docusaurus/useIsBrowser";
-import { fetchCatalog, matchesSearch, selectEntries, pageSize, roles, type Catalog, type Role, type StoreEntry } from "./catalog";
+import { fetchCatalog, matchesSearch, selectEntries, pageSize, roles, type Role, type StoreEntry } from "./catalog";
 import PublishModal from "./PublishModal";
 import styles from "./styles.module.css";
 
@@ -99,7 +99,7 @@ function FilterMenu({ label, icon, children, iconOnly = false }: { label: string
   </details>;
 }
 
-type LoadState = { status: "loading" } | { status: "error"; error: string } | { status: "ready"; catalog: Catalog };
+type LoadState = { status: "loading" } | { status: "error"; error: string } | { status: "ready"; catalog: Awaited<ReturnType<typeof fetchCatalog>> };
 
 export default function PluginStore(): ReactNode {
   const location = useLocation();
@@ -119,14 +119,20 @@ export default function PluginStore(): ReactNode {
   const [attempt, setAttempt] = useState(0);
   const [publishOpen, setPublishOpen] = useState(false);
 
+  const targetPage = query || role || selectedTags.length || ascending ? 0 : requestedPage;
+  const summary = useRef<Awaited<ReturnType<typeof fetchCatalog>>["summary"] | undefined>(undefined);
   useEffect(() => {
     const controller = new AbortController();
     setState({ status: "loading" });
-    fetchCatalog(controller.signal).then(catalog => setState({ status: "ready", catalog })).catch(error => {
+    fetchCatalog(controller.signal, targetPage, summary.current).then(catalog => {
+      if (controller.signal.aborted) return;
+      summary.current = catalog.summary;
+      setState({ status: "ready", catalog });
+    }).catch(error => {
       if (!controller.signal.aborted) setState({ status: "error", error: error instanceof Error ? error.message : String(error) });
     });
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt, targetPage]);
 
   function changeFilters(changes: Record<string, string | string[]>, replace = false) {
     const next = new URLSearchParams(location.search);
@@ -145,17 +151,18 @@ export default function PluginStore(): ReactNode {
 
   const catalog = state.status === "ready" ? state.catalog : undefined;
   const existingRepos = useMemo(
-    () => new Set((catalog?.items ?? []).map(entry => entry.repo.toLowerCase())),
+    () => new Set((catalog?.summary.repos ?? []).map(repo => repo.toLowerCase())),
     [catalog],
   );
   const searched = catalog?.items.filter(entry => matchesSearch(entry, query)) ?? [];
   const items = selectEntries(catalog?.items ?? [], { query, role, tags: selectedTags, ascending });
-  const pageCount = Math.ceil(items.length / pageSize);
+  const total = catalog?.paged ? catalog.summary.total : items.length;
+  const pageCount = Math.ceil(total / pageSize);
   const page = Math.min(requestedPage, Math.max(1, pageCount));
   const pageNumbers = Array.from({ length: pageCount }, (_, index) => index + 1)
     .filter(value => value === 1 || value === pageCount || Math.abs(value - page) <= 1);
-  const visibleItems = items.slice((page - 1) * pageSize, page * pageSize);
-  const tags = Array.from(new Set(catalog?.items.flatMap(entry => entry.tags) ?? [])).sort((a, b) => a.localeCompare(b));
+  const visibleItems = catalog?.paged ? items : items.slice((page - 1) * pageSize, page * pageSize);
+  const tags = Array.from(new Set(catalog?.summary.tags ?? [])).sort((a, b) => a.localeCompare(b));
   const hasFilters = Boolean(query || role || selectedTags.length);
   const tagLabel = translate({ id: "store.selectTags", message: "选择标签" });
   const sortLabel = ascending
@@ -169,7 +176,7 @@ export default function PluginStore(): ReactNode {
   return <main className={styles.store}>
     <header className={styles.heading}>
       <h1>{translate({ id: "store.title", message: "插件商店" })}</h1>
-      <p role="status">{catalog ? translate({ id: "store.total", message: "共 {count} 个插件" }, { count: catalog.items.length }) : state.status === "loading" ? <>
+      <p role="status">{catalog ? translate({ id: "store.total", message: "共 {count} 个插件" }, { count: catalog.summary.total }) : state.status === "loading" ? <>
         <span className={`${styles.skeleton} ${styles.skeletonTotal}`} aria-hidden="true" />
         <span className={styles.srOnly}>{loading}</span>
       </> : null}</p>
@@ -203,7 +210,7 @@ export default function PluginStore(): ReactNode {
                   changeFilters({ role: option.value });
                   event.currentTarget.closest("details")?.removeAttribute("open");
                 }} />
-                <span>{option.label}</span><span className={styles.count}>{option.value ? searched.filter(entry => entry.role === option.value).length : searched.length}</span>
+                <span>{option.label}</span><span className={styles.count}>{catalog?.paged ? (option.value ? catalog.summary.counts[option.value] ?? 0 : total) : option.value ? searched.filter(entry => entry.role === option.value).length : searched.length}</span>
               </label>)}
             </div>
           </FilterMenu>
@@ -264,23 +271,30 @@ export default function PluginStore(): ReactNode {
       {state.status === "error" && <div className={styles.error} role="alert">
         <h2>{translate({ id: "store.failed", message: "插件目录读取失败" })}</h2>
         <pre>{state.error}</pre>
-        <button type="button" className="button button--secondary" onClick={() => setAttempt(value => value + 1)}>{translate({ id: "store.retry", message: "重试" })}</button>
+        <button type="button" className="button button--secondary" onClick={() => { summary.current = undefined; setAttempt(value => value + 1); }}>{translate({ id: "store.retry", message: "重试" })}</button>
       </div>}
       {catalog && (items.length > 0 ? <div className={styles.grid}>{visibleItems.map(entry => <StoreCard entry={entry} labels={labels} key={entry.repo.toLowerCase()} />)}</div>
         : <div className={styles.empty} role="status">
-          <p>{catalog.items.length === 0
+          <p>{catalog.summary.total === 0
             ? translate({ id: "store.empty", message: "官方目录暂无可展示的插件" })
             : translate({ id: "store.noResults", message: "没有找到匹配的插件" })}</p>
           {hasFilters && <button type="button" className="button button--secondary" onClick={clearFilters}>{clear}</button>}
         </div>)}
       {pageCount > 1 && <nav className={styles.pagination} aria-label={translate({ id: "store.pagination", message: "插件分页" })}>
-        <span role="status">{translate({ id: "store.pageStatus", message: "第 {page} / {pages} 页，共 {count} 项" }, { page, pages: pageCount, count: items.length })}</span>
+        <span role="status">{translate({ id: "store.pageStatus", message: "第 {page} / {pages} 页，共 {count} 项" }, { page, pages: pageCount, count: total })}</span>
         <button type="button" disabled={page === 1} onClick={() => changeFilters({ page: String(page - 1) })} aria-label={translate({ id: "store.previous", message: "上一页" })}><Icon name="previous" /></button>
         {pageNumbers.map((value, index) => <span className={styles.pageNumber} key={value}>
           {index > 0 && value - pageNumbers[index - 1] > 1 && <span aria-hidden="true">…</span>}
           <button type="button" aria-current={page === value ? "page" : undefined} onClick={() => changeFilters({ page: String(value) })}>{value}</button>
         </span>)}
         <button type="button" disabled={page === pageCount} onClick={() => changeFilters({ page: String(page + 1) })} aria-label={translate({ id: "store.next", message: "下一页" })}><Icon name="next" /></button>
+        <form key={page} onSubmit={event => {
+          event.preventDefault();
+          changeFilters({ page: String(new FormData(event.currentTarget).get("page")) });
+        }}>
+          <label>{translate({ id: "store.jump", message: "跳至" })} <input name="page" type="number" required min={1} max={pageCount} defaultValue={page} /></label>
+          <button type="submit" aria-label={translate({ id: "store.jump", message: "跳至" })}><Icon name="next" /></button>
+        </form>
       </nav>}
     </section>
     {catalog && catalog.errors.length > 0 && <details className={styles.error}>

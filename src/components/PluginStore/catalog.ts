@@ -17,7 +17,7 @@ export type StoreEntry = {
 };
 
 export type Catalog = {
-  version: 1;
+  version: 2;
   generated_at: string;
   items: StoreEntry[];
   errors: { repo: string; error: string }[];
@@ -29,8 +29,8 @@ function record(value: unknown): value is Record<string, unknown> {
 
 /** 在官方快照的输入边界检查页面实际使用的字段；保留原始错误和元数据。 */
 export function parseCatalog(value: unknown): Catalog {
-  if (!record(value) || value.version !== 1 || typeof value.generated_at !== "string" || !Array.isArray(value.items) || !Array.isArray(value.errors)) {
-    throw new Error("store.json: expected version 1, generated_at, items and errors");
+  if (!record(value) || value.version !== 2 || typeof value.generated_at !== "string" || !Array.isArray(value.items) || !Array.isArray(value.errors)) {
+    throw new Error("store.json: expected version 2, generated_at, items and errors");
   }
   const repositories = new Set<string>();
   for (const [index, entry] of value.items.entries()) {
@@ -68,10 +68,37 @@ export function parseCatalog(value: unknown): Catalog {
   return value as Catalog;
 }
 
-export async function fetchCatalog(signal: AbortSignal): Promise<Catalog> {
-  const response = await fetch(catalogURL, { signal });
-  if (!response.ok) throw new Error(`GET ${catalogURL}: HTTP ${response.status}\n${await response.text()}`);
-  return parseCatalog(await response.json());
+type Summary = {
+  revision: string;
+  total: number;
+  tags: string[];
+  repos: string[];
+  counts: Record<string, number>;
+};
+
+async function read(url: string, signal: AbortSignal) {
+  const response = await fetch(url, { signal });
+  if (!response.ok) throw new Error("GET " + url + ": HTTP " + response.status + "\n" + await response.text());
+  return response.json();
+}
+
+export async function fetchCatalog(signal: AbortSignal, requested: number, summary?: Summary) {
+  const info = summary ?? await read(catalogURL, signal);
+  if (!summary && (info.version !== 2 || info.page_size !== pageSize || !/^\d+-\d+$/.test(info.revision)
+    || !Number.isSafeInteger(info.total) || info.total < 0 || !Array.isArray(info.repos)
+    || info.repos.length !== info.total || !Array.isArray(info.tags) || !record(info.counts)
+    || !info.tags.every((tag: unknown) => typeof tag === "string")
+    || !info.repos.every((repo: unknown) => typeof repo === "string")
+    || !Object.values(info.counts).every(Number.isSafeInteger))) {
+    throw new Error("Invalid store.json summary");
+  }
+  const page = Math.min(requested, Math.max(1, Math.ceil(info.total / pageSize)));
+  const file = page ? "pages/" + page + ".json" : "search.json";
+  const data = info.total ? await read(new URL(info.revision + "/" + file, catalogURL).href, signal) : {...info, items: []};
+  const catalog = parseCatalog(data);
+  const expected = page ? Math.min(pageSize, info.total - (page - 1) * pageSize) : info.total;
+  if (catalog.items.length !== expected) throw new Error("Incomplete catalog: " + file);
+  return {...catalog, summary: info as Summary, paged: Boolean(page)};
 }
 
 export function matchesSearch(entry: StoreEntry, query: string): boolean {
