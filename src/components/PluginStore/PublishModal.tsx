@@ -1,22 +1,110 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { translate } from "@docusaurus/Translate";
-import { roles, type Role } from "./catalog";
+import type { Role } from "./catalog";
 import {
   buildSubmitIssueURL,
-  fetchLatestRelease,
+  InspectError,
+  inspectRepository,
   MAX_TAGS,
   parseTags,
-  validateReleaseURL,
   validateRepo,
-  type LatestReleaseInfo,
+  type InspectErrorCode,
+  type RepoInspection,
 } from "./publish";
 import styles from "./styles.module.css";
+
+const AUTO_INSPECT_DEBOUNCE_MS = 550;
+
+type InspectState =
+  | { status: "idle" }
+  | { status: "debouncing"; repo: string }
+  | { status: "checking"; repo: string }
+  | { status: "ok"; data: RepoInspection }
+  | { status: "error"; repo: string; code: InspectErrorCode; detail?: string };
 
 interface PublishModalProps {
   open: boolean;
   existingRepos: ReadonlySet<string>;
   roleLabels: Record<Role, string>;
   onClose: () => void;
+}
+
+function formatInspectError(code: InspectErrorCode, detail?: string): string {
+  switch (code) {
+    case "NO_RELEASE":
+      return translate({
+        id: "store.publish.inspectNoRelease",
+        message: "未找到公开仓库或正式 Release，请确认仓库公开并已发布正式 Release。",
+      });
+    case "RATE_LIMIT":
+      return translate({
+        id: "store.publish.inspectRateLimit",
+        message: "GitHub 公开接口请求频率暂时受限，请稍后点击重试。",
+      });
+    case "INVALID_RELEASE_TAG":
+      return translate(
+        {
+          id: "store.publish.inspectInvalidTag",
+          message: "最新 Release 标签（{detail}）不是合法的 SemVer 版本号。",
+        },
+        { detail: detail ?? "" },
+      );
+    case "MANIFEST_MISSING":
+      return translate(
+        {
+          id: "store.publish.inspectManifestMissing",
+          message: "在最新 Release 标签（{detail}）根目录未找到 plugin.yaml，无法自动识别组件角色。",
+        },
+        { detail: detail ?? "" },
+      );
+    case "MANIFEST_INVALID_ROLE":
+      return translate(
+        {
+          id: "store.publish.inspectInvalidRole",
+          message: "plugin.yaml 中的 role（{detail}）无效，仅支持 plugin、adapter、agent 或 webui。",
+        },
+        { detail: detail ?? "" },
+      );
+    case "MANIFEST_INVALID":
+      return translate(
+        {
+          id: "store.publish.inspectManifestInvalid",
+          message: "plugin.yaml 缺少必填字段或格式不符合规范（{detail}）。",
+        },
+        { detail: detail ?? "" },
+      );
+    case "VERSION_MISMATCH":
+      return translate(
+        {
+          id: "store.publish.inspectVersionMismatch",
+          message: "plugin.yaml 的 version 与最新 Release 标签不一致（{detail}）。",
+        },
+        { detail: detail ?? "" },
+      );
+    case "SOURCE_MISMATCH":
+      return translate(
+        {
+          id: "store.publish.inspectSourceMismatch",
+          message: "plugin.yaml 的 source（{detail}）与当前仓库不一致。",
+        },
+        { detail: detail ?? "" },
+      );
+    case "NO_ARCHIVE":
+      return translate(
+        {
+          id: "store.publish.inspectNoArchive",
+          message: "最新 Release 未包含命名合规的平台归档（需形如 {detail}）。",
+        },
+        { detail: detail ?? "<id>-<version>-<platform>.tar.gz" },
+      );
+    case "NETWORK_ERROR":
+    default:
+      return translate({
+        id: "store.publish.inspectNetworkError",
+        message: "自动检查失败，请检查网络连接后重试。",
+      });
+  }
 }
 
 export default function PublishModal({
@@ -26,17 +114,20 @@ export default function PublishModal({
   onClose,
 }: PublishModalProps): ReactNode {
   const [repoInput, setRepoInput] = useState("");
-  const [role, setRole] = useState<Role>("plugin");
-  const [releaseInput, setReleaseInput] = useState("");
   const [tagsInput, setTagsInput] = useState("");
   const [checked, setChecked] = useState([false, false, false]);
-  const [touched, setTouched] = useState({ repo: false, release: false });
-  const [detecting, setDetecting] = useState(false);
-  const [detected, setDetected] = useState<LatestReleaseInfo | null>(null);
-  const [detectError, setDetectError] = useState<string | null>(null);
+  const [repoTouched, setRepoTouched] = useState(false);
+  const [inspectState, setInspectState] = useState<InspectState>({ status: "idle" });
+  const [retryNonce, setRetryNonce] = useState(0);
   const [copied, setCopied] = useState(false);
+
   const abortRef = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const cacheRef = useRef<Map<string, RepoInspection>>(new Map());
+  const requestSeqRef = useRef(0);
+  const skipDebounceRef = useRef(false);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) return;
@@ -44,7 +135,7 @@ export default function PublishModal({
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") onCloseRef.current();
     };
     document.addEventListener("keydown", onKeyDown);
     return () => {
@@ -52,93 +143,114 @@ export default function PublishModal({
       document.removeEventListener("keydown", onKeyDown);
       abortRef.current?.abort();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   const repoCheck = useMemo(
     () => validateRepo(repoInput, existingRepos),
     [repoInput, existingRepos],
   );
-  const releaseCheck = useMemo(
-    () => validateReleaseURL(releaseInput, repoCheck.repo),
-    [releaseInput, repoCheck.repo],
-  );
   const tagCheck = useMemo(() => parseTags(tagsInput), [tagsInput]);
+
+  useEffect(() => {
+    if (!open) return;
+    abortRef.current?.abort();
+    abortRef.current = null;
+
+    if (repoCheck.error !== null) {
+      skipDebounceRef.current = false;
+      setInspectState({ status: "idle" });
+      return;
+    }
+
+    const targetRepo = repoCheck.repo;
+    const cacheKey = targetRepo.toLowerCase();
+    const skipDebounce = skipDebounceRef.current;
+    skipDebounceRef.current = false;
+
+    if (!skipDebounce) {
+      const cached = cacheRef.current.get(cacheKey);
+      if (cached) {
+        setInspectState({ status: "ok", data: cached });
+        return;
+      }
+    }
+
+    const seq = ++requestSeqRef.current;
+    setInspectState({ status: skipDebounce ? "checking" : "debouncing", repo: targetRepo });
+
+    const delay = skipDebounce ? 0 : AUTO_INSPECT_DEBOUNCE_MS;
+    const timer = window.setTimeout(() => {
+      const controller = new AbortController();
+      abortRef.current = controller;
+      setInspectState({ status: "checking", repo: targetRepo });
+
+      inspectRepository(targetRepo, controller.signal)
+        .then((data) => {
+          if (controller.signal.aborted || requestSeqRef.current !== seq) return;
+          cacheRef.current.set(cacheKey, data);
+          setInspectState({ status: "ok", data });
+        })
+        .catch((error: unknown) => {
+          if (controller.signal.aborted || requestSeqRef.current !== seq) return;
+          if (error instanceof InspectError) {
+            setInspectState({
+              status: "error",
+              repo: targetRepo,
+              code: error.code,
+              detail: error.detail,
+            });
+            return;
+          }
+          setInspectState({
+            status: "error",
+            repo: targetRepo,
+            code: "NETWORK_ERROR",
+          });
+        });
+    }, delay);
+
+    return () => {
+      window.clearTimeout(timer);
+      abortRef.current?.abort();
+    };
+  }, [open, repoCheck.error, repoCheck.repo, retryNonce]);
 
   const allConfirmed = checked.every(Boolean);
   const canSubmit =
     repoCheck.error === null &&
-    releaseCheck.error === null &&
+    inspectState.status === "ok" &&
     tagCheck.invalid.length === 0 &&
     !tagCheck.truncated &&
     allConfirmed;
 
   const issueURL = useMemo(() => {
-    if (repoCheck.error !== null || releaseCheck.error !== null) return "";
+    if (repoCheck.error !== null || inspectState.status !== "ok") return "";
     return buildSubmitIssueURL({
-      repo: repoCheck.repo,
-      role,
+      repo: inspectState.data.repo,
+      role: inspectState.data.role,
       tags: tagCheck.tags,
-      releaseUrl: releaseCheck.url,
+      releaseUrl: inspectState.data.releaseUrl,
     });
-  }, [repoCheck, role, tagCheck.tags, releaseCheck]);
+  }, [repoCheck.error, inspectState, tagCheck.tags]);
 
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
-  const handleDetectRelease = async () => {
-    if (repoCheck.error === "empty" || repoCheck.error === "format") {
-      setTouched((prev) => ({ ...prev, repo: true }));
-      return;
-    }
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-    setDetecting(true);
-    setDetectError(null);
-    setDetected(null);
-    try {
-      const info = await fetchLatestRelease(repoCheck.repo, controller.signal);
-      setDetected(info);
-      setReleaseInput(info.htmlUrl);
-      setTouched((prev) => ({ ...prev, release: true }));
-    } catch (error) {
-      if (controller.signal.aborted) return;
-      const code = error instanceof Error ? error.message : "";
-      if (code === "NOT_FOUND") {
-        setDetectError(
-          translate({
-            id: "store.publish.detectNotFound",
-            message: "未找到公开的正式 Release，请先在 GitHub 发布 Release 或手动填写地址。",
-          }),
-        );
-      } else if (code === "RATE_LIMIT") {
-        setDetectError(
-          translate({
-            id: "store.publish.detectRateLimit",
-            message: "GitHub 公开接口暂时触发限流，请直接手动粘贴 Release 地址。",
-          }),
-        );
-      } else {
-        setDetectError(
-          translate({
-            id: "store.publish.detectFailed",
-            message: "自动检测失败，请直接手动粘贴 Release 地址。",
-          }),
-        );
-      }
-    } finally {
-      if (!controller.signal.aborted) setDetecting(false);
-    }
+  const handleRetry = () => {
+    if (repoCheck.error !== null) return;
+    cacheRef.current.delete(repoCheck.repo.toLowerCase());
+    skipDebounceRef.current = true;
+    setRetryNonce((value) => value + 1);
   };
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
-    setTouched({ repo: true, release: true });
+    setRepoTouched(true);
     if (!canSubmit || !issueURL) return;
     window.open(issueURL, "_blank", "noopener,noreferrer");
   };
 
   const handleCopyURL = async () => {
-    if (!issueURL) return;
+    if (!canSubmit || !issueURL) return;
     try {
       await navigator.clipboard.writeText(issueURL);
       setCopied(true);
@@ -149,28 +261,15 @@ export default function PublishModal({
   };
 
   const repoErrorMessage =
-    touched.repo && repoCheck.error === "empty"
+    repoTouched && repoCheck.error === "empty"
       ? translate({ id: "store.publish.repoRequired", message: "请填写 GitHub 仓库（owner/name）。" })
-      : touched.repo && repoCheck.error === "format"
+      : repoTouched && repoCheck.error === "format"
         ? translate({ id: "store.publish.repoInvalid", message: "格式无效，请使用 owner/name 或完整 GitHub 仓库地址。" })
         : repoCheck.error === "duplicate"
           ? translate({ id: "store.publish.repoDuplicate", message: "该仓库已收录在官方插件商店中，无需重复申请。" })
           : null;
 
-  const releaseErrorMessage =
-    touched.release && releaseCheck.error === "empty"
-      ? translate({ id: "store.publish.releaseRequired", message: "请填写最新正式 Release 页面地址。" })
-      : touched.release && releaseCheck.error === "format"
-        ? translate({
-            id: "store.publish.releaseInvalid",
-            message: "地址需为 https://github.com/owner/name/releases/tag/v1.0.0 形式。",
-          })
-        : touched.release && releaseCheck.error === "repo_mismatch"
-          ? translate({
-              id: "store.publish.releaseMismatch",
-              message: "Release 地址所属仓库与上方填写的仓库不一致。",
-            })
-          : null;
+  const isChecking = inspectState.status === "debouncing" || inspectState.status === "checking";
 
   const confirmTexts = [
     translate({
@@ -187,7 +286,7 @@ export default function PublishModal({
     }),
   ];
 
-  return (
+  return createPortal(
     <div
       className={styles.modalBackdrop}
       role="presentation"
@@ -210,7 +309,7 @@ export default function PublishModal({
               {translate({
                 id: "store.publish.subtitle",
                 message:
-                  "在前端校验参数并自动预填官方 GitHub Issue 模板；名称、版本、简介与图标将由商店从最新 Release 自动读取。",
+                  "输入仓库后自动检查最新 Release 与 plugin.yaml 并识别组件角色，校验通过后自动预填官方 GitHub Issue 模板。",
               })}
             </p>
           </div>
@@ -232,7 +331,7 @@ export default function PublishModal({
               {translate({ id: "store.publish.repoLabel", message: "GitHub 仓库" })}
               <span className={styles.required}>*</span>
             </label>
-            <div className={styles.repoRow}>
+            <div className={styles.repoInputWrap}>
               <input
                 ref={inputRef}
                 id="publish-repo"
@@ -241,23 +340,33 @@ export default function PublishModal({
                 value={repoInput}
                 placeholder="yourname/alonabot-plugin-todo"
                 onChange={(event) => {
-                  setRepoInput(event.target.value);
-                  setDetected(null);
-                  setDetectError(null);
+                  const next = event.target.value;
+                  setRepoInput(next);
+                  if (!next.trim()) setRepoTouched(false);
                 }}
-                onBlur={() => setTouched((prev) => ({ ...prev, repo: true }))}
-                aria-invalid={Boolean(repoErrorMessage)}
+                onBlur={() => {
+                  if (repoInput.trim()) setRepoTouched(true);
+                }}
+                aria-invalid={Boolean(repoErrorMessage || inspectState.status === "error")}
               />
-              <button
-                type="button"
-                className="button button--secondary button--sm"
-                disabled={detecting || repoCheck.error === "empty" || repoCheck.error === "format"}
-                onClick={() => void handleDetectRelease()}
-              >
-                {detecting
-                  ? translate({ id: "store.publish.detecting", message: "检测中…" })
-                  : translate({ id: "store.publish.detect", message: "读取最新 Release" })}
-              </button>
+              {isChecking ? (
+                <span className={styles.repoStatusIcon} aria-hidden="true">
+                  <span className={styles.spinner} />
+                </span>
+              ) : inspectState.status === "ok" ? (
+                <span className={`${styles.repoStatusIcon} ${styles.repoStatusOk}`} aria-hidden="true">
+                  <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="m4.5 10.5 3.5 3.5 7.5-8" />
+                  </svg>
+                </span>
+              ) : inspectState.status === "error" || repoErrorMessage ? (
+                <span className={`${styles.repoStatusIcon} ${styles.repoStatusErr}`} aria-hidden="true">
+                  <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="10" cy="10" r="7.5" />
+                    <path d="M10 6.5v4.2M10 13.7h.01" />
+                  </svg>
+                </span>
+              ) : null}
             </div>
             {repoCheck.repo && repoCheck.repo !== repoInput.trim() && !repoErrorMessage ? (
               <p className={styles.fieldHint}>
@@ -270,63 +379,100 @@ export default function PublishModal({
             {repoErrorMessage ? (
               <p className={styles.fieldError} role="alert">{repoErrorMessage}</p>
             ) : null}
-            {detectError ? (
-              <p className={styles.fieldWarn} role="status">{detectError}</p>
-            ) : null}
-            {detected ? (
-              <p className={styles.fieldSuccess} role="status">
-                {translate(
-                  {
-                    id: "store.publish.detectedOk",
-                    message: "已检测到最新 Release {tag}（含 {count} 个附件），并自动回填地址。",
-                  },
-                  { tag: detected.tagName, count: String(detected.assetCount) },
-                )}
-              </p>
-            ) : null}
           </div>
 
-          <div className={styles.field}>
-            <span className={styles.fieldLabel}>
-              {translate({ id: "store.publish.roleLabel", message: "组件角色" })}
-              <span className={styles.required}>*</span>
-            </span>
-            <div className={styles.rolePicker} role="radiogroup">
-              {roles.map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  role="radio"
-                  aria-checked={role === item}
-                  className={role === item ? styles.roleOptionActive : styles.roleOption}
-                  data-role={item}
-                  onClick={() => setRole(item)}
-                >
-                  {roleLabels[item]}
-                </button>
-              ))}
+          {isChecking ? (
+            <div className={styles.inspectPending} role="status" aria-live="polite">
+              <span className={styles.spinner} aria-hidden="true" />
+              <span>
+                {translate({
+                  id: "store.publish.inspecting",
+                  message: "正在自动检查最新 Release、plugin.yaml 与平台归档…",
+                })}
+              </span>
             </div>
-          </div>
+          ) : null}
 
-          <div className={styles.field}>
-            <label htmlFor="publish-release">
-              {translate({ id: "store.publish.releaseLabel", message: "Release 地址" })}
-              <span className={styles.required}>*</span>
-            </label>
-            <input
-              id="publish-release"
-              type="url"
-              spellCheck={false}
-              value={releaseInput}
-              placeholder="https://github.com/yourname/alonabot-plugin-todo/releases/tag/v1.0.0"
-              onChange={(event) => setReleaseInput(event.target.value)}
-              onBlur={() => setTouched((prev) => ({ ...prev, release: true }))}
-              aria-invalid={Boolean(releaseErrorMessage)}
-            />
-            {releaseErrorMessage ? (
-              <p className={styles.fieldError} role="alert">{releaseErrorMessage}</p>
-            ) : null}
-          </div>
+          {inspectState.status === "error" ? (
+            <div className={styles.inspectError} role="alert">
+              <div className={styles.inspectErrorBody}>
+                <p className={styles.inspectErrorTitle}>
+                  {formatInspectError(inspectState.code, inspectState.detail)}
+                </p>
+                <p className={styles.inspectErrorHint}>
+                  {translate({
+                    id: "store.publish.inspectBlockedHint",
+                    message: "自动检查通过后方可提交收录申请。",
+                  })}
+                </p>
+              </div>
+              <button
+                type="button"
+                className={styles.retryButton}
+                onClick={handleRetry}
+              >
+                {translate({ id: "store.publish.retry", message: "重试检查" })}
+              </button>
+            </div>
+          ) : null}
+
+          {inspectState.status === "ok" ? (
+            <section className={styles.inspectCard} role="status" aria-live="polite">
+              <header className={styles.inspectCardHeader}>
+                <div className={styles.inspectIdentity}>
+                  <span className={styles.inspectCheckBadge} aria-hidden="true">
+                    <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="m4.5 10.5 3.5 3.5 7.5-8" />
+                    </svg>
+                  </span>
+                  <div className={styles.inspectTitleGroup}>
+                    <strong>{inspectState.data.name}</strong>
+                    <code>{inspectState.data.id}</code>
+                  </div>
+                </div>
+                <span className={styles.role} data-role={inspectState.data.role}>
+                  {roleLabels[inspectState.data.role]}
+                </span>
+              </header>
+              <dl className={styles.inspectMeta}>
+                <div>
+                  <dt>{translate({ id: "store.publish.detectedRelease", message: "最新 Release" })}</dt>
+                  <dd>
+                    <a
+                      href={inspectState.data.releaseUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={styles.inspectLink}
+                    >
+                      {inspectState.data.tagName}
+                      <span aria-hidden="true"> ↗</span>
+                    </a>
+                  </dd>
+                </div>
+                <div>
+                  <dt>{translate({ id: "store.publish.detectedArchives", message: "平台归档" })}</dt>
+                  <dd className={styles.platformList}>
+                    {inspectState.data.platforms.map((platform) => (
+                      <span key={platform} className={styles.platformPill}>
+                        {platform}
+                      </span>
+                    ))}
+                  </dd>
+                </div>
+              </dl>
+              {inspectState.data.warnings.includes("MISSING_MARKET_PREFIX") ? (
+                <p className={styles.inspectWarning}>
+                  {translate(
+                    {
+                      id: "store.publish.warnMarketPrefix",
+                      message: "提示：组件 ID 建议使用市场前缀 alonabot-{role}-，否则可能仅支持本地安装。",
+                    },
+                    { role: inspectState.data.role },
+                  )}
+                </p>
+              ) : null}
+            </section>
+          ) : null}
 
           <div className={styles.field}>
             <label htmlFor="publish-tags">
@@ -379,11 +525,12 @@ export default function PublishModal({
                 <input
                   type="checkbox"
                   checked={checked[index]}
-                  onChange={(event) =>
+                  onChange={(event) => {
+                    const nextValue = event.target.checked;
                     setChecked((prev) =>
-                      prev.map((val, i) => (i === index ? event.target.checked : val)),
-                    )
-                  }
+                      prev.map((val, i) => (i === index ? nextValue : val)),
+                    );
+                  }}
                 />
                 <span>{text}</span>
               </label>
@@ -411,6 +558,7 @@ export default function PublishModal({
           </footer>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

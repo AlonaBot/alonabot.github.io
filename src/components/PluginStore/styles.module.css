@@ -820,50 +820,247 @@
   border-color: #ef4444;
 }
 
-.repoRow {
+.repoInputWrap {
+  position: relative;
   display: flex;
-  gap: 8px;
-  align-items: stretch;
+  align-items: center;
 }
 
-.repoRow input {
-  flex: 1;
+.field .repoInputWrap input {
+  padding-right: 38px;
+}
+
+.repoStatusIcon {
+  position: absolute;
+  right: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  color: var(--alona-muted);
+}
+
+.repoStatusOk {
+  color: var(--alona-success);
+}
+
+.repoStatusErr {
+  color: #ef4444;
+}
+
+.spinner {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--alona-accent) 24%, transparent);
+  border-top-color: var(--alona-accent);
+  animation: inspectSpin 0.75s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes inspectSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.inspectPending {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  border: 1px solid var(--alona-line);
+  border-radius: 10px;
+  background: var(--alona-bg-subtle);
+  color: var(--alona-muted);
+  font-size: 0.83rem;
+}
+
+.inspectError {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, #ef4444 38%, var(--alona-line));
+  border-radius: 10px;
+  background: color-mix(in srgb, #ef4444 7%, var(--alona-surface));
+}
+
+.inspectErrorBody {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   min-width: 0;
 }
 
-.repoRow button {
+.inspectErrorTitle {
+  margin: 0;
+  font-size: 0.83rem;
+  font-weight: 600;
+  line-height: 1.5;
+  color: #dc2626;
+}
+
+[data-theme="dark"] .inspectErrorTitle {
+  color: #f87171;
+}
+
+.inspectErrorHint {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--alona-muted);
+}
+
+.retryButton {
   flex-shrink: 0;
+  padding: 5px 10px;
+  border: 1px solid var(--alona-line);
+  border-radius: 7px;
+  background: var(--alona-surface);
+  color: var(--alona-ink);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.retryButton:hover {
+  border-color: var(--alona-accent);
+  color: var(--alona-accent);
+}
+
+.inspectCard {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 13px 15px;
+  border: 1px solid color-mix(in srgb, var(--alona-success) 36%, var(--alona-line));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--alona-success) 6%, var(--alona-bg-subtle));
+}
+
+.inspectCardHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.inspectIdentity {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.inspectCheckBadge {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: var(--alona-success-soft);
+  color: var(--alona-success);
+  flex-shrink: 0;
+}
+
+.inspectTitleGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.inspectTitleGroup strong {
+  font-size: 0.92rem;
+  line-height: 1.35;
+  color: var(--alona-ink);
+  overflow-wrap: anywhere;
+}
+
+.inspectTitleGroup code {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 0.75rem;
+  color: var(--alona-muted);
+  overflow-wrap: anywhere;
+}
+
+.inspectMeta {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 7px 14px;
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--alona-line);
+  font-size: 0.8rem;
+}
+
+.inspectMeta > div {
+  display: contents;
+}
+
+.inspectMeta dt {
+  color: var(--alona-muted);
+  font-weight: 600;
   white-space: nowrap;
 }
 
-.rolePicker {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.roleOption,
-.roleOptionActive {
-  padding: 7px 10px;
-  border: 1px solid var(--alona-line);
-  border-radius: 8px;
-  background: var(--alona-bg-subtle);
-  color: var(--alona-muted);
-  font: inherit;
-  font-size: 0.84rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.roleOption:hover {
-  border-color: var(--alona-accent);
+.inspectMeta dd {
+  margin: 0;
+  min-width: 0;
   color: var(--alona-ink);
 }
 
-.roleOptionActive {
-  border-color: var(--alona-accent);
-  background: var(--alona-soft);
+.inspectLink {
+  font-family: var(--ifm-font-family-monospace);
+  font-weight: 600;
   color: var(--alona-accent);
+  text-decoration: none;
+}
+
+.inspectLink:hover {
+  text-decoration: underline;
+}
+
+.platformList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.platformPill {
+  padding: 1px 7px;
+  border: 1px solid var(--alona-line);
+  border-radius: 999px;
+  background: var(--alona-surface);
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.72rem;
+  color: var(--alona-ink);
+}
+
+.inspectWarning {
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px dashed var(--alona-line);
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: #d97706;
+}
+
+[data-theme="dark"] .inspectWarning {
+  color: #fbbf24;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
 }
 
 .tagPreview {
@@ -876,9 +1073,7 @@
 }
 
 .fieldHint,
-.fieldError,
-.fieldWarn,
-.fieldSuccess {
+.fieldError {
   margin: 0;
   font-size: 0.8rem;
   line-height: 1.5;
@@ -890,14 +1085,6 @@
 
 .fieldError {
   color: #ef4444;
-}
-
-.fieldWarn {
-  color: #d97706;
-}
-
-.fieldSuccess {
-  color: var(--alona-success);
 }
 
 .confirmList {
@@ -944,11 +1131,12 @@
 }
 
 @media (max-width: 540px) {
-  .repoRow {
+  .inspectError {
     flex-direction: column;
   }
-  .rolePicker {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .inspectMeta {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
   }
   .modalHeader,
   .modalForm {

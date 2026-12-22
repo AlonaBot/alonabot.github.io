@@ -584,19 +584,13 @@
     "message": "Submit a component to the Plugin Store"
   },
   "store.publish.subtitle": {
-    "message": "Validate fields locally and prefill the official GitHub issue template. Name, version, description, and icon are read automatically from your latest Release."
+    "message": "Enter a repository to automatically verify its latest Release and plugin.yaml, detect the component role, and prefill the official GitHub issue template."
   },
   "store.publish.close": {
     "message": "Close dialog"
   },
   "store.publish.repoLabel": {
     "message": "GitHub repository"
-  },
-  "store.publish.detect": {
-    "message": "Fetch latest Release"
-  },
-  "store.publish.detecting": {
-    "message": "Checking…"
   },
   "store.publish.repoNormalized": {
     "message": "Normalized to: {repo}"
@@ -610,32 +604,53 @@
   "store.publish.repoDuplicate": {
     "message": "This repository is already listed in the official store."
   },
-  "store.publish.detectNotFound": {
-    "message": "No public Release found. Publish a Release on GitHub first or paste the URL manually."
+  "store.publish.inspecting": {
+    "message": "Checking latest Release, plugin.yaml, and platform archives…"
   },
-  "store.publish.detectRateLimit": {
-    "message": "GitHub public API rate limit reached. Please paste the Release URL manually."
+  "store.publish.inspectNoRelease": {
+    "message": "No public repository or published Release found. Ensure the repository is public and has a published Release."
   },
-  "store.publish.detectFailed": {
-    "message": "Could not fetch Release automatically. Please paste the Release URL manually."
+  "store.publish.inspectRateLimit": {
+    "message": "GitHub public API rate limit reached. Please retry shortly."
   },
-  "store.publish.detectedOk": {
-    "message": "Detected latest Release {tag} ({count} assets) and filled the URL."
+  "store.publish.inspectInvalidTag": {
+    "message": "Latest Release tag ({detail}) is not a valid SemVer version."
   },
-  "store.publish.roleLabel": {
-    "message": "Component role"
+  "store.publish.inspectManifestMissing": {
+    "message": "plugin.yaml was not found at the root of Release tag ({detail}), so the component role cannot be detected."
   },
-  "store.publish.releaseLabel": {
-    "message": "Release URL"
+  "store.publish.inspectInvalidRole": {
+    "message": "Invalid role ({detail}) in plugin.yaml. Expected plugin, adapter, agent, or webui."
   },
-  "store.publish.releaseRequired": {
-    "message": "Enter the URL of your latest published Release."
+  "store.publish.inspectManifestInvalid": {
+    "message": "plugin.yaml is missing required fields or invalid ({detail})."
   },
-  "store.publish.releaseInvalid": {
-    "message": "Use the format https://github.com/owner/name/releases/tag/v1.0.0."
+  "store.publish.inspectVersionMismatch": {
+    "message": "plugin.yaml version does not match the latest Release tag ({detail})."
   },
-  "store.publish.releaseMismatch": {
-    "message": "Release URL does not belong to the repository entered above."
+  "store.publish.inspectSourceMismatch": {
+    "message": "plugin.yaml source ({detail}) does not match this repository."
+  },
+  "store.publish.inspectNoArchive": {
+    "message": "Latest Release has no valid platform archive matching {detail}."
+  },
+  "store.publish.inspectNetworkError": {
+    "message": "Automatic check failed. Check your network connection and retry."
+  },
+  "store.publish.inspectBlockedHint": {
+    "message": "Submission is enabled once automatic verification passes."
+  },
+  "store.publish.retry": {
+    "message": "Retry check"
+  },
+  "store.publish.detectedRelease": {
+    "message": "Latest Release"
+  },
+  "store.publish.detectedArchives": {
+    "message": "Platform archives"
+  },
+  "store.publish.warnMarketPrefix": {
+    "message": "Note: component IDs should use the alonabot-{role}- market prefix, otherwise they may only support local installation."
   },
   "store.publish.tagsLabel": {
     "message": "Search tags (optional, comma or space separated)"
