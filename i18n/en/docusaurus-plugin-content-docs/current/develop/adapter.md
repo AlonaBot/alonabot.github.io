@@ -340,6 +340,33 @@ func handleTokenRevoked(ctx context.Context, core adapter.Core) error {
 }
 ```
 
+## Report lost and restored connections
+
+While the platform is unreachable and the adapter is reconnecting, call `core.ReportConnection` with the reason. Pass `nil` once the connection is back. The account shows **Reconnecting** with that reason, and can still be stopped or send messages:
+
+```go
+package component
+
+import (
+	"context"
+
+	"github.com/AlonaBot/AlonaBot/sdk/adapter"
+	"github.com/AlonaBot/AlonaBot/sdk/errcode"
+)
+
+func reportReceive(ctx context.Context, core adapter.Core, receiveErr error) error {
+	if receiveErr != nil {
+		// Administrators see this message, so leave out credentials.
+		return core.ReportConnection(ctx, errcode.Unavailable.New("platform connection lost"))
+	}
+	return core.ReportConnection(ctx, nil)
+}
+```
+
+- Report every failed attempt to keep the reason current. Passing `nil` again while connected sends no request.
+- A reason reported before `Start` returns takes effect with the account. Use this when the platform connects to the adapter.
+- An adapter that never calls this method always shows as online. Call `core.ReportFailure` when it gives up reconnecting.
+
 ## Next steps
 
 | Guide | Topics |

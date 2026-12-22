@@ -340,6 +340,33 @@ func handleTokenRevoked(ctx context.Context, core adapter.Core) error {
 }
 ```
 
+## 上报断线与重连
+
+平台暂时连不上、适配器正在重连时，调用 `core.ReportConnection` 传入原因，恢复后传入 `nil`。账号会显示「重连中」和这条原因，仍可停用或发送消息：
+
+```go
+package component
+
+import (
+	"context"
+
+	"github.com/AlonaBot/AlonaBot/sdk/adapter"
+	"github.com/AlonaBot/AlonaBot/sdk/errcode"
+)
+
+func reportReceive(ctx context.Context, core adapter.Core, receiveErr error) error {
+	if receiveErr != nil {
+		// 管理者会看到这条说明，不要写入凭据。
+		return core.ReportConnection(ctx, errcode.Unavailable.New("platform connection lost"))
+	}
+	return core.ReportConnection(ctx, nil)
+}
+```
+
+- 每次重连失败都可以上报，以便更新原因。连接正常时重复传入 `nil` 不会发出请求。
+- 在 `Start` 返回前上报的原因随账号一起生效，适合需要等待平台主动连入的适配器。
+- 不调用此方法的适配器始终显示在线。放弃重连时改用 `core.ReportFailure`。
+
 ## 下一步
 
 | 文档 | 内容 |
