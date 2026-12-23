@@ -1,6 +1,6 @@
 ---
 title: Telegram SDK
-description: Use Telegram permissions, extension events, and typed platform actions in plugins.
+description: Use Telegram permissions, extension events, HTML messages, and typed platform actions in plugins.
 ---
 
 For account setup, see [Telegram](telegram.md). Use the AlonaBot SDK for common commands, messages, and buttons; the Adapter Go module exposes Telegram-specific features.
@@ -18,6 +18,7 @@ go get github.com/AlonaBot/alonabot-adapter-telegram@v0.6.0 github.com/AlonaBot/
 | `github.com/AlonaBot/alonabot-adapter-telegram/perm` | Group owner and administrator permissions |
 | `github.com/AlonaBot/alonabot-adapter-telegram/event` | Platform extension event declarations |
 | `github.com/AlonaBot/alonabot-adapter-telegram/action` | Typed platform actions and message-ref helpers |
+| `github.com/AlonaBot/alonabot-adapter-telegram/message` | Telegram HTML segment |
 
 ## Platform permissions
 
@@ -66,6 +67,32 @@ func registerTelegramEvents(p *sdk.Plugin) {
 ```
 
 Other exported events include `tgevent.ForumTopicEdited`, `tgevent.ForumTopicClosed`, `tgevent.ForumTopicReopened`, `tgevent.ChatTitleChanged`, and `tgevent.ChatMigrated`.
+
+## HTML messages
+
+Use `tgmessage.HTML` for expandable quotes, spoilers, and formatted media captions:
+
+```go
+package plugin
+
+import (
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/message"
+	tgmessage "github.com/AlonaBot/alonabot-adapter-telegram/message"
+)
+
+func sendClip(c *sdk.CommandContext) error {
+	_, err := c.Send(message.Chain{
+		message.VideoURL("https://example.com/clip.mp4"),
+		tgmessage.HTML("<b>Title</b>\n<blockquote expandable>A long body</blockquote>"),
+	})
+	return err
+}
+```
+
+Directly after an image, video, voice message, or file, it becomes the caption; in an album, it is attached to the first item. Anywhere else, it is sent as a separate message. `c.Edit` also accepts `HTML`.
+
+The content is submitted verbatim as [Telegram HTML](https://core.telegram.org/bots/api#html-style). Escape external text with `html.EscapeString` first. Sending it to another platform returns `UNSUPPORTED`.
 
 ## Platform actions, `To(sid)`, message refs, and `CallRaw`
 
