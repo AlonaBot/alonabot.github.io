@@ -32,7 +32,7 @@ import (
 )
 
 func registerTelegramCommands(p *sdk.Plugin) {
-	p.Command("owner").Permission(permission.PermissionName(perm.ChatOwner)).
+	p.Command("owner").Permission(permission.Named(perm.ChatOwner)).
 		Handle(func(c *sdk.CommandContext) error {
 			return c.Reply("You own this chat.")
 		})

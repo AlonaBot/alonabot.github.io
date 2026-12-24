@@ -32,7 +32,7 @@ import (
 )
 
 func registerOneBotCommands(p *sdk.Plugin) {
-	p.Command("owner").Permission(permission.PermissionName(perm.GroupOwner)).
+	p.Command("owner").Permission(permission.Named(perm.GroupOwner)).
 		Handle(func(c *sdk.CommandContext) error {
 			return c.Reply("You own this group.")
 		})
