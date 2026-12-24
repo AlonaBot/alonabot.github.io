@@ -130,6 +130,7 @@ const sidebars: SidebarsConfig = {
   referenceSidebar: [
     "reference/cli",
     "reference/admin-api",
+    "reference/plugin-manifest",
     "reference/config-schema",
     "reference/events",
     "reference/errors",

@@ -37,20 +37,27 @@ Restart Core after manual edits.
 | `proxy` | Empty | Proxy for outbound requests |
 | `adapters` | Empty | Platform accounts; see below |
 | `reply` | See below | Reply behavior |
+| `direct_secret_reveal` | `false` | Skip re-entering the management token when viewing secret values in WebUI. When on, anyone signed in to the management interface can read every secret |
 | `render.enabled` | `false` | Enable the HTML rendering service; see below |
 | `render.endpoint` | Empty | HTTP(S) base URL of the rendering service |
 | `render.token` | Empty | Bearer token for the rendering service; supports `${VARIABLE}` |
 | `log.message_content` | `true` | Include message text in summaries; `false` shows character counts |
 | `log.level` | `info` | Verbosity: `debug`, `info`, `warn`, `error`, `critical` |
+| `log.sources` | Empty | Log level for individual components; see [Log levels and files](#log-levels-and-files) |
+| `log.format` | `text` | Terminal log format: `text` or `json` |
 | `log.file.enabled` | `true` | Write log files |
 | `log.file.max_age_days` | `30` | Log retention in days |
+| `log.file.max_size` | `100MiB` | Size limit per log file; a new file starts when it is reached |
+| `log.file.max_total` | `1GiB` | Size limit for all log files; the oldest are deleted first |
 | `log.capture_context` | `true` | Capture Agent execution context bodies; see below |
 | `log.capture_response` | `true` | Capture model response and reasoning bodies |
 | `log.capture_tools` | `true` | Capture tool arguments, results, delivery text, and previews |
-| `log.execution_max_age_days` | `30` | Execution record metadata retention in days (takes effect on restart) |
-| `log.body_max_age_days` | `7` | Execution body retention in days (takes effect on restart) |
-| `log.preview_max_age_days` | `7` | Media preview retention in days (takes effect on restart) |
-| `sleep.mode` | `always_on` | Let idle plugins exit to save memory; see below |
+| `log.execution_max_age_days` | `30` | Execution record metadata retention in days |
+| `log.body_max_age_days` | `7` | Execution body retention in days |
+| `log.preview_max_age_days` | `7` | Media preview retention in days |
+| `sleep.mode` | `always_on` | Let idle plugins exit to save memory; see [Save memory](#save-memory) |
+| `sleep.idle_timeout` | `15m` | Idle time before exiting |
+| `sleep.plugins` | Empty | Per-plugin setting: `never` to stay running, or a duration such as `1h` |
 
 ## Bot administrators
 
@@ -92,6 +99,8 @@ Account fields depend on the platform; see [Telegram](../platforms/telegram.md) 
 
 `default_instance` selects the account for proactive sends without an explicit instance. Omit it when there is only one account.
 
+When several Adapters for the same platform are installed, set `package` to the component that should connect these accounts, for example `"package": "alonabot-adapter-telegram"`. WebUI fills it in when you add an account there.
+
 ## Environment variables
 
 Any string value can use `${VARIABLE}` to read from the environment at startup. This is useful for tokens:
@@ -110,7 +119,8 @@ An undefined environment variable is treated as an unset field.
     "mention_sender": false,
     "quote": false,
     "prefix": "",
-    "forward_threshold": 0
+    "forward_threshold": 0,
+    "command_denied": false
   }
 }
 ```
@@ -121,6 +131,7 @@ An undefined environment variable is treated as an unset field.
 | `quote` | Quote the original message |
 | `prefix` | Text prepended to every reply |
 | `forward_threshold` | Reply length that triggers merged forwarding; `0` disables it |
+| `command_denied` | Reply with a notice when a command is refused for lack of permission or because it is disabled. This can be noisy in groups |
 
 ## Render service
 
@@ -144,6 +155,21 @@ To render HTML, Markdown, or templates to images via `sdk/render`, configure the
 
 You can also edit these settings, inspect restricted rendering capability, and run a test render in WebUI or via the [Admin API](../reference/admin-api.md#render-service). Updates take effect on the next render without restarting Core.
 
+## Log levels and files
+
+```json
+{
+  "log": {
+    "level": "info",
+    "sources": { "alonabot-plugin-todo": "debug" },
+    "file": { "max_size": "100MiB", "max_total": "1GiB", "max_age_days": 30 }
+  }
+}
+```
+
+- `sources` maps a component ID to any `level` value, `off` (no logs), or `inherit` (follow `level`).
+- Sizes use `B`, `KiB`, `MiB`, or `GiB`. `max_size` cannot exceed `max_total`.
+
 ## Execution records and tiered retention
 
 Control Agent execution body capture and tiered retention under `log`:
@@ -166,13 +192,13 @@ Control Agent execution body capture and tiered retention under `log`:
 | `capture_context` | `true` | Capture `body.context` (inputs, history, system prompt, persona, and plugin injections) |
 | `capture_response` | `true` | Capture `body.response`, `reasoning`, and full `candidate` |
 | `capture_tools` | `true` | Capture `body.arguments`, tool `result`, `delivery`, `confirmed` text, and media `preview` |
-| `execution_max_age_days` | `30` | Retention in days for execution record metadata (positive integer; takes effect on restart) |
-| `body_max_age_days` | `7` | Retention in days for execution text bodies (positive integer; takes effect on restart) |
-| `preview_max_age_days` | `7` | Retention in days for media previews (positive integer; takes effect on restart) |
+| `execution_max_age_days` | `30` | Retention in days for execution record metadata (positive integer) |
+| `body_max_age_days` | `7` | Retention in days for execution text bodies (positive integer) |
+| `preview_max_age_days` | `7` | Retention in days for media previews (positive integer) |
 
 - Full request snapshots (`body.request`) and error details (`error`) are retained only when all three capture flags are `true`. Machine fields (`status`, `error_code`, `fallback_reason`) and model usage statistics are always recorded.
 - When body or preview retention expires, only the content is cleared while execution metadata remains until `execution_max_age_days`.
-- Updates through the [Admin API](../reference/admin-api.md#logs-traces-execution-records-and-model-usage) apply capture toggles immediately to new events and retention days after restarting Core.
+- Updates through the [Admin API](../reference/admin-api.md#logs-traces-execution-records-and-model-usage) apply capture toggles and retention days immediately. Shortening retention clears expired content at once, and it cannot be recovered. Direct file edits take effect after a restart.
 
 ## Proxy
 

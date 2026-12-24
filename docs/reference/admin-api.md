@@ -281,7 +281,7 @@ Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v1/plugins/alonabot-plugin-tod
 | `GET /api/v1/traces/{id}/spans` | 按 32 位十六进制 `trace_id` 查询调用步骤树（支持 `parent_span_id`、`span_id`、`limit`、`cursor`） |
 | `GET /api/v1/traces/{id}/logs` | 查询关联日志（支持 `span_id`、`scope=direct\|subtree`、`limit`、`cursor`） |
 | `GET /api/v1/traces/{id}/executions` | 按开始时间升序返回本次追踪下的 Agent 执行记录 |
-| `GET` / `PUT /api/v1/logs/execution-settings` | 读写执行记录采集开关（即时生效）与分级保留天数（重启生效）；`PUT` 仅更新提交的字段 |
+| `GET` / `PUT /api/v1/logs/execution-settings` | 读写执行记录采集开关与分级保留天数，均立即生效；`PUT` 仅更新提交的字段 |
 | `GET /api/v1/usage` | 从状态库按时间范围汇总模型请求、回退、限流冷却、延迟与 Token 用量（关闭文件日志后仍可用） |
 
 `GET /api/v1/usage` 查询参数：

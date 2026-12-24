@@ -55,11 +55,13 @@ role: plugin
 
 | Field | Meaning |
 | --- | --- |
-| `id` | Unique plugin identifier; defaults to the directory name. Public plugins use the `alonabot-plugin-` prefix |
+| `id` | Unique plugin identifier. Public plugins use the `alonabot-plugin-` prefix |
 | `name` | Display name in the management interface; you can change it to `Todo` |
 | `version` | Version number |
 | `source` | Source repository; set this to your own before publishing |
 | `role` | Component role; `plugin` for plugins |
+
+The first four are required. For pages, icons, platforms, dependencies, and other fields, see the [plugin.yaml reference](../reference/plugin-manifest.md).
 
 ## The New function
 

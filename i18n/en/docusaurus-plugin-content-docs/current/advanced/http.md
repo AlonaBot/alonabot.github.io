@@ -7,10 +7,29 @@ Declare management pages in `plugin.yaml` and Core serves their static files. Wr
 
 ## Plugin pages and Page Kit
 
-Put the page's HTML, scripts, styles, and icons in their own directory and declare it under `pages` in `plugin.yaml`. Pages appear in the plugin details in WebUI. Plugins, Adapters, and Agents use the same declaration:
+Every page appears in the WebUI side navigation and in the component details. Building one takes three steps: declare it in `plugin.yaml`, register data endpoints in Go, and call them from the page. Plugins, Adapters, and Agents use the same declaration.
+
+Pages and endpoints need no one-to-one mapping. `AlonaBot.request("GET", "/items")` always calls `/items` of the component that owns the page, and any page of that component can call it.
+
+```text
+alonabot-plugin-todo/
+├── plugin.yaml
+├── plugin.go
+├── i18n/
+└── web/
+    ├── index.html
+    ├── history.html
+    └── assets/
+        └── todo.svg
+```
+
+### 1. Declare the pages
 
 ```yaml title="plugin.yaml"
 id: alonabot-plugin-todo
+name: To-do List
+version: 0.1.0
+source: github.com/yourname/alonabot-plugin-todo
 role: plugin
 pages:
   dir: web
@@ -22,14 +41,20 @@ pages:
 | Field | Meaning |
 | --- | --- |
 | `dir` | Page directory relative to the project root. **The whole directory is packaged**, so keep only static files that pages may read |
-| `items[].id` | Page identifier, unique within the component; starts with a lowercase letter and may contain lowercase letters, digits, `_`, and `-` |
-| `items[].title` | English title |
+| `items[].id` | Page identifier, unique within the component; starts with a lowercase letter and may contain lowercase letters, digits, `_`, and `-`. Keep it stable after publishing because bookmarked addresses contain it |
+| `items[].title` | English title; for other languages see [Translate page titles](#translate-page-titles) |
 | `items[].entry` | Page file; defaults to `index.html` |
-| `items[].icon` | Optional icon file |
+| `items[].icon` | Optional icon file. Only its shape is used and the color follows the interface text, so prefer a single-color SVG with a transparent background |
 
-`entry` and `icon` are relative to `dir`, use `/` separators, and cannot be absolute, contain `..`, or point to symlinks. Pages still open while the plugin hibernates; the plugin wakes when a page calls one of its endpoints.
+`entry` and `icon` are relative to `dir`, use `/` separators, and cannot be absolute, contain `..`, or point to symlinks. `alonabot check` reports missing files. For all other fields see the [plugin.yaml reference](../reference/plugin-manifest.md).
 
-WebUI injects shared styles and the `window.AlonaBot` bridge before your scripts. Register data endpoints with `p.HTTP` and call them through `AlonaBot.request`:
+With a frontend framework, point `dir` at the build output (for example `frontend/dist`), build before packaging, and reference scripts and styles by relative path.
+
+Pages still open while the component hibernates; it wakes when a page calls one of its endpoints. Disabling the component removes its pages from the navigation.
+
+### 2. Register data endpoints
+
+Register them with `p.HTTP`, without the plugin ID in the path. Adapters register in `RegisterHTTP`; see [Adapter HTTP endpoints](../develop/adapter-http.md).
 
 ```go title="plugin.go"
 package plugin
@@ -59,19 +84,24 @@ func New() *sdk.Plugin {
 }
 ```
 
+### 3. Call them from the page
+
+WebUI injects shared styles and `window.AlonaBot` before your scripts, so there is nothing to import:
+
 ```html title="web/index.html"
 <!doctype html>
 <html>
 <head>
   <meta charset="utf-8">
-  <link rel="stylesheet" href="assets/page.css">
 </head>
 <body>
   <div class="ab-card">
     <div class="ab-card-header" id="title">To-do</div>
     <div class="ab-card-body">
-      <input class="ab-input" id="filter" placeholder="Filter...">
-      <button class="ab-btn ab-btn-primary" id="refresh">Refresh</button>
+      <div style="display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-bottom: 12px">
+        <input class="ab-input" id="filter" placeholder="Filter...">
+        <button class="ab-btn ab-btn-primary" id="refresh">Refresh</button>
+      </div>
       <table class="ab-table">
         <thead>
           <tr><th id="col-title">Title</th><th id="col-status">Status</th></tr>
@@ -99,7 +129,7 @@ func New() *sdk.Plugin {
         tdTitle.textContent = item.title;
         const tdStatus = document.createElement("td");
         const badge = document.createElement("span");
-        badge.className = "ab-badge";
+        badge.className = item.status === "done" ? "ab-badge ab-badge-success" : "ab-badge";
         badge.textContent = item.status;
         tdStatus.appendChild(badge);
         tr.append(tdTitle, tdStatus);
@@ -107,9 +137,6 @@ func New() *sdk.Plugin {
       }
     }
 
-    AlonaBot.onTheme((theme) => {
-      document.documentElement.dataset.theme = theme;
-    });
     AlonaBot.onLocale(() => {
       renderText();
     });
@@ -121,6 +148,8 @@ func New() *sdk.Plugin {
 </html>
 ```
 
+Write `web/history.html` the same way. Run `alonabot run` and sign in to WebUI; both pages appear in the side navigation.
+
 ### Page Kit reference
 
 Theme-aware CSS classes supplied by WebUI:
@@ -131,7 +160,25 @@ Theme-aware CSS classes supplied by WebUI:
 | Button | `ab-btn`, `ab-btn-primary`, `ab-btn-soft`, `ab-btn-danger` |
 | Input, select | `ab-input`, `ab-select` |
 | Table | `ab-table` |
-| Badge | `ab-badge` |
+| Status badge | `ab-badge`, plus `ab-badge-success`, `ab-badge-warning`, `ab-badge-danger`, or `ab-badge-critical` |
+| Field label | `ab-label` |
+
+Plain `<button>`, `<input>`, `<textarea>`, `<select>`, `<table>`, and `<label>` elements get the same styles without a class.
+
+Use these CSS variables in your own styles; they switch with the theme:
+
+| Purpose | Variables |
+| --- | --- |
+| Background | `--ab-bg` (page), `--ab-surface` (card), `--ab-surface-2` (hover, table header) |
+| Text and borders | `--ab-text`, `--ab-text-muted`, `--ab-line` |
+| Accent | `--ab-accent`, `--ab-accent-soft` |
+| Status | `--ab-success`, `--ab-warning`, `--ab-danger`, `--ab-critical` |
+| Radius | `--ab-radius-sm`, `--ab-radius`, `--ab-radius-lg` |
+| Fonts | `--ab-font-sans`, `--ab-font-mono` |
+
+```css
+.note { color: var(--ab-text-muted); border-left: 3px solid var(--ab-accent); }
+```
 
 Elements available to every page:
 
@@ -147,7 +194,7 @@ Elements available to every page:
 | --- | --- |
 | `AlonaBot.request(method, path, body?)` | Calls plugin endpoints; returns `status`, `ok`, `headers`, `body` (response text), and `data` (parsed JSON) |
 | `AlonaBot.t(key, args?)` | Looks up text from `messages` in the language files; see [Internationalization](i18n.md) |
-| `AlonaBot.onTheme(fn)` | Subscribes to theme changes; fires immediately and returns an unsubscribe function |
+| `AlonaBot.onTheme(fn)` | Subscribes to theme changes; `fn(theme, tokens)` receives `light` or `dark` and the current CSS variable values. Fires immediately and returns an unsubscribe function. Shared styles switch on their own, so use this only when a script needs colors, such as for a canvas or chart |
 | `AlonaBot.onLocale(fn)` | Subscribes to locale changes; fires immediately and returns an unsubscribe function |
 | `AlonaBot.renderQRCode(element, text, {size})` | Draws a QR code inside the element |
 

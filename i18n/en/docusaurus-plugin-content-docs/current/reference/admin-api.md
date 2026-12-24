@@ -281,7 +281,7 @@ A command open to everyone returns `{"anyone":true}`. `overrides` lists override
 | `GET /api/v1/traces/{id}/spans` | List spans for a 32-hex `trace_id` (supports `parent_span_id`, `span_id`, `limit`, `cursor`) |
 | `GET /api/v1/traces/{id}/logs` | List correlated logs (supports `span_id`, `scope=direct\|subtree`, `limit`, `cursor`) |
 | `GET /api/v1/traces/{id}/executions` | List Agent execution records for `trace_id` in ascending start-time order |
-| `GET` / `PUT /api/v1/logs/execution-settings` | Read or update capture flags (immediate) and retention days (takes effect on restart); `PUT` updates only supplied fields |
+| `GET` / `PUT /api/v1/logs/execution-settings` | Read or update capture flags and retention days, both effective immediately; `PUT` updates only supplied fields |
 | `GET /api/v1/usage` | Aggregate model requests, fallbacks, cooldowns, latency, and token usage from `state.sqlite` (works even with file logging disabled) |
 
 Query parameters for `GET /api/v1/usage`:

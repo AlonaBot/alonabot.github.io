@@ -55,11 +55,13 @@ role: plugin
 
 | 字段 | 含义 |
 | --- | --- |
-| `id` | 插件的唯一标识，缺省取目录名。准备公开发布的插件用 `alonabot-plugin-` 开头 |
+| `id` | 插件的唯一标识。准备公开发布的插件用 `alonabot-plugin-` 开头 |
 | `name` | 显示在管理界面里的名字，可以改成「待办清单」 |
 | `version` | 版本号 |
 | `source` | 插件的代码仓库，发布前改成你自己的 |
 | `role` | 组件类型，插件是 `plugin` |
+
+前四项必填。页面、图标、运行平台和依赖等其他字段见 [plugin.yaml 参考](../reference/plugin-manifest.md)。
 
 ## New 函数
 

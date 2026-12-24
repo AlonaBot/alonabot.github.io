@@ -58,10 +58,10 @@ WebUI 按浏览器时区显示并选择 `datetime`，保存时写入对应偏移
 | `slider` | `int`、`float` | `{"min": 0, "max": 100, "step": 5}`，可选 `"range": true` 开启双端滑块 |
 | `editor_mode` | `string`、`text` | 为 `true` 时使用代码编辑器输入 |
 | `editor_language` | `string`、`text` | 代码编辑器高亮语言，缺省 `json` |
-| `condition` | 全部 | `{"同级键": 预期值}`，条件满足时才在表单显示（仅影响 UI 展示） |
+| `condition` | 全部 | `{"同级键": 预期值}`，满足时才显示并检查 `required`，见[条件显示](#条件显示) |
 | `invisible` | 全部 | 为 `true` 时在表单中隐藏该字段（仍参与 Schema 校验与数据加载） |
 | `items` | `object`、`list` | 子配置项声明对象 |
-| `templates` | `template`、`template_list` | 可选模板声明（每个模板含 `name`、`items`，可选 `hint`、`display_item`） |
+| `templates` | `template`、`template_list` | 可选模板声明（每个模板含 `name`、`items`，可选 `hint`、`display_item`、`hide_hint_in_list`） |
 | `reload` | 全部 | `"hot"` 或 `"restart"`（缺省），见[热更新配置](../tutorial/config.md#热更新配置) |
 | `profile` | 非密钥项 | 为 `true` 时允许在[配置文件（Profile）](../usage/profiles.md)中按会话覆盖 |
 | `example` | 全部 | 表单实时回复预览声明，语法详见[高级配置](../advanced/config.md) |
@@ -201,19 +201,62 @@ WebUI 按浏览器时区显示并选择 `datetime`，保存时写入对应偏移
 }
 ```
 
-`display_item` 指定列表中每一项折叠展示时使用的子字段路径（须指向 `string` 字段）。
+`display_item` 指定列表中每一项折叠展示时使用的子字段路径（须指向 `string` 字段）。模板的 `hint` 显示在模板名称下方，设 `"hide_hint_in_list": true` 可不在列表中显示。
 
-### 代码编辑器、醒目提示、条件显示与隐藏字段
+### 条件显示
+
+用 `condition` 让字段只在同级的其他字段取特定值时显示。下面的连接配置中，`url` 只在正向模式显示，`cert` 只在反向模式且开启 `tls` 时显示：
+
+```json title="plugin_config_schema.json"
+{
+  "mode": {
+    "type": "string",
+    "options": ["forward", "reverse"],
+    "default": "forward"
+  },
+  "tls": {
+    "type": "bool",
+    "condition": { "mode": "reverse" }
+  },
+  "url": {
+    "type": "string",
+    "required": true,
+    "condition": { "mode": "forward" }
+  },
+  "cert": {
+    "type": "string",
+    "required": true,
+    "condition": { "mode": "reverse", "tls": true }
+  }
+}
+```
+
+- **只能引用同级字段**，即写在同一个 `{}` 里的字段。`items` 或模板里的字段不能引用外层字段。
+- **值完全相等才算满足**，类型要与被引用的字段一致。未填写的字段按默认值比较。
+- **写多个键时须全部满足**。不支持「任一满足」、不等于或大小比较。几套互斥的字段可改用 [`template`](#单选模板与模板列表)。
+- **只比较值，不看被引用的字段是否显示**。上例的 `cert` 因此同时写了 `mode` 和 `tls`，否则切回正向模式后，之前开启的 `tls` 仍会让它显示。
+
+条件不满足时：
+
+| 项目 | 行为 |
+| --- | --- |
+| 表单 | 不显示该字段 |
+| 已保存的值 | 保留，条件再次满足时恢复显示 |
+| `required` | 不检查 |
+| 类型和 `options` | 照常检查 |
+| Go 代码 | 仍能读到该字段的值，使用前先判断 `mode` 等控制字段 |
+
+引用了不存在的同级字段，或预期值类型不符，`alonabot check` 会报错。
+
+### 代码编辑器、醒目提示与隐藏字段
 
 ```json
 {
-  "notify": { "type": "bool", "default": false },
   "notify_session": {
     "type": "string",
     "description": "Notification target",
     "hint": "Paste a full conversation SID such as main:group:-100123456.",
-    "obvious_hint": true,
-    "condition": { "notify": true }
+    "obvious_hint": true
   },
   "extra_body": {
     "type": "text",

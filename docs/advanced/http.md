@@ -7,10 +7,29 @@ description: 给插件加管理页面，使用页面套件，或者接收外部�
 
 ## 插件页面与页面套件
 
-把页面的 HTML、脚本、样式和图标放进一个独立目录，在 `plugin.yaml` 的 `pages` 中声明，页面会显示在 WebUI 插件详情中。插件、Adapter 和 Agent 的写法相同：
+每个页面都会出现在 WebUI 左侧导航和组件详情中。做一个页面分三步：在 `plugin.yaml` 中声明，在 Go 中登记数据接口，再从页面里调用。插件、Adapter 和 Agent 的声明写法相同。
+
+页面和接口不用逐个对应。`AlonaBot.request("GET", "/items")` 自动请求页面所属组件的 `/items`，同一组件的任何页面都能调用。
+
+```text
+alonabot-plugin-todo/
+├── plugin.yaml
+├── plugin.go
+├── i18n/
+└── web/
+    ├── index.html
+    ├── history.html
+    └── assets/
+        └── todo.svg
+```
+
+### 1. 声明页面
 
 ```yaml title="plugin.yaml"
 id: alonabot-plugin-todo
+name: To-do List
+version: 0.1.0
+source: github.com/yourname/alonabot-plugin-todo
 role: plugin
 pages:
   dir: web
@@ -22,14 +41,20 @@ pages:
 | 字段 | 说明 |
 | --- | --- |
 | `dir` | 页面目录，相对工程根。**整个目录都会打包**，只放可供页面读取的静态文件 |
-| `items[].id` | 页面标识，组件内唯一，以小写字母开头，可含小写字母、数字、`_` 和 `-` |
-| `items[].title` | 英文标题 |
+| `items[].id` | 页面标识，组件内唯一，以小写字母开头，可含小写字母、数字、`_` 和 `-`。发布后保持不变，用户收藏的地址包含它 |
+| `items[].title` | 英文标题，其他语言见[标题翻译](#标题翻译) |
 | `items[].entry` | 页面文件，缺省 `index.html` |
-| `items[].icon` | 图标文件，可省略 |
+| `items[].icon` | 图标文件，可省略。只使用图标的形状，颜色跟随界面文字，适合背景透明的单色 SVG |
 
-`entry` 和 `icon` 相对 `dir`，用 `/` 分隔，不能用绝对路径、`..` 或符号链接。插件休眠时页面仍能打开，页面请求数据接口时才会唤醒插件。
+`entry` 和 `icon` 相对 `dir`，用 `/` 分隔，不能用绝对路径、`..` 或符号链接。文件缺失时 `alonabot check` 会报错。其余字段见 [plugin.yaml 参考](../reference/plugin-manifest.md)。
 
-WebUI 会在页面脚本之前注入公共样式与 `window.AlonaBot` 桥接脚本。数据接口用 `p.HTTP` 登记，页面通过 `AlonaBot.request` 调用：
+使用前端框架时，把 `dir` 指向构建输出目录（例如 `frontend/dist`），打包前先构建，并用相对路径引用脚本和样式。
+
+组件休眠时页面仍能打开，页面请求数据接口时才会唤醒组件。组件停用后，页面从导航中移除。
+
+### 2. 登记数据接口
+
+用 `p.HTTP` 登记，路径不带插件 ID。Adapter 在 `RegisterHTTP` 中登记，见 [Adapter 的 HTTP 接口](../develop/adapter-http.md)。
 
 ```go title="plugin.go"
 package plugin
@@ -59,19 +84,24 @@ func New() *sdk.Plugin {
 }
 ```
 
+### 3. 在页面中调用
+
+WebUI 会在页面脚本之前注入公共样式与 `window.AlonaBot`，不需要自己引入：
+
 ```html title="web/index.html"
 <!doctype html>
 <html>
 <head>
   <meta charset="utf-8">
-  <link rel="stylesheet" href="assets/page.css">
 </head>
 <body>
   <div class="ab-card">
     <div class="ab-card-header" id="title">To-do</div>
     <div class="ab-card-body">
-      <input class="ab-input" id="filter" placeholder="Filter...">
-      <button class="ab-btn ab-btn-primary" id="refresh">Refresh</button>
+      <div style="display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-bottom: 12px">
+        <input class="ab-input" id="filter" placeholder="Filter...">
+        <button class="ab-btn ab-btn-primary" id="refresh">Refresh</button>
+      </div>
       <table class="ab-table">
         <thead>
           <tr><th id="col-title">Title</th><th id="col-status">Status</th></tr>
@@ -99,7 +129,7 @@ func New() *sdk.Plugin {
         tdTitle.textContent = item.title;
         const tdStatus = document.createElement("td");
         const badge = document.createElement("span");
-        badge.className = "ab-badge";
+        badge.className = item.status === "done" ? "ab-badge ab-badge-success" : "ab-badge";
         badge.textContent = item.status;
         tdStatus.appendChild(badge);
         tr.append(tdTitle, tdStatus);
@@ -107,9 +137,6 @@ func New() *sdk.Plugin {
       }
     }
 
-    AlonaBot.onTheme((theme) => {
-      document.documentElement.dataset.theme = theme;
-    });
     AlonaBot.onLocale(() => {
       renderText();
     });
@@ -121,6 +148,8 @@ func New() *sdk.Plugin {
 </html>
 ```
 
+`web/history.html` 的写法相同。运行 `alonabot run` 后登录 WebUI，左侧导航会出现这两个页面。
+
 ### 页面套件参考
 
 公共样式跟随明暗主题自动切换：
@@ -131,7 +160,25 @@ func New() *sdk.Plugin {
 | 按钮 | `ab-btn`、`ab-btn-primary`、`ab-btn-soft`、`ab-btn-danger` |
 | 输入框、下拉框 | `ab-input`、`ab-select` |
 | 表格 | `ab-table` |
-| 标签 | `ab-badge` |
+| 状态标签 | `ab-badge`，可再加 `ab-badge-success`、`ab-badge-warning`、`ab-badge-danger`、`ab-badge-critical` |
+| 表单项名称 | `ab-label` |
+
+原生的 `<button>`、`<input>`、`<textarea>`、`<select>`、`<table>` 和 `<label>` 不加类名也会使用同样的样式。
+
+自己写样式时用这些 CSS 变量，明暗主题会自动切换：
+
+| 用途 | 变量 |
+| --- | --- |
+| 背景 | `--ab-bg`（页面）、`--ab-surface`（卡片）、`--ab-surface-2`（悬停、表头） |
+| 文字与边框 | `--ab-text`、`--ab-text-muted`、`--ab-line` |
+| 强调色 | `--ab-accent`、`--ab-accent-soft` |
+| 状态色 | `--ab-success`、`--ab-warning`、`--ab-danger`、`--ab-critical` |
+| 圆角 | `--ab-radius-sm`、`--ab-radius`、`--ab-radius-lg` |
+| 字体 | `--ab-font-sans`、`--ab-font-mono` |
+
+```css
+.note { color: var(--ab-text-muted); border-left: 3px solid var(--ab-accent); }
+```
 
 页面可直接使用这些元素：
 
@@ -147,7 +194,7 @@ func New() *sdk.Plugin {
 | --- | --- |
 | `AlonaBot.request(method, path, body?)` | 请求本插件接口，返回 `status`、`ok`、`headers`、`body`（响应文本）和 `data`（解析后的 JSON） |
 | `AlonaBot.t(key, args?)` | 按键取语言文件 `messages` 中的当前语言文本，见[多语言](i18n.md) |
-| `AlonaBot.onTheme(fn)` | 订阅主题变更，注册时立即交付当前值并返回取消订阅函数 |
+| `AlonaBot.onTheme(fn)` | 订阅主题变更，`fn(theme, tokens)` 收到 `light` 或 `dark` 和当前 CSS 变量值。注册时立即调用一次，返回取消订阅函数。公共样式会自动切换，只有画布、图表等需要在脚本中取色时才用它 |
 | `AlonaBot.onLocale(fn)` | 订阅语言变更，注册时立即交付当前值并返回取消订阅函数 |
 | `AlonaBot.renderQRCode(element, text, {size})` | 在元素中绘制二维码 |
 
