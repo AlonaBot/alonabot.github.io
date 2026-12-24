@@ -58,10 +58,10 @@ WebUI displays and edits `datetime` in the browser timezone and saves the corres
 | `slider` | `int`, `float` | `{"min": 0, "max": 100, "step": 5}`, optional `"range": true` for dual-handle intervals |
 | `editor_mode` | `string`, `text` | Render a code editor when `true` |
 | `editor_language` | `string`, `text` | Code editor syntax language; defaults to `json` |
-| `condition` | All | `{"sibling_key": expected_value}`; show only when matched (UI display only) |
+| `condition` | All | `{"sibling_key": expected_value}`; the field is shown, and `required` enforced, only when matched. See [Conditional display](#conditional-display) |
 | `invisible` | All | Hide from the WebUI form while keeping schema validation and loading |
 | `items` | `object`, `list` | Child field declarations |
-| `templates` | `template`, `template_list` | Template map (each entry has `name`, `items`, optional `hint`, `display_item`) |
+| `templates` | `template`, `template_list` | Template map (each entry has `name`, `items`, optional `hint`, `display_item`, `hide_hint_in_list`) |
 | `reload` | All | `"hot"` or `"restart"` (default); see [Hot configuration](../tutorial/config.md#apply-changes-without-restarting) |
 | `profile` | Non-secret fields | Allow per-conversation overrides in [Profiles](../usage/profiles.md) |
 | `example` | All | Live form reply preview declaration; see [Advanced configuration](../advanced/config.md) |
@@ -201,19 +201,62 @@ Stored values come from `options`; `labels` affect display only.
 }
 ```
 
-`display_item` selects a child `string` field path to label collapsed rows in a `template_list`.
+`display_item` selects a child `string` field path to label collapsed rows in a `template_list`. A template's `hint` appears under its name; set `"hide_hint_in_list": true` to leave it out of the list.
 
-### Code editor, prominent hints, conditional display, and hidden fields
+### Conditional display
+
+Use `condition` to show a field only when sibling fields have specific values. In this connection example, `url` appears only in forward mode, and `cert` only in reverse mode with `tls` on:
+
+```json title="plugin_config_schema.json"
+{
+  "mode": {
+    "type": "string",
+    "options": ["forward", "reverse"],
+    "default": "forward"
+  },
+  "tls": {
+    "type": "bool",
+    "condition": { "mode": "reverse" }
+  },
+  "url": {
+    "type": "string",
+    "required": true,
+    "condition": { "mode": "forward" }
+  },
+  "cert": {
+    "type": "string",
+    "required": true,
+    "condition": { "mode": "reverse", "tls": true }
+  }
+}
+```
+
+- **Only sibling fields can be referenced**, meaning fields declared in the same `{}`. Fields inside `items` or a template cannot reference outer fields.
+- **Values must be exactly equal**, and the type must match the referenced field. Unset fields compare by their default.
+- **With several keys, all must match.** "Any of", "not equal", and numeric comparisons are not supported. For mutually exclusive groups of fields, use a [`template`](#templates-and-template-lists).
+- **Only values are compared, not whether the referenced field is visible.** That is why `cert` lists both `mode` and `tls`: otherwise a `tls` left on would keep it visible after switching back to forward mode.
+
+When the condition is not met:
+
+| Item | Behavior |
+| --- | --- |
+| Form | The field is not shown |
+| Saved value | Kept, and shown again when the condition matches |
+| `required` | Not enforced |
+| Type and `options` | Still checked |
+| Go code | Can still read the value, so check the controlling field such as `mode` first |
+
+`alonabot check` reports a condition that references a missing sibling or uses a value of the wrong type.
+
+### Code editor, prominent hints, and hidden fields
 
 ```json
 {
-  "notify": { "type": "bool", "default": false },
   "notify_session": {
     "type": "string",
     "description": "Notification target",
     "hint": "Paste a full conversation SID such as main:group:-100123456.",
-    "obvious_hint": true,
-    "condition": { "notify": true }
+    "obvious_hint": true
   },
   "extra_body": {
     "type": "text",

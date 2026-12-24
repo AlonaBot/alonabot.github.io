@@ -65,7 +65,7 @@ type CreatedPayload struct {
 | `c.Text()` | 消息里的文字 |
 | `c.Event()` | 完整的事件 |
 | `c.GetSegments[T]()` | 按原始顺序复制当前消息中匹配类型 `T` 的片段（按需向平台读取未展开的引用或合并转发） |
-| `c.GetMessageFormats(sid)` | 查询目标聊天 SID 可接收的消息格式、平台扩展与组合规则 |
+| `c.MessageFormats(sid)` | 查询目标聊天 SID 可接收的消息格式、平台扩展与组合规则 |
 | `c.ChatType()`、`c.IsPrivate()`、`c.IsGroup()` | 当前事件或 RPC 调用继承的会话类型。没有真实入站事件时为 `message.ChatUnspecified` |
 | `c.Has(权限)` | 用户有没有这个权限 |
 | `c.Config()` | 配置 |

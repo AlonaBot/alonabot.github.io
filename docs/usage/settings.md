@@ -37,20 +37,27 @@ Core 的设置都在数据目录下的 `core_config.json` 里。第一次启动�
 | `proxy` | 空 | 访问外网用的代理 |
 | `adapters` | 空 | 平台账号，见下 |
 | `reply` | 见下 | 回复的方式 |
+| `direct_secret_reveal` | `false` | 在 WebUI 查看密钥原值时，是否省去再次输入管理 token。开启后，任何已登录管理界面的人都能看到全部密钥 |
 | `render.enabled` | `false` | 是否启用 HTML 渲染服务，见下 |
 | `render.endpoint` | 空 | 渲染服务 HTTP(S) 基址 |
 | `render.token` | 空 | 渲染服务 Bearer 令牌，支持 `${变量名}` |
 | `log.message_content` | `true` | 摘要中显示消息文字；`false` 改为显示字数 |
 | `log.level` | `info` | 日志详细程度：`debug`、`info`、`warn`、`error`、`critical` |
+| `log.sources` | 空 | 单独设置某个组件的日志级别，见[日志级别与文件](#日志级别与文件) |
+| `log.format` | `text` | 终端日志格式：`text` 或 `json` |
 | `log.file.enabled` | `true` | 是否写日志文件 |
 | `log.file.max_age_days` | `30` | 日志文件保留天数 |
+| `log.file.max_size` | `100MiB` | 单个日志文件的大小上限，达到后写入新文件 |
+| `log.file.max_total` | `1GiB` | 全部日志文件的总大小上限，超出时从最旧的开始删除 |
 | `log.capture_context` | `true` | 是否记录 Agent 执行上下文正文，见下 |
 | `log.capture_response` | `true` | 是否记录模型回复与推理正文 |
 | `log.capture_tools` | `true` | 是否记录工具参数、结果、投递正文与预览 |
-| `log.execution_max_age_days` | `30` | 执行记录元数据保留天数（重启生效） |
-| `log.body_max_age_days` | `7` | 执行记录正文保留天数（重启生效） |
-| `log.preview_max_age_days` | `7` | 执行记录媒体预览保留天数（重启生效） |
-| `sleep.mode` | `always_on` | 是否让空闲的插件暂时退出以节省内存，见下 |
+| `log.execution_max_age_days` | `30` | 执行记录元数据保留天数 |
+| `log.body_max_age_days` | `7` | 执行记录正文保留天数 |
+| `log.preview_max_age_days` | `7` | 执行记录媒体预览保留天数 |
+| `sleep.mode` | `always_on` | 是否让空闲的插件暂时退出以节省内存，见[节省内存](#节省内存) |
+| `sleep.idle_timeout` | `15m` | 空闲多久后退出 |
+| `sleep.plugins` | 空 | 单独设置某个插件：`never` 表示不退出，或填写时长（如 `1h`） |
 
 ## 机器人管理员
 
@@ -92,6 +99,8 @@ Core 的设置都在数据目录下的 `core_config.json` 里。第一次启动�
 
 `default_instance` 是插件主动发消息又没指定账号时用的那个。只有一个账号时不用写。
 
+同一平台装了多个 Adapter 时，用 `package` 指定由哪个组件连接这些账号，例如 `"package": "alonabot-adapter-telegram"`。通过 WebUI 添加账号时会自动填写。
+
 ## 用环境变量
 
 任何字符串值都可以写成 `${变量名}`，启动时从环境变量读取。适合 token 这类不想写在文件里的内容：
@@ -110,7 +119,8 @@ Core 的设置都在数据目录下的 `core_config.json` 里。第一次启动�
     "mention_sender": false,
     "quote": false,
     "prefix": "",
-    "forward_threshold": 0
+    "forward_threshold": 0,
+    "command_denied": false
   }
 }
 ```
@@ -121,6 +131,7 @@ Core 的设置都在数据目录下的 `core_config.json` 里。第一次启动�
 | `quote` | 回复时引用原消息 |
 | `prefix` | 每条回复前面加的文字 |
 | `forward_threshold` | 回复超过多少字时改用合并转发，0 表示不用 |
+| `command_denied` | 命令因权限不足或已停用而没有执行时，是否回复提示。群聊中可能刷屏 |
 
 ## 渲染服务
 
@@ -144,6 +155,21 @@ Core 的设置都在数据目录下的 `core_config.json` 里。第一次启动�
 
 也可以在 WebUI 设置页或通过[管理 API](../reference/admin-api.md#渲染服务)修改、检查受限渲染能力并执行试渲染，新设置在下一次渲染时立即生效。
 
+## 日志级别与文件
+
+```json
+{
+  "log": {
+    "level": "info",
+    "sources": { "alonabot-plugin-todo": "debug" },
+    "file": { "max_size": "100MiB", "max_total": "1GiB", "max_age_days": 30 }
+  }
+}
+```
+
+- `sources` 的键是组件 ID，值为 `level` 的任意级别、`off`（不记录）或 `inherit`（跟随 `level`）。
+- 文件大小的单位用 `B`、`KiB`、`MiB` 或 `GiB`。`max_size` 不能大于 `max_total`。
+
 ## 执行记录与分级保留
 
 Agent 执行记录的采集开关和分级保留天数配置在 `log` 下：
@@ -166,13 +192,13 @@ Agent 执行记录的采集开关和分级保留天数配置在 `log` 下：
 | `capture_context` | `true` | 记录 `body.context`（输入、历史、系统提示词、人格与插件注入） |
 | `capture_response` | `true` | 记录 `body.response`、推理过程 `reasoning` 与完整候选 `candidate` |
 | `capture_tools` | `true` | 记录 `body.arguments`、工具结果 `result`、投递正文 `delivery`、已确认正文 `confirmed` 与媒体预览 `preview` |
-| `execution_max_age_days` | `30` | 执行记录元数据的保留天数（正整数，重启后生效） |
-| `body_max_age_days` | `7` | 执行记录正文的保留天数（正整数，重启后生效） |
-| `preview_max_age_days` | `7` | 媒体预览的保留天数（正整数，重启后生效） |
+| `execution_max_age_days` | `30` | 执行记录元数据的保留天数（正整数） |
+| `body_max_age_days` | `7` | 执行记录正文的保留天数（正整数） |
+| `preview_max_age_days` | `7` | 媒体预览的保留天数（正整数） |
 
 - 请求快照 `body.request` 与错误详情 `error` 仅在三项采集开关同时为 `true` 时保留；`status`、`error_code`、回退原因等机器字段和模型用量统计始终保留。
 - 正文和预览到期后仅清空内容，执行记录本身保留至 `execution_max_age_days` 到期。
-- 通过[管理 API](../reference/admin-api.md#日志追踪执行记录与模型用量)修改时，采集开关对新事件立即生效，保留天数在重启 Core 后生效。
+- 通过[管理 API](../reference/admin-api.md#日志追踪执行记录与模型用量)修改时，采集开关和保留天数立即生效，缩短保留天数会立即清理过期内容，清理后无法恢复。直接改文件则重启后生效。
 
 ## 代理
 

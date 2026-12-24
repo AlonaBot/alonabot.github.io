@@ -42,7 +42,7 @@ func registerJobs(p *sdk.Plugin) {
 
 ## 用户创建的动态任务
 
-先用 `task.Task[T](name)` 声明包级具名载荷类型，再在 `New()` 中用 `p.OnTask` 注册处理函数。Core 持久化任务实例，重启后继续生效：
+先用 `task.New[T](name)` 声明包级具名载荷类型，再在 `New()` 中用 `p.OnTask` 注册处理函数。Core 持久化任务实例，重启后继续生效：
 
 ```go
 package plugin
@@ -67,7 +67,7 @@ type RemindArgs struct {
 	Text string `arg:"text,raw"`
 }
 
-var remind = task.Task[Reminder]("remind")
+var remind = task.New[Reminder]("remind")
 
 func New() *sdk.Plugin {
 	p := sdk.NewPlugin()

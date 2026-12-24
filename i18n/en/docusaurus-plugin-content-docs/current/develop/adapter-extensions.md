@@ -35,7 +35,7 @@ type permInstance struct{ adapter.Instance }
 func buildOwnerMessage(account *adapter.Context, chatID, userID, name string, isOwner bool) *message.Event {
 	base := account.Chat(chatID, message.ChatGroup).Actor(userID, name).At(time.Now()).Base()
 	if isOwner {
-		base.Actor.Permissions = append(base.Actor.Permissions, GroupOwner.Names()...)
+		base.Actor.Permissions = append(base.Actor.Permissions, GroupOwner.Permission().Name())
 	}
 	return adapter.MessageCreated(base, message.CreatedPayload{
 		PlatformMessageID: "1",
@@ -122,15 +122,15 @@ func subscribePlatformEvents(p *sdk.Plugin) {
 
 ### Custom message segments and native codecs
 
-Declare extension segments in a shared package with `message.Define[T](ns)`, exporting the definition (`FaceDef`) and segment constructor (`Face`). Choose the registration style that fits your sender:
+Declare extension segments in a shared package with `format.Define[T](ns)`, exporting the definition (`FaceDef`) and segment constructor (`Face`). Choose the registration style that fits your sender:
 
 | Style | Purpose |
 | --- | --- |
 | `FaceDef.Handle((*instance).SendFace)` | Standalone segment sender (outbound only) |
 | `FaceDef.Directions(true, true)` | Whole-chain / planner direction declaration |
-| `FaceDef.Encode(enc).DecodeFrom("face", dec)` | Shared registration for `Registry.Messages` and `message.Codec`; `DecodeFrom` alone is inbound-only |
+| `FaceDef.Encode(enc).DecodeFrom("face", dec)` | Shared registration for `Registry.Messages` and `format.Codec`; `DecodeFrom` alone is inbound-only |
 
-Pass a native discriminator to `message.NewCodec`. Each input can map to zero, one, or many outputs while preserving input indexes. Unknown native types fail by default unless `OnUnknown` is set (retained raw formats still need a direction declaration in `Registry.Messages`). Core continues to validate and authorize nested media, references, and buttons:
+Pass a native discriminator to `format.NewCodec`. Each input can map to zero, one, or many outputs while preserving input indexes. Unknown native types fail by default unless `OnUnknown` is set (retained raw formats still need a direction declaration in `Registry.Messages`). Core continues to validate and authorize nested media, references, and buttons:
 
 ```go
 package component
@@ -139,6 +139,7 @@ import (
 	"context"
 
 	"github.com/AlonaBot/AlonaBot/sdk/adapter"
+	"github.com/AlonaBot/AlonaBot/sdk/adapter/format"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
 )
@@ -160,13 +161,13 @@ type NativePart struct {
 }
 
 var (
-	FaceDef, Face = message.Define[FacePayload](DemoNS).
+	FaceDef, Face = format.Define[FacePayload](DemoNS).
 			Name("face").
 			Description("Send a native platform emoji").
 			Example(FacePayload{ID: "76"}).
 			Export()
 
-	RawDef, Raw = message.Define[RawPayload](DemoNS).
+	RawDef, Raw = format.Define[RawPayload](DemoNS).
 			Name("raw").
 			Description("Preserve an unrecognized inbound segment").
 			Export()
@@ -189,11 +190,11 @@ func (*segmentInstance) SendFace(_ context.Context, _ string, p FacePayload) (*m
 // Standalone sender: r.Messages(FaceDef.Handle((*segmentInstance).SendFace))
 // Whole-chain directions: r.Messages(FaceDef.Directions(true, true))
 // Codec-backed registration:
-func buildCodecAndRegister(r *adapter.Registry[*segmentInstance]) (*message.Codec[NativePart], error) {
+func buildCodecAndRegister(r *adapter.Registry[*segmentInstance]) (*format.Codec[NativePart], error) {
 	faceBinding := FaceDef.Encode(encodeFace).DecodeFrom("face", decodeFace)
 	r.Messages(faceBinding, RawDef.Directions(true, false))
 
-	codec := message.NewCodec(func(n NativePart) string { return n.Type })
+	codec := format.NewCodec(func(n NativePart) string { return n.Type })
 	if err := codec.Register(faceBinding); err != nil {
 		return nil, err
 	}

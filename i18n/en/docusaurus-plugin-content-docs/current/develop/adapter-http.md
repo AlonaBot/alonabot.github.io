@@ -1,9 +1,9 @@
 ---
-title: Callbacks, account pages, testing, and publishing
-description: Register platform webhooks, WebUI account configuration pages, write tests, live-debug, and publish an Adapter.
+title: Callbacks, sign-in pages, testing, and publishing
+description: Register platform webhooks, QR sign-in pages, write tests, live-debug, and publish an Adapter.
 ---
 
-This page covers inbound platform HTTP webhooks, WebUI account setup pages, testing with `httptest` and `plugintest`, live debugging with CLI and `sdk/debug`, and publishing.
+This page covers inbound platform HTTP webhooks, QR sign-in and authorization pages in WebUI, testing with `httptest` and `plugintest`, live debugging with CLI and `sdk/debug`, and publishing.
 
 ## Platform callbacks
 
@@ -13,10 +13,12 @@ Implement `adapter.HTTPRegistrar` on the Adapter value (embed `*adapter.Builder[
 package component
 
 import (
+	"context"
 	"crypto/subtle"
 	"net/http"
 
 	"github.com/AlonaBot/AlonaBot/sdk/adapter"
+	"github.com/AlonaBot/AlonaBot/sdk/permission/request"
 	"github.com/AlonaBot/AlonaBot/sdk/web"
 )
 
@@ -29,55 +31,60 @@ var _ adapter.HTTPRegistrar = (*demoAdapter)(nil)
 
 func (a *demoAdapter) RegisterHTTP(routes web.Registrar) {
 	routes.HTTP(http.MethodPost, "/webhook").
-		Auth(web.AuthPlatformToken).
+		Permission(request.Check(a.verifyWebhook)).
 		Handle(http.HandlerFunc(a.handleWebhook))
 }
 
-func (a *demoAdapter) handleWebhook(w http.ResponseWriter, r *http.Request) {
+func (a *demoAdapter) verifyWebhook(_ context.Context, r request.Head) (request.Decision, error) {
 	token := r.Header.Get("X-Demo-Token")
-	if subtle.ConstantTimeCompare([]byte(token), []byte(a.webhookSecret)) != 1 {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
-		return
-	}
+	return request.Decision{
+		Allowed: subtle.ConstantTimeCompare([]byte(token), []byte(a.webhookSecret)) == 1,
+		Status:  http.StatusUnauthorized,
+	}, nil
+}
+
+func (a *demoAdapter) handleWebhook(w http.ResponseWriter, _ *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 ```
 
 The public URL is `<base_url>/plugins/<component-ID>/webhook`.
 
-| `Auth` mode | Behavior |
+| `Permission` condition | Permitted requests |
 | --- | --- |
-| Omitted or `web.AuthCoreSession` | Requires a valid Core management session (default) |
-| `web.AuthPlatformToken` | Public platform callback; Adapter validates the platform token or signature |
-| `web.AuthStatic` | Public `GET` / `HEAD` static assets |
+| Omitted or `request.OwnPage` | This Adapter's WebUI pages (default) |
+| `request.WebUI` | Any signed-in management session |
+| `request.Check(fn)` | `fn` checks headers, method, path, query, and remote address; rejected requests never reach the handler |
+| `request.Anyone` | Everyone. Use it when the platform signature covers the body, and verify the signature in the handler |
 
-## Account configuration pages
+`request.Check` can read the platform's `Authorization` header but not the body. An error ends the request with `500`. When running standalone with `adapter.NewBot` there is no management session, so `request.OwnPage` and `request.WebUI` never pass.
 
-Provide QR sign-in, OAuth flows, or token checks in an Adapter account page that WebUI opens when creating or editing an instance. Register the page and polling endpoints in the same `RegisterHTTP` method:
+## QR sign-in and authorization pages
+
+Build QR sign-in or authorization flows as an Adapter page. Declare it in `plugin.yaml` with the same rules as [plugin pages](../advanced/http.md#plugin-pages-and-page-kit):
+
+```yaml title="plugin.yaml"
+id: alonabot-adapter-demo
+role: adapter
+pages:
+  dir: web
+  items:
+    - {id: login, title: Connect account}
+```
+
+Register the endpoints the page calls in `RegisterHTTP`. The default permission already limits them to this Adapter's pages:
 
 ```go
 package component
 
 import (
-	_ "embed"
 	"encoding/json"
 	"net/http"
 
 	"github.com/AlonaBot/AlonaBot/sdk/web"
 )
 
-//go:embed account.html
-var accountPageHTML []byte
-
 func (a *demoAdapter) registerAccountRoutes(routes web.Registrar) {
-	routes.HTTP(http.MethodGet, "/account/").
-		PageTitle("Connect account").
-		PagePurpose(web.PageInstanceConfig).
-		Handle(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			_, _ = w.Write(accountPageHTML)
-		}))
-
 	routes.HTTP(http.MethodPost, "/account/qr").Handle(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]string{
@@ -90,95 +97,67 @@ func (a *demoAdapter) registerAccountRoutes(routes web.Registrar) {
 		_ = r.URL.Query().Get("task_id")
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{
-			"done":  true,
-			"patch": map[string]any{"account_id": "bot-1001", "name": "Demo Bot"},
+			"done":       true,
+			"account_id": "bot-1001",
 		})
 	}))
 }
 ```
 
-WebUI automatically injects shared styles and `window.AlonaBot` (`getConfigContext`, `request`, `renderQRCode`, `completeConfig`) into the sandboxed page. Complete QR login example:
+The page creates a login task and polls it through `AlonaBot.request`, and shows the QR code with `AlonaBot.renderQRCode`:
 
-```html title="account.html"
+```html title="web/index.html"
 <!doctype html>
 <html lang="en-US">
 <head>
   <meta charset="utf-8">
-  <title>Connect account</title>
 </head>
 <body>
-  <p id="mode"></p>
   <div id="login-code"></div>
-  <p id="status" role="status">Starting login...</p>
-  <button id="start" type="button">Generate QR code</button>
+  <p id="status" role="status">Click to generate a login QR code.</p>
+  <button class="ab-btn ab-btn-primary" id="start" type="button">Generate QR code</button>
 
   <script>
-    const modeEl = document.getElementById("mode");
     const codeEl = document.getElementById("login-code");
     const statusEl = document.getElementById("status");
     const startBtn = document.getElementById("start");
-    let pollTimer;
-
-    async function init() {
-      try {
-        const ctx = await AlonaBot.getConfigContext();
-        modeEl.textContent = ctx.mode === "edit"
-          ? `Editing instance: ${ctx.instance_id}`
-          : "Creating a new account";
-        statusEl.textContent = "Click to generate a login QR code.";
-      } catch (err) {
-        statusEl.textContent = `Context unavailable (${err.code || "ERROR"}): ${err.message}`;
-        startBtn.disabled = true;
-      }
-    }
 
     async function pollStatus(taskID) {
       const res = await AlonaBot.request("GET", `/account/status?task_id=${encodeURIComponent(taskID)}`);
       if (!res.ok) {
         statusEl.textContent = "Failed to check login status.";
+        startBtn.disabled = false;
         return;
       }
-      if (!res.data?.done) {
-        pollTimer = setTimeout(() => pollStatus(taskID), 2000);
+      if (!res.data.done) {
+        setTimeout(() => pollStatus(taskID), 2000);
         return;
       }
-      statusEl.textContent = "Authorized, applying configuration...";
-      await AlonaBot.completeConfig({ patch: res.data.patch });
-      statusEl.textContent = "Applied to form. Click Save in the dialog.";
+      codeEl.replaceChildren();
+      statusEl.textContent = `Authorized. Enter account ID ${res.data.account_id} in the account form.`;
+      startBtn.disabled = false;
     }
 
     startBtn.addEventListener("click", async () => {
-      clearTimeout(pollTimer);
       startBtn.disabled = true;
-      try {
-        const res = await AlonaBot.request("POST", "/account/qr");
-        if (!res.ok) {
-          statusEl.textContent = "Could not create login task.";
-          startBtn.disabled = false;
-          return;
-        }
-        AlonaBot.renderQRCode(codeEl, res.data.login_url, { size: 256 });
-        statusEl.textContent = "Scan the QR code with the platform app...";
-        pollTimer = setTimeout(() => pollStatus(res.data.task_id), 2000);
-      } catch (err) {
-        statusEl.textContent = err.message;
+      const res = await AlonaBot.request("POST", "/account/qr");
+      if (!res.ok) {
+        statusEl.textContent = "Could not create login task.";
         startBtn.disabled = false;
+        return;
       }
+      AlonaBot.renderQRCode(codeEl, res.data.login_url, { size: 256 });
+      statusEl.textContent = "Scan the QR code with the platform app...";
+      setTimeout(() => pollStatus(res.data.task_id), 2000);
     });
-
-    init();
   </script>
 </body>
 </html>
 ```
 
-| Rule | Requirement |
-| --- | --- |
-| Route limits | At most one `PageInstanceConfig` page per Adapter; `PageTitle` is required and `Auth` stays zero (login required) |
-| `getConfigContext()` | Returns `mode` (`create` or `edit`), `instance_id`, current `config` (secrets masked), and `schema`. In `create` mode `instance_id` is only a draft name—never persist data under it; use a random login task ID |
-| `completeConfig({patch})` | Merges per RFC 7396 into the dialog form for the user to save; omitted fields stay unchanged and `null` deletes a field. Pass plaintext for new or replaced secrets (never `$secret_set` or `$secret_ref`); callable once per page |
-| Dialog scope | Outside the account configuration dialog, both calls reject with `FAILED_PRECONDITION` |
-| Refreshable credentials | Store credentials that refresh at runtime in Adapter storage keyed by account ID, keeping only the account identifier in config; poll login status roughly every 2 seconds |
+- Use random login task IDs and poll roughly every 2 seconds.
+- Store the resulting credentials in Adapter storage keyed by account ID, and update them there when they refresh at runtime.
+- Keep only the account identifier in the account configuration. A page cannot change the account form; the user fills it in and saves it in the WebUI account dialog.
 
 ## Testing
 

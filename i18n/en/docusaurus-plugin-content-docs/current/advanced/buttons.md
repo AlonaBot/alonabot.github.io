@@ -21,7 +21,7 @@ type Vote struct {
 	Choice string `json:"choice"`
 }
 
-var vote = button.Button[Vote]("vote")
+var vote = button.New[Vote]("vote")
 
 func New() *sdk.Plugin {
 	p := sdk.NewPlugin()
@@ -56,7 +56,7 @@ You chose coffee.
 
 Three steps:
 
-1. **`button.Button[Vote]("vote")`** declares a button action. `Vote` is the data returned on click.
+1. **`button.New[Vote]("vote")`** declares a button action. `Vote` is the data returned on click.
 2. **`vote.Button("Tea", Vote{...})`** creates a button; the first argument is its label.
 3. **`p.OnButton(vote).Handle(...)`** handles clicks; its second parameter receives the button data.
 
@@ -88,7 +88,7 @@ type Confirm struct {
 	Owner string `json:"owner"`
 }
 
-var confirm = button.Button[Confirm]("confirm")
+var confirm = button.New[Confirm]("confirm")
 
 	p.OnButton(confirm).Handle(func(c *sdk.ButtonContext, v Confirm) error {
 		if c.User() != v.Owner {

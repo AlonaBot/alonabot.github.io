@@ -10,10 +10,10 @@ import TabItem from "@theme/TabItem";
 
 ## 在 Go 应用中使用
 
-下面用支持组件协议 3 的 Telegram Adapter `v0.6.0` 举例。在 Go module 中固定兼容版本的依赖后，调用时传入账号配置，如 `map[string]any{"token": token}`。示例将数据保存在 `./bot-data`，省略 `DataDir` 则使用停止后删除的临时目录。该目录保存接收游标和适配器文件。
+下面用支持组件协议 3 的 Telegram Adapter `v0.7.0` 举例。在 Go module 中固定兼容版本的依赖后，调用时传入账号配置，如 `map[string]any{"token": token}`。示例将数据保存在 `./bot-data`，省略 `DataDir` 则使用停止后删除的临时目录。该目录保存接收游标和适配器文件。
 
 ```sh
-go get github.com/AlonaBot/alonabot-adapter-telegram@v0.6.0 github.com/AlonaBot/AlonaBot@v0.6.0
+go get github.com/AlonaBot/alonabot-adapter-telegram@v0.7.0 github.com/AlonaBot/AlonaBot@v0.7.0
 ```
 
 ```go

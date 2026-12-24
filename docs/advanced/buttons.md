@@ -21,7 +21,7 @@ type Vote struct {
 	Choice string `json:"choice"`
 }
 
-var vote = button.Button[Vote]("vote")
+var vote = button.New[Vote]("vote")
 
 func New() *sdk.Plugin {
 	p := sdk.NewPlugin()
@@ -56,7 +56,7 @@ You chose coffee.
 
 三个步骤：
 
-1. **`button.Button[Vote]("vote")`** 声明一种按钮动作，`Vote` 是点击时带回来的数据。
+1. **`button.New[Vote]("vote")`** 声明一种按钮动作，`Vote` 是点击时带回来的数据。
 2. **`vote.Button("Tea", Vote{...})`** 创建一个按钮，第一个参数是按钮上的字。
 3. **`p.OnButton(vote).Handle(...)`** 处理点击，第二个参数就是创建按钮时放进去的数据。
 
@@ -88,7 +88,7 @@ type Confirm struct {
 	Owner string `json:"owner"`
 }
 
-var confirm = button.Button[Confirm]("confirm")
+var confirm = button.New[Confirm]("confirm")
 
 	p.OnButton(confirm).Handle(func(c *sdk.ButtonContext, v Confirm) error {
 		if c.User() != v.Owner {

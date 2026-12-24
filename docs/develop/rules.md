@@ -10,17 +10,17 @@ description: 发布插件前要对照的要求。
 每个启用的插件是一个一直运行的程序。机器人主人可能装几十个插件，跑在小内存的机器上。
 
 - **只导入用得到的包**。标准库能做的不引入第三方库，HTTP 用 `net/http`。
-- **不要内嵌大模型厂商的 SDK**。用 [`sdk/llm`](../advanced/llm.md) 通过 Agent 调用。
+- **不要内嵌大模型厂商的 SDK**。用 [`sdk/ai/llm`](../advanced/llm.md) 通过 Agent 调用。
 - **启动时不做重活**。包级变量和 `init` 函数里不加载大文件、不建连接，放到生命周期回调或第一次用到时再做。
 - **内存里的缓存要有上限**。大的数据放数据库或文件，不要整个读进内存。
 - **数据库优先用 `sdk/sqlitedb`**。它比 `sdk/gormdb` 少占约 1.5 MiB 内存。
-- **SDK 按功能分包**。根包 `sdk` 提供插件对象、Handler 上下文和注册方法；未导入的子包不会链接进程序。v0.6.0 公开子包如下：
+- **SDK 按功能分包**。根包 `sdk` 提供插件对象、Handler 上下文和注册方法；未导入的子包不会链接进程序。v0.7.0 公开子包如下：
   - 基础与运行时：`sdk/component`、`sdk/config`、`sdk/errcode`、`sdk/i18n`、`sdk/options`、`sdk/packages`、`sdk/debug`
-  - 消息、路由与交互：`sdk/message`、`sdk/event`、`sdk/send`、`sdk/rule`、`sdk/permission`、`sdk/button`、`sdk/command`、`sdk/media`、`sdk/render`
+  - 消息、路由与交互：`sdk/message`、`sdk/event`、`sdk/send`、`sdk/rule`、`sdk/permission`、`sdk/permission/caller`、`sdk/permission/request`、`sdk/button`、`sdk/command`、`sdk/command/menu`、`sdk/media`、`sdk/render`
   - 协作、定时与页面：`sdk/rpc`、`sdk/pubsub`、`sdk/task`、`sdk/web`
-  - 存储与历史：`sdk/sqlitedb`、`sdk/gormdb`、`sdk/kv`、`sdk/conversation`、`sdk/history`
-  - 大模型与 Agent：`sdk/llm`、`sdk/agent`、`sdk/agent/hook`、`sdk/agent/goal`、`sdk/tool`、`sdk/visible`
-  - 平台接入：`sdk/adapter`、`sdk/action`
+  - 存储与对话：`sdk/sqlitedb`、`sdk/gormdb`、`sdk/kv`、`sdk/conversation`
+  - 大模型与 Agent：`sdk/ai`、`sdk/ai/llm`、`sdk/ai/embed`、`sdk/ai/rerank`、`sdk/ai/speech`、`sdk/ai/decide`、`sdk/agent`、`sdk/agent/turn`、`sdk/agent/hook`、`sdk/agent/hook/compact`、`sdk/tool`、`sdk/visible`
+  - 平台接入：`sdk/platform`、`sdk/adapter`、`sdk/adapter/format`、`sdk/action`
 
 ## 休眠
 
