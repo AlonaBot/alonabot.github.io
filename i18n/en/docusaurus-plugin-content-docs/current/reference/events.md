@@ -65,7 +65,7 @@ Methods vary by [callback context](../tutorial/messages.md#context-by-callback).
 | `c.Text()` | Message text |
 | `c.Event()` | Full event |
 | `c.GetSegments[T]()` | Copies of matching segments of type `T` from the current message in order (fetches unexpanded forwards or references on demand) |
-| `c.GetMessageFormats(sid)` | Outbound message formats, platform extensions, and composition rules supported by the target chat SID |
+| `c.MessageFormats(sid)` | Outbound message formats, platform extensions, and composition rules supported by the target chat SID |
 | `c.ChatType()`, `c.IsPrivate()`, `c.IsGroup()` | Chat type from the current event or inherited by an RPC call. Without an inbound event, it is `message.ChatUnspecified` |
 | `c.Has(permission)` | Permission check |
 | `c.Config()` | Configuration |

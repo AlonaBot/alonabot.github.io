@@ -1,9 +1,9 @@
 ---
 title: Outbound delivery, formats, and command menus
-description: Implement chain sending, send plans, format policies, preflight checks, history pulls, and command menus.
+description: Implement chain sending, send plans, format policies, preflight checks, and command menus.
 ---
 
-Building on the single-segment `SendText` example in [Build an Adapter](./adapter.md), this page covers multi-segment delivery, format policies, platform history pulls, and command menus.
+Building on the single-segment `SendText` example in [Build an Adapter](./adapter.md), this page covers multi-segment delivery, format policies, and command menus.
 
 ## Send messages: segment, chain, or plan
 
@@ -249,56 +249,9 @@ func buildQuotedMessage(account *adapter.Context, chatID, msgID, replyToID, repl
 }
 ```
 
-## Platform history pull {#history-reader}
-
-Instances that support [Platform Pulls](../advanced/history.md#platform-pull) implement `adapter.HistoryReader`. Return `false` from `SupportsHistory` for unsupported chat types. In `PullHistory`, fetch one page for `Session`, `[Since, Until)`, and `Limit`, return the platform continuation token in `NextToken` (and read it from `Token` on the next call), set `Coverage.Complete` only with explicit platform evidence, and return partial pages alongside errors:
-
-```go
-package component
-
-import (
-	"context"
-	"time"
-
-	"github.com/AlonaBot/AlonaBot/sdk/adapter"
-	"github.com/AlonaBot/AlonaBot/sdk/history"
-	"github.com/AlonaBot/AlonaBot/sdk/message"
-)
-
-var _ adapter.HistoryReader = (*historyInstance)(nil)
-
-type historyInstance struct {
-	adapter.Instance
-	fetchPage func(ctx context.Context, chatID string, since, until time.Time, limit uint32, token string) ([]history.Record, string, bool, error)
-}
-
-func (*historyInstance) SupportsHistory(chatType message.ChatType) bool {
-	return chatType == message.ChatGroup || chatType == message.ChatPrivate
-}
-
-func (i *historyInstance) PullHistory(ctx context.Context, req history.PullRequest) (*history.Page, error) {
-	target, err := adapter.ParseChatTarget(req.Session)
-	if err != nil {
-		return nil, err
-	}
-	records, nextToken, complete, fetchErr := i.fetchPage(ctx, target.ChatID, req.Since, req.Until, req.Limit, req.Token)
-	page := &history.Page{
-		Records:   records,
-		NextToken: nextToken,
-		Coverage: history.Coverage{
-			Since:    req.Since,
-			Until:    req.Until,
-			Complete: complete && fetchErr == nil,
-		},
-	}
-	// Preserve already-fetched records alongside any error.
-	return page, fetchErr
-}
-```
-
 ## Platform command menus
 
-Implement `adapter.CommandMenuController` on the instance type; freezing the registry automatically advertises the `commands.sync` capability. Core handles per-language splitting, ownership, and automatic or manual mode. Each method operates on one whole menu (scope plus language) and returns platform errors in full:
+Implement `menu.Controller` on the instance type; freezing the registry automatically advertises the `commands.sync` capability. Core handles per-language splitting, ownership, and automatic or manual mode. Each method operates on one whole menu (scope plus language) and returns platform errors in full:
 
 ```go
 package component
@@ -308,14 +261,14 @@ import (
 	"sync"
 
 	"github.com/AlonaBot/AlonaBot/sdk/adapter"
-	"github.com/AlonaBot/AlonaBot/sdk/command"
+	"github.com/AlonaBot/AlonaBot/sdk/command/menu"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 )
 
-var _ adapter.CommandMenuController = (*menuInstance)(nil)
+var _ menu.Controller = (*menuInstance)(nil)
 
 type menuKey struct {
-	scopeType command.MenuScopeType
+	scopeType menu.ScopeType
 	chatID    string
 	userID    string
 	lang      string
@@ -326,36 +279,36 @@ type menuInstance struct {
 	autoSync bool
 	clearOff bool
 	mu       sync.RWMutex
-	menus    map[menuKey][]adapter.CommandMenuEntry
+	menus    map[menuKey][]menu.Item
 }
 
-func (i *menuInstance) CommandMenuConfig() adapter.CommandMenuConfig {
-	return adapter.CommandMenuConfig{
+func (i *menuInstance) CommandMenuConfig() menu.Config {
+	return menu.Config{
 		AutoSyncCommands:       i.autoSync,
 		ClearCommandsOnDisable: i.clearOff,
 	}
 }
 
-func (i *menuInstance) SetCommandMenu(_ context.Context, menu adapter.CommandMenu) *errcode.Error {
-	if menu.Scope.Type != command.MenuDefault && menu.Scope.Type != command.MenuChat {
-		return errcode.Unsupported.Errorf("menu scope %q is not supported", menu.Scope.Type)
+func (i *menuInstance) SetCommandMenu(_ context.Context, spec menu.Spec) *errcode.Error {
+	if spec.Scope.Type != menu.Default && spec.Scope.Type != menu.Chat {
+		return errcode.Unsupported.Errorf("menu scope %q is not supported", spec.Scope.Type)
 	}
-	key := menuKey{menu.Scope.Type, menu.Scope.ChatID, menu.Scope.UserID, menu.LanguageCode}
+	key := menuKey{spec.Scope.Type, spec.Scope.ChatID, spec.Scope.UserID, spec.LanguageCode}
 	i.mu.Lock()
-	i.menus[key] = append([]adapter.CommandMenuEntry(nil), menu.Commands...)
+	i.menus[key] = append([]menu.Item(nil), spec.Commands...)
 	i.mu.Unlock()
 	return nil
 }
 
-func (i *menuInstance) GetCommandMenu(_ context.Context, scope adapter.CommandMenuScope, languageCode string) ([]adapter.CommandMenuEntry, *errcode.Error) {
+func (i *menuInstance) GetCommandMenu(_ context.Context, scope menu.Scope, languageCode string) ([]menu.Item, *errcode.Error) {
 	key := menuKey{scope.Type, scope.ChatID, scope.UserID, languageCode}
 	i.mu.RLock()
-	entries := append([]adapter.CommandMenuEntry(nil), i.menus[key]...)
+	entries := append([]menu.Item(nil), i.menus[key]...)
 	i.mu.RUnlock()
 	return entries, nil
 }
 
-func (i *menuInstance) DeleteCommandMenu(_ context.Context, scope adapter.CommandMenuScope, languageCode string) *errcode.Error {
+func (i *menuInstance) DeleteCommandMenu(_ context.Context, scope menu.Scope, languageCode string) *errcode.Error {
 	key := menuKey{scope.Type, scope.ChatID, scope.UserID, languageCode}
 	i.mu.Lock()
 	delete(i.menus, key)

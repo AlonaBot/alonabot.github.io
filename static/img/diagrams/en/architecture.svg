@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 520" role="img" aria-label="Core and component architecture">
 <title>Core and component architecture</title>
-<desc>Chat platforms connect to Core through Adapters. Core hosts plugins, Agent, WebUI, and render service settings while managing state, trace, history, and reply databases.</desc>
+<desc>Chat platforms connect to Core through Adapters. Core hosts plugins, Agent, WebUI, and render service settings while managing state, trace, and reply databases.</desc>
 <defs>
   <marker id="arch-arrow-en" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
     <path d="M 0 1 L 9 5 L 0 9 z" fill="var(--ifm-color-primary,#0e7c92)"/>
@@ -33,8 +33,8 @@
 <rect class="core" x="186" y="200" width="448" height="122" rx="16"/>
 <text x="410" y="232" class="label" text-anchor="middle">Core (Host &amp; Routing Hub)</text>
 <text x="410" y="257" class="detail" text-anchor="middle">Inbound checks · Routing &amp; budgets · Auth &amp; Profiles · Generations</text>
-<text x="410" y="281" class="detail" text-anchor="middle">Archive · Scheduler · HTTP · Traces &amp; Tool Confirmations</text>
-<text x="410" y="306" class="mono" text-anchor="middle">state.sqlite · trace.sqlite · history.sqlite · reply.sqlite</text>
+<text x="410" y="281" class="detail" text-anchor="middle">Scheduler · HTTP · Traces &amp; Tool Confirmations</text>
+<text x="410" y="306" class="mono" text-anchor="middle">state.sqlite · trace.sqlite · reply.sqlite</text>
 
 <rect class="accent-node" x="14" y="218" width="138" height="84" rx="12"/>
 <text x="83" y="248" class="label" text-anchor="middle">Render</text>

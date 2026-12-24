@@ -42,7 +42,7 @@ Scheduled tasks have no inbound conversation, so use `c.SendTo` with a full conv
 
 ## User-created tasks
 
-Declare a package-level named payload type with `task.Task[T](name)` and register its handler via `p.OnTask`. Core persists task instances across restarts:
+Declare a package-level named payload type with `task.New[T](name)` and register its handler via `p.OnTask`. Core persists task instances across restarts:
 
 ```go
 package plugin
@@ -67,7 +67,7 @@ type RemindArgs struct {
 	Text string `arg:"text,raw"`
 }
 
-var remind = task.Task[Reminder]("remind")
+var remind = task.New[Reminder]("remind")
 
 func New() *sdk.Plugin {
 	p := sdk.NewPlugin()

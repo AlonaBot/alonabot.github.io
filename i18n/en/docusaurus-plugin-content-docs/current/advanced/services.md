@@ -10,7 +10,7 @@ Core can run plugins in isolated processes or load them in-process. Plugins coll
 | Typed RPC | Calls that need a result or streamed progress | Request-response with schema validation; fails if the provider is not running |
 | Broadcast (PubSub) | Announcing that something happened | Fire-and-forget; succeeds even with no active subscribers |
 
-For other cross-component APIs, see [AI Tools](tools.md), [Message History](history.md), and [Package Management](packages.md).
+For other cross-component APIs, see [AI Tools](tools.md) and [Package Management](packages.md).
 
 ## Typed RPC {#typed-rpc}
 
@@ -69,12 +69,12 @@ import (
 
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/component"
-	"github.com/AlonaBot/AlonaBot/sdk/rpc"
+	"github.com/AlonaBot/AlonaBot/sdk/permission/caller"
 )
 
 func New() *sdk.Plugin {
 	p := sdk.NewPlugin(component.Metadata{ID: "alonabot-plugin-weather"})
-	p.RPC(api.Query).Access(rpc.AccessPublic).
+	p.RPC(api.Query).Permission(caller.Any).
 		Handle(func(c *sdk.RPCContext, in api.QueryIn) (api.QueryOut, error) {
 			return api.QueryOut{Summary: "Sunny in " + in.City}, nil
 		})
@@ -119,13 +119,15 @@ Invalid input prevents the provider handler from running and returns `errcode.In
 
 ### Access control and caller identity
 
-| `Access(...)` | Permitted callers |
+| `Permission(...)` | Permitted callers |
 | --- | --- |
-| `rpc.AccessPrivate` | Core and the owning plugin only (default) |
-| `rpc.AccessAllowlist, "plugin-id", ...` | Owning plugin plus the listed plugins |
-| `rpc.AccessPublic` | Any activated plugin |
+| `caller.Self` | Core and the owning plugin only (default) |
+| `caller.ID("plugin-id")` | The owning plugin and the named plugin; `@agent` means the current Agent |
+| `caller.Any` | Any activated plugin |
 
-The provider handler inherits the originating user (`c.User()`), chat (`c.Session()`), and chat type (`c.ChatType()`, or `message.ChatUnspecified` without an inbound event). Use `.Permission(...)` to check actor permissions and `c.Caller()` to read the calling plugin's ID:
+Add callers with `Or` and restrict the originating user with `And`. Every `Or` branch must include a caller condition.
+
+The provider handler inherits the originating user (`c.User()`), chat (`c.Session()`), and chat type (`c.ChatType()`, or `message.ChatUnspecified` without an inbound event). Use `c.Caller()` to read the calling plugin's ID:
 
 ```go title="access.go"
 package plugin
@@ -135,6 +137,7 @@ import (
 
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/permission"
+	"github.com/AlonaBot/AlonaBot/sdk/permission/caller"
 	"github.com/AlonaBot/AlonaBot/sdk/rpc"
 )
 
@@ -150,8 +153,7 @@ var ResetCache = rpc.JSON[ResetIn, ResetOut]("/reset_cache")
 
 func registerAdminRPC(p *sdk.Plugin) {
 	p.RPC(ResetCache).
-		Access(rpc.AccessAllowlist, "alonabot-plugin-ops", "alonabot-plugin-dashboard").
-		Permission(permission.Admin).
+		Permission(caller.ID("alonabot-plugin-ops").Or(caller.ID("alonabot-plugin-dashboard")).And(permission.Admin)).
 		Handle(func(c *sdk.RPCContext, in ResetIn) (ResetOut, error) {
 			slog.Info("cache reset requested", "caller", c.Caller(), "user", c.User(), "scope", in.Scope)
 			return ResetOut{Cleared: 12}, nil
@@ -168,6 +170,7 @@ package plugin
 
 import (
 	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/permission/caller"
 	"github.com/AlonaBot/AlonaBot/sdk/rpc"
 )
 
@@ -182,7 +185,7 @@ type ReportTicket struct {
 var GenerateReport = rpc.JSON[ReportRequest, ReportTicket]("/generate_report")
 
 func registerAsyncReport(p *sdk.Plugin) {
-	p.RPC(GenerateReport).Access(rpc.AccessPublic).
+	p.RPC(GenerateReport).Permission(caller.Any).
 		Handle(func(c *sdk.RPCContext, in ReportRequest) (ReportTicket, error) {
 			if err := c.Continue(func(next *sdk.ContinuationContext) error {
 				return next.Reply("Report ready: " + in.Topic)
@@ -209,6 +212,7 @@ import (
 	"log/slog"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/permission/caller"
 	"github.com/AlonaBot/AlonaBot/sdk/rpc"
 )
 
@@ -227,7 +231,7 @@ type ExportResult struct {
 var ExportStream = rpc.StreamJSON[ExportRequest, ExportProgress, ExportResult]("alonabot-plugin-reports/export")
 
 func registerExportProvider(p *sdk.Plugin) {
-	p.RPCStream(ExportStream).Access(rpc.AccessPublic).
+	p.RPCStream(ExportStream).Permission(caller.Any).
 		Handle(func(c *sdk.RPCContext, req ExportRequest, emit func(ExportProgress) error) (ExportResult, error) {
 			if err := emit(ExportProgress{Stage: "collecting"}); err != nil {
 				return ExportResult{}, err

@@ -100,6 +100,8 @@ Added: buy milk (limit 3)
 
 直接读取未声明的路径，或用错方法（如对 `int` 用 `String`）会触发 panic，错误里包含字段路径。`Bind` 遇到这类错误会返回 `error`，目标结构体保持原值。
 
+某个开关打开后才显示相关字段时，给字段加 `condition`，例如 `"condition": { "notify": true }`，规则见[条件显示](../reference/config-schema.md#条件显示)。
+
 每一项还可以写的属性，以及列表、下拉选项、模板等更多类型，见[配置项参考](../reference/config-schema.md)。
 
 ## 密钥
@@ -166,6 +168,6 @@ p.OnConfigChanged(func(ctx context.Context, change config.Change) error {
 
 需要动态选项、自定义配置页或高级绑定时，见[高级配置与动态选项](../advanced/config.md)。
 
-字段默认策略为 `restart`。WebUI 自动保存并应用修改。一次提交的字段全为 `hot` 时执行一次热更新回调；混合变化通过重启共同生效。显式 `alonabot plugin reload` 仍走候选代次流程。
+字段默认策略为 `restart`。在 WebUI 点击保存后立即应用。一次提交的字段全为 `hot` 时执行一次热更新回调；混合变化通过重启共同生效。显式 `alonabot plugin reload` 仍走候选代次流程。
 
 下一页：[存储数据](storage.md)。

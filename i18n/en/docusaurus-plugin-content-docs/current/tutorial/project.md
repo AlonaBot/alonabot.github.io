@@ -16,7 +16,7 @@ This tutorial builds a todo plugin: `/todo add buy milk` adds an item, and `/tod
 3. Follow the [template README](https://github.com/AlonaBot/alonabot-plugin-template/blob/main/README.md) to prepare the template. Install the CLI from the [quick start](../quick-start.md) and pin the SDK using the commands below. When replacing hello with the todo command, update the command and expected reply in `plugin_test.go` as well.
 
 ```sh
-go get github.com/AlonaBot/AlonaBot@v0.6.0
+go get github.com/AlonaBot/AlonaBot@v0.7.0
 go mod tidy
 ```
 
@@ -55,11 +55,13 @@ role: plugin
 
 | Field | Meaning |
 | --- | --- |
-| `id` | Unique plugin identifier; defaults to the directory name. Public plugins use the `alonabot-plugin-` prefix |
+| `id` | Unique plugin identifier. Public plugins use the `alonabot-plugin-` prefix |
 | `name` | Display name in the management interface; you can change it to `Todo` |
 | `version` | Version number |
 | `source` | Source repository; set this to your own before publishing |
 | `role` | Component role; `plugin` for plugins |
+
+The first four are required. For pages, icons, platforms, dependencies, and other fields, see the [plugin.yaml reference](../reference/plugin-manifest.md).
 
 ## The New function
 

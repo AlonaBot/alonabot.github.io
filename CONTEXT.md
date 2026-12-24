@@ -1,6 +1,6 @@
 # AlonaBot Documentation
 
-Canonical domain vocabulary for AlonaBot v0.6.0 documentation, diagrams, and interactive walkthroughs.
+Canonical domain vocabulary for AlonaBot v0.7.0 documentation, diagrams, and interactive walkthroughs.
 
 ## Language
 
@@ -82,7 +82,7 @@ _Avoid_: Cold boot, lazy install
 A named set of configuration overrides (access rules, prefixes, reply mode, tool policies, Agent settings) resolved across global, instance, and conversation scopes.
 _Avoid_: Preset, template
 
-### Messaging & Archiving
+### Messaging
 
 **Message Chain**:
 An ordered list of typed Segments representing one logical message.
@@ -91,18 +91,6 @@ _Avoid_: Message array
 **Receipt**:
 Core's structured outbound delivery result summarizing logical send status (`SendAccepted`, `SendUnknown`, failures) alongside physical platform message handles and segment indexes.
 _Avoid_: Send ACK
-
-**Message Archive**:
-Core's shared conversation history (`history.sqlite`), explicitly enabled per Profile, storing inbound messages, platform-confirmed outbound text, and platform pulls.
-_Avoid_: Agent memory
-
-**Platform Pull**:
-An explicit component request asking an Adapter instance to fetch historical messages from the upstream platform using platform pagination tokens distinct from archive cursors.
-_Avoid_: Sync, backfill
-
-**Recall Tombstone**:
-A deletion marker recording only conversation and message IDs after a recall, outliving message body retention so delayed replays or pulls cannot resurrect deleted text.
-_Avoid_: Soft delete
 
 **Media Grant**:
 A scoped token issued by Core authorizing a receiving Wire Session to read managed media (and optionally send to a specific target).
@@ -115,7 +103,7 @@ One queued, executed, and automatically delivered Agent conversation cycle in a 
 _Avoid_: Prompt call, chat request
 
 **Turn Handle**:
-The SDK handle (`agent.Turn`) used to inspect status, stream events, wait for results, cancel, queue a `FollowUp` turn, or `Steer` an active turn.
+The SDK handle (`turn.Handle`) used to inspect status, stream events, wait for results, cancel, queue a `FollowUp` turn, or `Steer` an active turn.
 _Avoid_: Job handle
 
 **Tool Operation Key**:

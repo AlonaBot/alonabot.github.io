@@ -8,17 +8,17 @@ import TabItem from "@theme/TabItem";
 
 Create a plugin that replies to `/hello` and talk to it in the terminal.
 
-Use AlonaBot `v0.6.0` for both the CLI and component SDK. See [Installation](usage/install.md) for deployment.
+Use AlonaBot `v0.7.0` for both the CLI and component SDK. See [Installation](usage/install.md) for deployment.
 
 ## 1. Install the CLI
 
 Install [Go](https://go.dev/dl/) 1.27.1 or later, run `go env GOPATH` to find your Go workspace, and add `<GOPATH>/bin` to `PATH`.
 
 ```sh
-go install github.com/AlonaBot/AlonaBot/cmd/alonabot@v0.6.0
+go install github.com/AlonaBot/AlonaBot/cmd/alonabot@v0.7.0
 ```
 
-Check the installed binary’s module version; the `mod` line should show `v0.6.0`:
+Check the installed binary’s module version; the `mod` line should show `v0.7.0`:
 
 <Tabs groupId="shell">
 <TabItem value="unix" label="Linux / macOS">

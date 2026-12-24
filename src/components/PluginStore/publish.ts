@@ -234,7 +234,7 @@ export function parsePluginManifest(raw: string): ParsedManifest {
     if (trimmed === "...") {
       break;
     }
-    // 跳过缩进子块（如 plugin_dependencies / adapter_dependencies）
+    // 跳过缩进子块（如 plugin_dependencies / pages）
     if (/^[ \t]+/.test(line)) continue;
 
     hasContent = true;

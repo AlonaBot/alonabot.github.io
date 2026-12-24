@@ -16,9 +16,9 @@ On first local access, copy the displayed token and confirm you have saved it. Y
 | Page | Purpose |
 | --- | --- |
 | Overview | Runtime status, resource usage, message counts, and model usage statistics |
-| Plugins | Install, enable, disable, update, edit configuration, and open plugin pages |
+| Plugins | Install, enable, disable, update, and edit configuration. Pages supplied by plugins and Adapters, such as QR sign-in, open from here and also appear in the side navigation |
 | Store | Browse components, upload platform archives, or build from GitHub source |
-| Bot accounts | Add, start, and stop accounts; scan codes or authorize through Adapter pages |
+| Bot accounts | Add, edit, start, and stop accounts |
 | Profiles | Assign different settings to groups; see [Profiles](profiles.md) |
 | Permissions | Set command access and rename commands |
 | Logs and traces | View live logs, inspect trace spans and Agent execution records, and configure capture and tiered retention |
@@ -36,7 +36,7 @@ After saving the render service toggle, endpoint, and token in Settings, you can
 
 ## Edit plugin configuration
 
-Plugin details, the quick inspector, and profile AI settings save and apply changes automatically. Switches and dropdowns submit immediately. Text and number fields submit when you leave the field or pause typing for 800 ms.
+Click **Save** at the bottom after editing, and the settings are applied right away. **Discard** restores the previous values. You are prompted before leaving a page with unsaved changes.
 
 Core applies changes in place or restarts the component automatically according to field policy. Check the status in the form. If a change fails, the form retains your input so you can correct it and retry.
 

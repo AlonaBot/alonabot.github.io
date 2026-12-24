@@ -1,16 +1,16 @@
 ---
 title: Telegram SDK
-description: 在插件中使用 Telegram 权限、扩展事件与类型化平台动作。
+description: 在插件中使用 Telegram 权限、扩展事件、HTML 消息与类型化平台动作。
 ---
 
 账号接入见 [Telegram](telegram.md)。通用命令、消息与按钮使用 AlonaBot SDK；Telegram 专属能力由 Adapter 的 Go module 提供。
 
 ## 导入平台包
 
-选择同一套组件协议 3 的 Adapter 与主仓版本（下方以 `v0.6.0` 为例；如跟踪开发提交，替换为配套提交哈希），在插件工程执行：
+选择同一套组件协议 3 的 Adapter 与主仓版本（下方以 `v0.7.0` 为例；如跟踪开发提交，替换为配套提交哈希），在插件工程执行：
 
 ```sh
-go get github.com/AlonaBot/alonabot-adapter-telegram@v0.6.0 github.com/AlonaBot/AlonaBot@v0.6.0
+go get github.com/AlonaBot/alonabot-adapter-telegram@v0.7.0 github.com/AlonaBot/AlonaBot@v0.7.0
 ```
 
 | 包 | 用途 |
@@ -18,6 +18,7 @@ go get github.com/AlonaBot/alonabot-adapter-telegram@v0.6.0 github.com/AlonaBot/
 | `github.com/AlonaBot/alonabot-adapter-telegram/perm` | 群主与管理员权限 |
 | `github.com/AlonaBot/alonabot-adapter-telegram/event` | 平台扩展事件声明 |
 | `github.com/AlonaBot/alonabot-adapter-telegram/action` | 类型化平台动作与消息句柄辅助函数 |
+| `github.com/AlonaBot/alonabot-adapter-telegram/message` | Telegram HTML 消息段 |
 
 ## 平台权限
 
@@ -31,7 +32,7 @@ import (
 )
 
 func registerTelegramCommands(p *sdk.Plugin) {
-	p.Command("owner").Permission(permission.PermissionName(perm.ChatOwner)).
+	p.Command("owner").Permission(permission.Named(perm.ChatOwner)).
 		Handle(func(c *sdk.CommandContext) error {
 			return c.Reply("You own this chat.")
 		})
@@ -66,6 +67,32 @@ func registerTelegramEvents(p *sdk.Plugin) {
 ```
 
 其余可用事件包括 `tgevent.ForumTopicEdited`、`tgevent.ForumTopicClosed`、`tgevent.ForumTopicReopened`、`tgevent.ChatTitleChanged` 与 `tgevent.ChatMigrated`。
+
+## HTML 消息
+
+折叠引用、剧透和带格式的媒体说明用 `tgmessage.HTML` 发送：
+
+```go
+package plugin
+
+import (
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/message"
+	tgmessage "github.com/AlonaBot/alonabot-adapter-telegram/message"
+)
+
+func sendClip(c *sdk.CommandContext) error {
+	_, err := c.Send(message.Chain{
+		message.VideoURL("https://example.com/clip.mp4"),
+		tgmessage.HTML("<b>标题</b>\n<blockquote expandable>很长的正文</blockquote>"),
+	})
+	return err
+}
+```
+
+紧跟在图片、视频、语音或文件后面时作为说明，相册挂在首项；其他位置单独发送一条消息。`c.Edit` 同样接受 `HTML`。
+
+内容按 [Telegram HTML](https://core.telegram.org/bots/api#html-style) 原样提交，外部文字先用 `html.EscapeString` 转义。发往其他平台时返回 `UNSUPPORTED`。
 
 ## 平台动作、`To(sid)`、消息句柄与 `CallRaw`
 

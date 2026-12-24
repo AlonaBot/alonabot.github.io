@@ -12,7 +12,7 @@ export type StationId =
   | "wake"
   | "plugin"
   | "send"
-  | "archive"
+  | "trace"
   | "after";
 
 export interface Station {
@@ -51,7 +51,7 @@ export const STATIONS: Record<StationId, Station> = {
   command: box(970, 328, { zh: "命令匹配", en: "Command match" }),
   wake: box(798, 328, { zh: "唤醒 · 媒体", en: "Wake · media" }),
   send: box(626, 488, { zh: "出站预检 · 发送", en: "Preflight · send" }),
-  archive: box(454, 488, { zh: "归档 · Trace", en: "Archive · Trace" }),
+  trace: box(454, 488, { zh: "Trace", en: "Trace" }),
   after: box(798, 488, { zh: "AfterSend", en: "AfterSend" }),
   plugin: box(1148, 286, { zh: "todo 插件", en: "todo plugin" }, 112, 224),
 };
@@ -100,8 +100,8 @@ export const STEPS: JourneyStep[] = [
     path: ["queue", "access"],
     title: { zh: "会话访问与 Core 权限计算", en: "Conversation access and Core roles" },
     detail: {
-      zh: "按当前会话生效的 Profile 规则判断是否允许触发机器人，并由 Core 设置计算 user / admin 身份（是否管理员只看 Core，不看平台群管）。若开启消息归档，入站内容同步落盘。",
-      en: "Effective Profile rules decide whether the conversation may trigger the bot, and Core computes user/admin roles from its own settings. When archiving is enabled, inbound content is persisted.",
+      zh: "按当前会话生效的 Profile 规则判断是否允许触发机器人，并由 Core 设置计算 user / admin 身份（是否管理员只看 Core，不看平台群管）。",
+      en: "Effective Profile rules decide whether the conversation may trigger the bot, and Core computes user/admin roles from its own settings.",
     },
     owner: "Policy · Profile",
   },
@@ -154,12 +154,12 @@ export const STEPS: JourneyStep[] = [
     id: "after",
     durationInFrames: 85,
     path: ["plugin"],
-    title: { zh: "归档确认、Trace 落盘与 AfterSend", en: "Archive confirmation, Trace, and AfterSend" },
+    title: { zh: "Trace 落盘与 AfterSend", en: "Trace and AfterSend" },
     detail: {
-      zh: "平台确认的正文写入消息归档，本次调用的 Span 与日志关联到同一 trace_id；AfterSend Hook 作为异步独立任务观察结果，绝不拖慢用户回复。",
-      en: "Platform-confirmed outbound text is written to the message archive, Spans and logs attach to the same trace_id, and AfterSend hooks observe asynchronously without delaying the reply.",
+      zh: "本次调用的 Span 与日志关联到同一 trace_id；AfterSend Hook 作为异步独立任务观察结果，绝不拖慢用户回复。",
+      en: "Spans and logs attach to the same trace_id, and AfterSend hooks observe asynchronously without delaying the reply.",
     },
-    owner: "Archive · Trace · Hook",
+    owner: "Trace · Hook",
   },
 ];
 

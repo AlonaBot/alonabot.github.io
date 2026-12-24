@@ -1,9 +1,9 @@
 ---
 title: 调用大模型
-description: 通过 sdk/llm 复用 Agent 托管的模型与密钥，进行单次生成、流式生成、向量化与多轮对话。
+description: 通过 sdk/ai 复用 Agent 托管的模型与密钥，进行文本生成、向量化、重排、语音、判断与多轮对话。
 ---
 
-机器人主人在 [Agent](../usage/agent.md) 中集中配置模型与密钥，所有插件通过 `sdk/llm` 共享调用，无需自行管理 API 凭据。
+机器人主人在 [Agent](../usage/agent.md) 中集中配置模型与密钥，所有插件通过 `sdk/ai` 下的包共享调用，无需自行管理 API 凭据。
 
 ## 生成文本 {#generate-text}
 
@@ -14,8 +14,8 @@ package plugin
 
 import (
 	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/ai/llm"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
-	"github.com/AlonaBot/AlonaBot/sdk/llm"
 )
 
 func New() *sdk.Plugin {
@@ -51,7 +51,7 @@ import (
 	"strings"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
-	"github.com/AlonaBot/AlonaBot/sdk/llm"
+	"github.com/AlonaBot/AlonaBot/sdk/ai/llm"
 )
 
 func askStream(c *sdk.CommandContext, question string) error {
@@ -78,7 +78,7 @@ func askStream(c *sdk.CommandContext, question string) error {
 
 ## 文本向量化（Embed）
 
-`llm.Embed` 将非空字符串切片转为一一对应的向量。省略 `Model` 时使用 Agent 的 `embedding_model`（未配置返回 `errcode.FailedPrecondition`），输入为空或模型非法返回 `errcode.InvalidArgument`；用量记录失败时可能同时返回向量与错误，需一并检查 `resp.Vectors`：
+`embed.Text` 将非空字符串切片转为一一对应的向量。省略 `Model` 时使用 Agent 的 `embedding_model`（未配置返回 `errcode.FailedPrecondition`），输入为空或模型非法返回 `errcode.InvalidArgument`；用量记录失败时可能同时返回向量与错误，需一并检查 `resp.Vectors`：
 
 ```go title="embed.go"
 package plugin
@@ -87,12 +87,12 @@ import (
 	"fmt"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/ai/embed"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
-	"github.com/AlonaBot/AlonaBot/sdk/llm"
 )
 
 func embedNotes(c *sdk.CommandContext) error {
-	resp, err := llm.Embed(c, llm.EmbedRequest{
+	resp, err := embed.Text(c, embed.Request{
 		Inputs: []string{"buy milk", "buy juice"},
 	})
 	if errcode.Of(err) == errcode.FailedPrecondition {
@@ -103,6 +103,35 @@ func embedNotes(c *sdk.CommandContext) error {
 	}
 	return c.Reply(fmt.Sprintf("Model %s returned %d vectors (dim %d).",
 		resp.Model, len(resp.Vectors), len(resp.Vectors[0])))
+}
+```
+
+## 重排、语音与判断
+
+这些包同样通过 Agent 调用模型，请求中必须用 `Model` 写明模型名：
+
+| 函数 | 用途 |
+| --- | --- |
+| `rerank.Documents`（`sdk/ai/rerank`） | 按与查询的相关度给文本排序，用结果中的 `Index` 找回原文 |
+| `speech.Transcribe`（`sdk/ai/speech`） | 将语音转成文字，自动授予 Agent 读取音频的权限 |
+| `speech.Synthesize`（`sdk/ai/speech`） | 将文字读成语音，返回的音频可直接发送 |
+| `decide.Ask`（`sdk/ai/decide`） | 对同一段输入回答是非、选项或评分问题，先检查 `Refused` 再读结果 |
+
+```go title="rerank.go"
+package plugin
+
+import (
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/ai/rerank"
+)
+
+func bestMatch(c *sdk.CommandContext, query string) error {
+	docs := []string{"Train timetable", "Bus fares"}
+	resp, err := rerank.Documents(c, rerank.Request{Query: query, Documents: docs, Model: "search"})
+	if err != nil {
+		return err
+	}
+	return c.Reply(docs[resp.Results[0].Index])
 }
 ```
 
@@ -118,7 +147,8 @@ import (
 	"os"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
-	"github.com/AlonaBot/AlonaBot/sdk/llm"
+	"github.com/AlonaBot/AlonaBot/sdk/ai"
+	"github.com/AlonaBot/AlonaBot/sdk/ai/llm"
 	"github.com/AlonaBot/AlonaBot/sdk/media"
 )
 
@@ -135,7 +165,7 @@ func describeChart(c *sdk.CommandContext, chartPath string) error {
 		Messages: []llm.Message{{
 			Role: llm.RoleUser,
 			Text: "Summarize the key trends in this chart.",
-			Media: []llm.MediaPart{{
+			Media: []ai.MediaPart{{
 				Token:    ref.Token,
 				MIME:     "image/png",
 				Size:     uint64(len(data)),
@@ -161,7 +191,7 @@ import (
 	"fmt"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
-	"github.com/AlonaBot/AlonaBot/sdk/llm"
+	"github.com/AlonaBot/AlonaBot/sdk/ai/llm"
 )
 
 func askWithModel(c *sdk.CommandContext, question string) error {
@@ -193,7 +223,7 @@ func askWithModel(c *sdk.CommandContext, question string) error {
 
 ## 保存对话历史 {#保存对话历史}
 
-`sdk/conversation` 为插件按 `key` 持久化私有的 JSON 对象序列，提供 `List`、`Append` 和 `Clear`（共享聊天归档见[消息历史归档](history.md)）：
+`sdk/conversation` 为插件按 `key` 持久化私有的 JSON 对象序列，提供 `List`、`Append` 和 `Clear`：
 
 ```go title="conversation.go"
 package plugin
@@ -202,8 +232,8 @@ import (
 	"encoding/json"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/ai/llm"
 	"github.com/AlonaBot/AlonaBot/sdk/conversation"
-	"github.com/AlonaBot/AlonaBot/sdk/llm"
 )
 
 func registerChatCommands(p *sdk.Plugin) {
@@ -265,7 +295,7 @@ import (
 	"testing"
 
 	"github.com/AlonaBot/AlonaBot/plugintest"
-	"github.com/AlonaBot/AlonaBot/sdk/llm"
+	"github.com/AlonaBot/AlonaBot/sdk/ai/llm"
 )
 
 func TestAsk(t *testing.T) {
@@ -279,4 +309,4 @@ func TestAsk(t *testing.T) {
 
 ## 下一步
 
-需要模型自动调用工具（`agent.Run` / `agent.RunStream`）、自动投递的主动对话轮次（`agent.RunTurn`）或读取会话上下文（`agent.GetContext`），请参阅 [Agent SDK](agent-sdk.md)；持久目标管理见 [Agent 持久目标](agent-goals.md)。
+需要模型自动调用工具（`agent.Run` / `agent.RunStream`）、自动投递的主动对话轮次（`turn.Run`）或读取会话上下文（`agent.GetContext`），请参阅 [Agent SDK](agent-sdk.md)。

@@ -1,9 +1,9 @@
 ---
-title: 回调、账号页面、测试与发布
-description: 注册平台 Webhook、WebUI 账号配置页、编写测试、实时联调并发布 Adapter。
+title: 回调、登录页面、测试与发布
+description: 注册平台 Webhook、扫码登录页面、编写测试、实时联调并发布 Adapter。
 ---
 
-本页说明如何通过 HTTP 接收平台回调、在 WebUI 中嵌入扫码或令牌配置页、用 `httptest` 与 `plugintest` 测试，以及通过 CLI 和 `sdk/debug` 联调发布。
+本页说明如何通过 HTTP 接收平台回调、在 WebUI 中提供扫码或授权页面、用 `httptest` 与 `plugintest` 测试，以及通过 CLI 和 `sdk/debug` 联调发布。
 
 ## 接收平台的回调
 
@@ -13,10 +13,12 @@ description: 注册平台 Webhook、WebUI 账号配置页、编写测试、实�
 package component
 
 import (
+	"context"
 	"crypto/subtle"
 	"net/http"
 
 	"github.com/AlonaBot/AlonaBot/sdk/adapter"
+	"github.com/AlonaBot/AlonaBot/sdk/permission/request"
 	"github.com/AlonaBot/AlonaBot/sdk/web"
 )
 
@@ -29,55 +31,60 @@ var _ adapter.HTTPRegistrar = (*demoAdapter)(nil)
 
 func (a *demoAdapter) RegisterHTTP(routes web.Registrar) {
 	routes.HTTP(http.MethodPost, "/webhook").
-		Auth(web.AuthPlatformToken).
+		Permission(request.Check(a.verifyWebhook)).
 		Handle(http.HandlerFunc(a.handleWebhook))
 }
 
-func (a *demoAdapter) handleWebhook(w http.ResponseWriter, r *http.Request) {
+func (a *demoAdapter) verifyWebhook(_ context.Context, r request.Head) (request.Decision, error) {
 	token := r.Header.Get("X-Demo-Token")
-	if subtle.ConstantTimeCompare([]byte(token), []byte(a.webhookSecret)) != 1 {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
-		return
-	}
+	return request.Decision{
+		Allowed: subtle.ConstantTimeCompare([]byte(token), []byte(a.webhookSecret)) == 1,
+		Status:  http.StatusUnauthorized,
+	}, nil
+}
+
+func (a *demoAdapter) handleWebhook(w http.ResponseWriter, _ *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 ```
 
 路由对外地址为 `<base_url>/plugins/<组件ID>/webhook`。
 
-| `Auth` 模式 | 说明 |
+| `Permission` 条件 | 允许的请求 |
 | --- | --- |
-| 省略或 `web.AuthCoreSession` | 要求有效的 Core 管理会话（默认值） |
-| `web.AuthPlatformToken` | 公开给平台回调，由 Adapter 自行校验平台令牌或签名 |
-| `web.AuthStatic` | 公开的 `GET` / `HEAD` 静态资源 |
+| 省略或 `request.OwnPage` | 本 Adapter 的 WebUI 页面（缺省） |
+| `request.WebUI` | 任何已登录的管理会话 |
+| `request.Check(fn)` | 由 `fn` 校验请求头、方法、路径、查询参数和远端地址，拒绝的请求不会进入 Handler |
+| `request.Anyone` | 任何人。平台签名覆盖正文时用它公开路由，并在 Handler 中验签 |
 
-## 账号配置页面
+`request.Check` 能读取平台发来的 `Authorization`，读不到请求正文。返回错误时请求以 `500` 结束。用 `adapter.NewBot` 独立运行时没有管理会话，`request.OwnPage` 和 `request.WebUI` 都不会通过。
 
-扫码登录、授权跳转或 token 校验可做成 Adapter 自己的账号配置页，WebUI 在添加或编辑账号时打开。在同一个 `RegisterHTTP` 中登记页面与后端轮询路由：
+## 扫码登录与授权页面
+
+扫码登录或授权跳转做成 Adapter 的扩展页面。页面在 `plugin.yaml` 中声明，规则与[插件页面](../advanced/http.md#插件页面与页面套件)相同：
+
+```yaml title="plugin.yaml"
+id: alonabot-adapter-demo
+role: adapter
+pages:
+  dir: web
+  items:
+    - {id: login, title: Connect account}
+```
+
+页面用到的接口在 `RegisterHTTP` 中登记，保持缺省权限即可只供本 Adapter 的页面调用：
 
 ```go
 package component
 
 import (
-	_ "embed"
 	"encoding/json"
 	"net/http"
 
 	"github.com/AlonaBot/AlonaBot/sdk/web"
 )
 
-//go:embed account.html
-var accountPageHTML []byte
-
 func (a *demoAdapter) registerAccountRoutes(routes web.Registrar) {
-	routes.HTTP(http.MethodGet, "/account/").
-		PageTitle("Connect account").
-		PagePurpose(web.PageInstanceConfig).
-		Handle(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			_, _ = w.Write(accountPageHTML)
-		}))
-
 	routes.HTTP(http.MethodPost, "/account/qr").Handle(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]string{
@@ -90,95 +97,67 @@ func (a *demoAdapter) registerAccountRoutes(routes web.Registrar) {
 		_ = r.URL.Query().Get("task_id")
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{
-			"done":  true,
-			"patch": map[string]any{"account_id": "bot-1001", "name": "Demo Bot"},
+			"done":       true,
+			"account_id": "bot-1001",
 		})
 	}))
 }
 ```
 
-WebUI 自动向沙箱页面注入公共样式与 `window.AlonaBot` 脚本（含 `getConfigContext`、`request`、`renderQRCode`、`completeConfig`）。完整的扫码登录页面示例：
+页面通过 `AlonaBot.request` 创建登录任务并查询状态，用 `AlonaBot.renderQRCode` 显示二维码：
 
-```html title="account.html"
+```html title="web/index.html"
 <!doctype html>
 <html lang="en-US">
 <head>
   <meta charset="utf-8">
-  <title>Connect account</title>
 </head>
 <body>
-  <p id="mode"></p>
   <div id="login-code"></div>
-  <p id="status" role="status">Starting login...</p>
-  <button id="start" type="button">Generate QR code</button>
+  <p id="status" role="status">Click to generate a login QR code.</p>
+  <button class="ab-btn ab-btn-primary" id="start" type="button">Generate QR code</button>
 
   <script>
-    const modeEl = document.getElementById("mode");
     const codeEl = document.getElementById("login-code");
     const statusEl = document.getElementById("status");
     const startBtn = document.getElementById("start");
-    let pollTimer;
-
-    async function init() {
-      try {
-        const ctx = await AlonaBot.getConfigContext();
-        modeEl.textContent = ctx.mode === "edit"
-          ? `Editing instance: ${ctx.instance_id}`
-          : "Creating a new account";
-        statusEl.textContent = "Click to generate a login QR code.";
-      } catch (err) {
-        statusEl.textContent = `Context unavailable (${err.code || "ERROR"}): ${err.message}`;
-        startBtn.disabled = true;
-      }
-    }
 
     async function pollStatus(taskID) {
       const res = await AlonaBot.request("GET", `/account/status?task_id=${encodeURIComponent(taskID)}`);
       if (!res.ok) {
         statusEl.textContent = "Failed to check login status.";
+        startBtn.disabled = false;
         return;
       }
-      if (!res.data?.done) {
-        pollTimer = setTimeout(() => pollStatus(taskID), 2000);
+      if (!res.data.done) {
+        setTimeout(() => pollStatus(taskID), 2000);
         return;
       }
-      statusEl.textContent = "Authorized, applying configuration...";
-      await AlonaBot.completeConfig({ patch: res.data.patch });
-      statusEl.textContent = "Applied to form. Click Save in the dialog.";
+      codeEl.replaceChildren();
+      statusEl.textContent = `Authorized. Enter account ID ${res.data.account_id} in the account form.`;
+      startBtn.disabled = false;
     }
 
     startBtn.addEventListener("click", async () => {
-      clearTimeout(pollTimer);
       startBtn.disabled = true;
-      try {
-        const res = await AlonaBot.request("POST", "/account/qr");
-        if (!res.ok) {
-          statusEl.textContent = "Could not create login task.";
-          startBtn.disabled = false;
-          return;
-        }
-        AlonaBot.renderQRCode(codeEl, res.data.login_url, { size: 256 });
-        statusEl.textContent = "Scan the QR code with the platform app...";
-        pollTimer = setTimeout(() => pollStatus(res.data.task_id), 2000);
-      } catch (err) {
-        statusEl.textContent = err.message;
+      const res = await AlonaBot.request("POST", "/account/qr");
+      if (!res.ok) {
+        statusEl.textContent = "Could not create login task.";
         startBtn.disabled = false;
+        return;
       }
+      AlonaBot.renderQRCode(codeEl, res.data.login_url, { size: 256 });
+      statusEl.textContent = "Scan the QR code with the platform app...";
+      setTimeout(() => pollStatus(res.data.task_id), 2000);
     });
-
-    init();
   </script>
 </body>
 </html>
 ```
 
-| 规则 | 要求 |
-| --- | --- |
-| 路由约束 | 每个 Adapter 最多一个 `PageInstanceConfig` 页面；`PageTitle` 必填，`Auth` 保持零值（要求登录） |
-| `getConfigContext()` | 返回 `mode`（`create` 或 `edit`）、`instance_id`、当前表单 `config`（密钥脱敏）和 `schema`。`create` 模式的 `instance_id` 仅为草稿名，不要拿它存数据，登录任务用随机 ID |
-| `completeConfig({patch})` | 按 RFC 7396 合并进表单，仍由用户在对话框里保存；省略字段保留原值，`null` 删除字段。新增或替换密钥直接写明文，不要传 `$secret_set` 或 `$secret_ref`；每页只可提交一次 |
-| 作用域保护 | 不在账号配置对话框内时，`getConfigContext` 与 `completeConfig` 均以 `FAILED_PRECONDITION` 拒绝 |
-| 刷新凭据与轮询 | 运行中会刷新的凭据按账号 ID 存于 Adapter 自身存储，配置只保留账号标识；登录状态轮询间隔建议约 2 秒 |
+- 登录任务用随机 ID，轮询间隔约 2 秒。
+- 登录得到的凭据按账号 ID 保存在 Adapter 自己的存储中，运行中刷新后直接更新存储。
+- 账号配置只保留账号标识。页面不能改写账号表单，由用户在 WebUI 的账号对话框中填写并保存。
 
 ## 测试
 

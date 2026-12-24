@@ -12,12 +12,12 @@ description: 用子插件把代码按功能分到多个包里。
 | 路径 | 用途 |
 | --- | --- |
 | `plugin.go` | 创建插件，注册子插件 |
-| `items/items.go` | 待办的增删查 |
-| `remind/remind.go` | 提醒 |
+| `internal/items/items.go` | 待办的增删查 |
+| `internal/remind/remind.go` | 提醒 |
 
 每个子包导出一个 `Register` 函数：
 
-```go title="items/items.go"
+```go title="internal/items/items.go"
 package items
 
 import "github.com/AlonaBot/AlonaBot/sdk"
@@ -42,8 +42,8 @@ func list(c *sdk.CommandContext) error             { return c.Reply("Nothing to 
 package plugin
 
 import (
-	"example.com/alonabot-plugin-todo/items"
-	"example.com/alonabot-plugin-todo/remind"
+	"example.com/alonabot-plugin-todo/internal/items"
+	"example.com/alonabot-plugin-todo/internal/remind"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
 )
@@ -57,6 +57,49 @@ func New() *sdk.Plugin {
 ```
 
 `p.Sub("items")` 返回一个子插件，上面能用的注册方法和 `p` 一样：`Command`、`Group`、`OnMessage`、`Every` 等。
+
+## 共用数据库代码
+
+一个插件只有一个受管数据库，迁移登记在 `sdk.NewPlugin()` 返回的插件上，不能登记在子插件上。把迁移和读写函数集中到 `internal/store`，各功能调用它的函数：
+
+```go title="internal/store/items.go"
+package store
+
+import (
+	"context"
+	"database/sql"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/sqlitedb"
+)
+
+func RegisterMigrations(p *sdk.Plugin) {
+	sqlitedb.Migrations(p, []sqlitedb.Migration{{
+		ID: 1,
+		Up: func(ctx context.Context, tx *sql.Tx) error {
+			_, err := tx.ExecContext(ctx, `CREATE TABLE todos (
+				id    INTEGER PRIMARY KEY,
+				owner TEXT NOT NULL,
+				body  TEXT NOT NULL
+			)`)
+			return err
+		},
+	}})
+}
+
+func AddItem(ctx context.Context, owner, body string) error {
+	db, err := sqlitedb.Open(ctx)
+	if err != nil {
+		return err
+	}
+	_, err = db.ExecContext(ctx, "INSERT INTO todos (owner, body) VALUES (?, ?)", owner, body)
+	return err
+}
+```
+
+在 `New` 里注册子插件之前调用 `store.RegisterMigrations(p)`。`items` 的 `add` 改为调用 `store.AddItem(c, c.User(), args.Text)`。
+
+`store` 只负责读写，“清单已满”之类的规则留在 `items`。提醒功能需要待办时，调用 `items` 导出的函数，规则就只有一份。
 
 ## 子插件的配置
 
@@ -79,7 +122,7 @@ func New() *sdk.Plugin {
 }
 ```
 
-```go title="items/items.go"
+```go title="internal/items/items.go"
 func Register(s *sdk.SubPlugin) {
 	s.Command("limit").Handle(func(c *sdk.CommandContext) error {
 		return c.Reply(fmt.Sprint(s.Config().Int("limit")))

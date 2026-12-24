@@ -77,7 +77,7 @@ func registerParamCommands(todo *sdk.CommandGroup) {
 			return c.Reply(fmt.Sprintf("Item %d done.", number))
 		})
 
-	todo.Command("assign").Description("Assign a task with an optional photo").
+	todo.Command("assign").Description("Assign a task with an attached photo").
 		Handle(func(c *sdk.CommandContext, target sdk.UserID, photo *message.ImageSegment) error {
 			return c.Reply(fmt.Sprintf("Assigned to %s (caption: %s)", target, photo.Caption))
 		})
@@ -180,16 +180,16 @@ p.Command("ping").Description("Check the bot").Menu().Handle(func(c *sdk.Command
 
 Core 根据账号配置同步菜单，菜单说明跟随语言文件翻译。
 
-菜单只收录标了 `.Menu()` 的单个词的根命令，并按每个聊天的配置文件、插件开关、权限和 `/` 前缀筛选。命令名要符合 `^[a-z0-9_]{1,32}$`，说明 1～256 个字符。
+菜单只收录标了 `.Menu()` 的单个词的根命令，并按每个聊天的配置文件、插件开关、权限和 `/` 前缀筛选。命令名要符合 `^[a-z0-9_]{1,32}$`，说明不能为空，过长时由 Adapter 按平台限制处理。
 
 ### 自己管理菜单
 
-官方 Adapter 中，Telegram 支持按聊天设置菜单。将 Telegram 账号的 `auto_sync_commands` 设为 `false`，插件收到该聊天的 `event.CommandMenuReady` 后，用 `sdk/command` 写入整份菜单：
+官方 Adapter 中，Telegram 支持按聊天设置菜单。将 Telegram 账号的 `auto_sync_commands` 设为 `false`，插件收到该聊天的 `event.CommandMenuReady` 后，用 `sdk/command/menu` 写入整份菜单：
 
 ```go
 import (
 	"github.com/AlonaBot/AlonaBot/sdk"
-	"github.com/AlonaBot/AlonaBot/sdk/command"
+	"github.com/AlonaBot/AlonaBot/sdk/command/menu"
 	"github.com/AlonaBot/AlonaBot/sdk/event"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
 )
@@ -199,23 +199,23 @@ func registerCustomMenu(p *sdk.Plugin) {
 		if ready.ChatID == "" {
 			return nil
 		}
-		return command.SetMenu(c, ready.AdapterInstanceID, command.Menu{
-			Scope:    command.Scope{Type: command.MenuChat, ChatID: ready.ChatID},
-			Commands: []command.Item{{Name: "hello", Description: "Say hello"}},
+		return menu.Set(c, ready.AdapterInstanceID, menu.Spec{
+			Scope:    menu.Scope{Type: menu.Chat, ChatID: ready.ChatID},
+			Commands: []menu.Item{{Name: "hello", Description: "Say hello"}},
 		})
 	})
 }
 ```
 
-`ready.ChatID` 为空表示账号整体就绪。为聊天写菜单时，直接将非空的 `ready.ChatID` 传给 `Scope.ChatID`。它是带类型的聊天 ID，例如 `group:-100123456`，同一聊天的各话题共用菜单。范围除了 `command.MenuChat`，还有 `command.MenuAdministrators` 和带 `UserID` 的 `command.MenuMember`。每份菜单最多 100 条，不同语言按 `LanguageCode` 分别设置，空串是缺省语言。
+`ready.ChatID` 为空表示账号整体就绪。为聊天写菜单时，直接将非空的 `ready.ChatID` 传给 `Scope.ChatID`。它是带类型的聊天 ID，例如 `group:-100123456`，同一聊天的各话题共用菜单。范围除了 `menu.Chat`，还有 `menu.Administrators` 和带 `UserID` 的 `menu.Member`。每份菜单最多 100 条，不同语言按 `LanguageCode` 分别设置，空串是缺省语言。
 
 | 函数 | 作用 |
 | --- | --- |
-| `command.SetMenu` | 写入一个位置的整份菜单 |
-| `command.GetMenu` | 读取平台上的当前菜单 |
-| `command.DeleteMenu` | 删除一个位置的菜单 |
-| `command.MenuStatus` | 查看模式、是否就绪和最近一次错误 |
-| `command.SyncMenu` | 重新同步；平台菜单被外部改乱或切换失败后用它修复 |
+| `menu.Set` | 写入一个位置的整份菜单 |
+| `menu.Get` | 读取平台上的当前菜单 |
+| `menu.Delete` | 删除一个位置的菜单 |
+| `menu.Status` | 查看模式、是否就绪和最近一次错误 |
+| `menu.Sync` | 重新同步；平台菜单被外部改乱或切换失败后用它修复 |
 
 查询、删除、检查状态与重新同步菜单的完整用法：
 
@@ -226,24 +226,24 @@ import (
 	"fmt"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
-	"github.com/AlonaBot/AlonaBot/sdk/command"
+	"github.com/AlonaBot/AlonaBot/sdk/command/menu"
 )
 
 func inspectAndResetMenu(c *sdk.CommandContext, instanceID, chatID string) error {
-	scope := command.Scope{Type: command.MenuChat, ChatID: chatID}
+	scope := menu.Scope{Type: menu.Chat, ChatID: chatID}
 
-	items, err := command.GetMenu(c, instanceID, scope, "")
+	items, err := menu.Get(c, instanceID, scope, "")
 	if err != nil {
 		return err
 	}
-	status, err := command.MenuStatus(c, instanceID)
+	status, err := menu.Status(c, instanceID)
 	if err != nil {
 		return err
 	}
-	if err := command.DeleteMenu(c, instanceID, scope, ""); err != nil {
+	if err := menu.Delete(c, instanceID, scope, ""); err != nil {
 		return err
 	}
-	if err := command.SyncMenu(c, instanceID); err != nil {
+	if err := menu.Sync(c, instanceID); err != nil {
 		return err
 	}
 	return c.Reply(fmt.Sprintf("had %d items, ready=%v", len(items), status.Ready))

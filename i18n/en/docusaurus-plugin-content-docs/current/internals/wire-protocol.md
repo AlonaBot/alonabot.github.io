@@ -77,7 +77,7 @@ Go SDK packages talk to Core through built-in `core.*` services over the Wire Se
 | --- | --- | --- |
 | Messaging | Send, edit, recall, format description, reply config | `c.Reply`, `c.Send`, `c.Stream`, `sdk/send`, `sdk/message` |
 | Media & render | Media upload/download, Grants, render service settings | `sdk/media`, `sdk/render` |
-| Archive & history | Archive queries, platform pulls, conversation storage | `sdk/history`, `sdk/conversation` |
+| Conversation history | List, append, and clear private conversations for a plugin | `sdk/conversation` |
 | Services, pubsub & tools | Unary/streaming RPC, discovery, PubSub, tool list/invoke/policy/confirm | `sdk/rpc`, `sdk/pubsub`, `sdk/tool` |
 | Continuations & jobs | Request continuation, `Wait`, dynamic scheduled tasks | `c.Continue`, `c.Wait`, `sdk/task` |
 | Packages & config | List/install packages, config snapshots and Profiles | `sdk/packages`, `sdk/config` |

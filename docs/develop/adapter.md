@@ -12,13 +12,13 @@ Adapter 负责和一个聊天平台通信：把平台上的消息转成统一格
 
 ## 创建工程
 
-使用 Go 1.27.1 或更高版本。CLI、Adapter 和测试插件使用同一套组件协议 3 版本（下方以 `v0.6.0` 为例；如跟踪未打标签的提交，替换为对应的提交哈希）。在已有 Go module 之外创建工程：
+使用 Go 1.27.1 或更高版本。CLI、Adapter 和测试插件使用同一套组件协议 3 版本（下方以 `v0.7.0` 为例；如跟踪未打标签的提交，替换为对应的提交哈希）。在已有 Go module 之外创建工程：
 
 ```sh
-go install github.com/AlonaBot/AlonaBot/cmd/alonabot@v0.6.0
+go install github.com/AlonaBot/AlonaBot/cmd/alonabot@v0.7.0
 alonabot init alonabot-adapter-demo --role adapter --adapter-id demo
 cd alonabot-adapter-demo
-go get github.com/AlonaBot/AlonaBot@v0.6.0
+go get github.com/AlonaBot/AlonaBot@v0.7.0
 go mod tidy
 ```
 
@@ -172,14 +172,14 @@ Adapter 需要至少一个实例才会启动。在 `data/core_config.json` 中�
 
 ```sh
 alonabot init ../alonabot-plugin-hello
-go -C ../alonabot-plugin-hello get github.com/AlonaBot/AlonaBot@v0.6.0
+go -C ../alonabot-plugin-hello get github.com/AlonaBot/AlonaBot@v0.7.0
 go -C ../alonabot-plugin-hello mod tidy
 alonabot run . ../alonabot-plugin-hello
 ```
 
 每 10 秒日志出现一次 `private alice ← Hello AlonaBot`。调用链为：Adapter 交付 `/hello` → Core 路由到插件 → 插件回复 → Core 调用实例的 `SendText`。
 
-连接 Core 的独立适配器进程可调用 `adapter.Run(demo.New())` 或 `adapter.New(Demo, Start).Run()`。宿主内直连 Bot 与同进程 Core 见[嵌入与独立运行](../tutorial/embedded.md)。
+连接 Core 的独立适配器进程可调用 `adapter.Run(demo.New())` 或 `adapter.Run(adapter.New(Demo, Start))`。宿主内直连 Bot 与同进程 Core 见[嵌入与独立运行](../tutorial/embedded.md)。
 
 ## 从第三方源码调试
 
@@ -344,7 +344,7 @@ func handleTokenRevoked(ctx context.Context, core adapter.Core) error {
 
 | 文档 | 内容 |
 | --- | --- |
-| [消息发送、格式声明与命令菜单](./adapter-messaging.md) | `ChainSender`、`SendPlanner`、媒体读取、格式策略、预检、历史补拉与命令菜单 |
+| [消息发送、格式声明与命令菜单](./adapter-messaging.md) | `ChainSender`、`SendPlanner`、媒体读取、格式策略、预检与命令菜单 |
 | [平台权限、事件、片段与动作](./adapter-extensions.md) | 平台权限、扩展事件、自定义消息片段编解码、动作声明与发现 |
-| [回调、账号页面、测试与发布](./adapter-http.md) | Webhook 路由、WebUI 账号配置页、单元测试、`sdk/debug` 联调与发布 |
+| [回调、登录页面、测试与发布](./adapter-http.md) | Webhook 路由、扫码登录页面、单元测试、`sdk/debug` 联调与发布 |
 | [插件规范](./rules.md) | 内存、日志、命名与发布前检查要求 |
