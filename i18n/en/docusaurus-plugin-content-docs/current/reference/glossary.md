@@ -1,6 +1,6 @@
 ---
 title: Glossary
-description: Canonical domain terminology used across AlonaBot v0.6.0 documentation, aligned with the Core glossary.
+description: Canonical domain terminology used across AlonaBot v0.7.0 documentation, aligned with the Core glossary.
 ---
 
 This page defines AlonaBot's canonical domain terms and disambiguates commonly confused pairs such as **Wire Session** vs **Conversation (SID)** and **Generation** vs **Config Revision**.
@@ -26,7 +26,7 @@ This page defines AlonaBot's canonical domain terms and disambiguates commonly c
 | Term | Meaning |
 | --- | --- |
 | **Wire Session** | One authenticated Component Protocol 3.0 connection between a component process and Core, created per process run. **Distinct from chat conversation SID** |
-| **Conversation (SID)** | A chat location (DM, group, or topic) formatted `instance:type:chatID[#topic]`. In the Go SDK, `c.Session()` and `TurnRequest.Session` refer to this chat SID |
+| **Conversation (SID)** | A chat location (DM, group, or topic) formatted `instance:type:chatID[#topic]`. In the Go SDK, `c.Session()` and `turn.Request.Session` refer to this chat SID |
 | **Actor / Target** | Core-rebuilt trusted event actor identity and message destination |
 | **Bot admin** | A chat user listed in Core's `admins` setting, authorized for admin-only commands and shared group controls |
 | **Admin token** | Credential for WebUI login and the Admin API, separate from chat-level bot admins |
@@ -71,7 +71,7 @@ This page defines AlonaBot's canonical domain terms and disambiguates commonly c
 | **Subplugin** | Modular unit splitting one plugin's code by feature |
 | **Tool / Always-visible tool** | Capability callable by AI; `Visible` chooses immediate full schema display vs on-demand loading via tool search |
 | **Tool Operation Key** | Persistent policy identity (`componentID/fullOpName`, e.g. `mcp/files/write`) stable across display-name changes |
-| **Turn / Turn Handle** | One queued, executed, and automatically delivered Agent conversation cycle (`run_id`); `agent.Turn` supports status, events, result, cancel, `FollowUp`, and `Steer` |
+| **Turn / Turn Handle** | One queued, executed, and automatically delivered Agent conversation cycle (`run_id`); `turn.Handle` supports status, events, result, cancel, `FollowUp`, and `Steer` |
 | **Trace / Span** | Root invocation (`trace_id`) and derived execution/wait steps (`span_id`), automatically linked with `slog` records |
 | **Execution Record** | Structured Agent run context, tool steps, responses, and model token usage stored in `trace.sqlite` under tiered retention |
 | **Capture Gap** | Explicit marker indicating missing or unrecoverable trace/log spans due to rotation or load shedding |

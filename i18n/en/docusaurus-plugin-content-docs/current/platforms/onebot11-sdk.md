@@ -7,10 +7,10 @@ For account setup, see [OneBot 11](onebot11.md). Platform packages live in `gith
 
 ## Platform packages
 
-Use the adapter and Core releases built for component protocol 3 (`v0.6.0` below; replace `v0.6.0` with matching commit hashes when tracking an untagged revision):
+Use the adapter and Core releases built for component protocol 3 (`v0.7.0` below; replace `v0.7.0` with matching commit hashes when tracking an untagged revision):
 
 ```sh
-go get github.com/AlonaBot/alonabot-adapter-onebot11@v0.6.0 github.com/AlonaBot/AlonaBot@v0.6.0
+go get github.com/AlonaBot/alonabot-adapter-onebot11@v0.7.0 github.com/AlonaBot/AlonaBot@v0.7.0
 ```
 
 | Package | Purpose |
@@ -32,7 +32,7 @@ import (
 )
 
 func registerOneBotCommands(p *sdk.Plugin) {
-	p.Command("owner").Permission(permission.PermissionName(perm.GroupOwner)).
+	p.Command("owner").Permission(permission.Named(perm.GroupOwner)).
 		Handle(func(c *sdk.CommandContext) error {
 			return c.Reply("You own this group.")
 		})

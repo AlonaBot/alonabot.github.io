@@ -1,6 +1,6 @@
 ---
 title: 术语表
-description: AlonaBot v0.6.0 文档中使用的核心领域术语，与主仓库术语表保持一致。
+description: AlonaBot v0.7.0 文档中使用的核心领域术语，与主仓库术语表保持一致。
 ---
 
 本页定义 AlonaBot 的规范领域术语，用于区分易混淆概念（例如 **Wire Session** 与 **聊天会话 SID**、**代次** 与 **配置修订号**）。
@@ -71,7 +71,7 @@ description: AlonaBot v0.6.0 文档中使用的核心领域术语，与主仓库
 | **子插件** | 将单个插件按功能拆分模块化的组织方式 |
 | **工具（Tool） / 工具常驻可见** | 供 AI 调用的能力；`Visible` 决定开启工具搜索时模型立即看到完整定义还是按需加载 |
 | **操作策略键（Tool Operation Key）** | `组件ID/完整操作名` 构成的持久策略身份（如 `mcp/files/write`），不随展示名变化 |
-| **对话轮次（Turn） / 轮次句柄** | Agent 在目标会话 SID 内排队、执行并自动交付的一次对话（由 `run_id` 标识）；`agent.Turn` 句柄支持查询、订阅、取消、`FollowUp` 与 `Steer` |
+| **对话轮次（Turn） / 轮次句柄** | Agent 在目标会话 SID 内排队、执行并自动交付的一次对话（由 `run_id` 标识）；`turn.Handle` 支持查询、订阅、取消、`FollowUp` 与 `Steer` |
 | **Trace / Span** | 根调用（`trace_id`）及其派生执行或等待步骤（`span_id`），与 `slog` 日志自动关联 |
 | **执行记录（Execution Record）** | Agent 单次运行的上下文、工具步骤、响应与模型用量记录，保存在 `trace.sqlite` 并按分级保留天数清理 |
 | **采集缺口（Capture Gap）** | 因轮转或过载导致追踪数据缺失或无法恢复的显式标记区间 |

@@ -69,12 +69,12 @@ import (
 
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/component"
-	"github.com/AlonaBot/AlonaBot/sdk/rpc"
+	"github.com/AlonaBot/AlonaBot/sdk/permission/caller"
 )
 
 func New() *sdk.Plugin {
 	p := sdk.NewPlugin(component.Metadata{ID: "alonabot-plugin-weather"})
-	p.RPC(api.Query).Access(rpc.AccessPublic).
+	p.RPC(api.Query).Permission(caller.Any).
 		Handle(func(c *sdk.RPCContext, in api.QueryIn) (api.QueryOut, error) {
 			return api.QueryOut{Summary: "Sunny in " + in.City}, nil
 		})
@@ -119,13 +119,15 @@ func New() *sdk.Plugin {
 
 ### 访问控制与调用方身份
 
-| `Access(...)` | 允许调用方 |
+| `Permission(...)` | 允许调用方 |
 | --- | --- |
-| `rpc.AccessPrivate` | 仅 Core 与本插件（缺省） |
-| `rpc.AccessAllowlist, "插件ID", ...` | 本插件及名单内的插件 |
-| `rpc.AccessPublic` | 所有已激活插件 |
+| `caller.Self` | 仅 Core 与本插件（缺省） |
+| `caller.ID("插件ID")` | 本插件与指定插件，`@agent` 表示当前 Agent |
+| `caller.Any` | 所有已激活插件 |
 
-提供方 Handler 继承原消息的 `c.User()`、`c.Session()` 和 `c.ChatType()`（无入站事件时为 `message.ChatUnspecified`），可用 `.Permission(...)` 限制触发用户权限，用 `c.Caller()` 读取直接调用方插件 ID：
+用 `Or` 增加调用方，用 `And` 限制触发消息的用户。`Or` 的每个分支都要含调用方条件。
+
+提供方 Handler 继承原消息的 `c.User()`、`c.Session()` 和 `c.ChatType()`（无入站事件时为 `message.ChatUnspecified`），用 `c.Caller()` 读取直接调用方插件 ID：
 
 ```go title="access.go"
 package plugin
@@ -135,6 +137,7 @@ import (
 
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/permission"
+	"github.com/AlonaBot/AlonaBot/sdk/permission/caller"
 	"github.com/AlonaBot/AlonaBot/sdk/rpc"
 )
 
@@ -150,8 +153,7 @@ var ResetCache = rpc.JSON[ResetIn, ResetOut]("/reset_cache")
 
 func registerAdminRPC(p *sdk.Plugin) {
 	p.RPC(ResetCache).
-		Access(rpc.AccessAllowlist, "alonabot-plugin-ops", "alonabot-plugin-dashboard").
-		Permission(permission.Admin).
+		Permission(caller.ID("alonabot-plugin-ops").Or(caller.ID("alonabot-plugin-dashboard")).And(permission.Admin)).
 		Handle(func(c *sdk.RPCContext, in ResetIn) (ResetOut, error) {
 			slog.Info("cache reset requested", "caller", c.Caller(), "user", c.User(), "scope", in.Scope)
 			return ResetOut{Cleared: 12}, nil
@@ -168,6 +170,7 @@ package plugin
 
 import (
 	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/permission/caller"
 	"github.com/AlonaBot/AlonaBot/sdk/rpc"
 )
 
@@ -182,7 +185,7 @@ type ReportTicket struct {
 var GenerateReport = rpc.JSON[ReportRequest, ReportTicket]("/generate_report")
 
 func registerAsyncReport(p *sdk.Plugin) {
-	p.RPC(GenerateReport).Access(rpc.AccessPublic).
+	p.RPC(GenerateReport).Permission(caller.Any).
 		Handle(func(c *sdk.RPCContext, in ReportRequest) (ReportTicket, error) {
 			if err := c.Continue(func(next *sdk.ContinuationContext) error {
 				return next.Reply("Report ready: " + in.Topic)
@@ -209,6 +212,7 @@ import (
 	"log/slog"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/permission/caller"
 	"github.com/AlonaBot/AlonaBot/sdk/rpc"
 )
 
@@ -227,7 +231,7 @@ type ExportResult struct {
 var ExportStream = rpc.StreamJSON[ExportRequest, ExportProgress, ExportResult]("alonabot-plugin-reports/export")
 
 func registerExportProvider(p *sdk.Plugin) {
-	p.RPCStream(ExportStream).Access(rpc.AccessPublic).
+	p.RPCStream(ExportStream).Permission(caller.Any).
 		Handle(func(c *sdk.RPCContext, req ExportRequest, emit func(ExportProgress) error) (ExportResult, error) {
 			if err := emit(ExportProgress{Stage: "collecting"}); err != nil {
 				return ExportResult{}, err

@@ -10,10 +10,10 @@ export const STEPS: StageStep[] = [
     durationInFrames: 85,
     title: { zh: "发起对话轮次（Turn）并登记实时任务", en: "Start a conversation Turn and register a live task" },
     detail: {
-      zh: "用户消息或插件调用 agent.RunTurn 在目标会话排队执行，分配稳定的 run_id 并继承当前调用的 trace_id。WebUI 实时任务面板立即观测到该运行态任务，支持管理员随时取消。",
-      en: "A user message or plugin agent.RunTurn queues a conversation turn with a stable run_id under the current trace_id. WebUI's live task view tracks it immediately and allows cancellation.",
+      zh: "用户消息或插件调用 turn.Run 在目标会话排队执行，分配稳定的 run_id 并继承当前调用的 trace_id。WebUI 实时任务面板立即观测到该运行态任务，支持管理员随时取消。",
+      en: "A user message or plugin turn.Run queues a conversation turn with a stable run_id under the current trace_id. WebUI's live task view tracks it immediately and allows cancellation.",
     },
-    owner: "RunTurn · trace_id · run_id",
+    owner: "turn.Run · trace_id · run_id",
   },
   {
     id: "policy-check",

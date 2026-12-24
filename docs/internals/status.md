@@ -32,10 +32,9 @@ description: 按插件开发、AI 扩展、Adapter、运维部署与核心原理
 | 功能 | 文档 |
 | --- | --- |
 | 为 Agent 注册可执行工具与确认策略 | [定义 AI 工具](../advanced/tools.md) |
-| 在插件中直接调用模型与向量嵌入 | [调用大模型](../advanced/llm.md) |
-| 拦截模型请求、工具调用与 Agent 轮次 | [AI 与工具 Hook](../advanced/agent-hooks.md) |
+| 在插件中直接调用模型、向量化、重排、语音与判断 | [调用大模型](../advanced/llm.md) |
+| 拦截模型请求、上下文压缩与 Agent 轮次 | [AI 与工具 Hook](../advanced/agent-hooks.md) |
 | 编写自定义 Agent、工具循环与上下文 | [Agent SDK](../advanced/agent-sdk.md) |
-| Agent 长期目标与计划跟踪 | [Agent 目标管理](../advanced/agent-goals.md) |
 
 ## Adapter 与平台接入
 
@@ -43,7 +42,7 @@ description: 按插件开发、AI 扩展、Adapter、运维部署与核心原理
 | --- | --- |
 | Adapter 框架、实例生命周期与事件上报 | [Adapter 框架与实例](../develop/adapter.md) |
 | 消息收发、编辑撤回、流式与媒体 | [消息、流式与媒体](../develop/adapter-messaging.md) |
-| 扩展动作、群管理、Webhook 与配置页 | [扩展动作、群管与配置页](../develop/adapter-extensions.md)、[HTTP、Webhook 与健康检查](../develop/adapter-http.md) |
+| 扩展动作、群管理、Webhook 与登录页面 | [扩展动作与群管理](../develop/adapter-extensions.md)、[回调、登录页面与测试](../develop/adapter-http.md) |
 | 内置平台专属 SDK | [OneBot 11 SDK](../platforms/onebot11-sdk.md)、[Telegram SDK](../platforms/telegram-sdk.md) |
 
 ## 部署、运维与参考

@@ -14,7 +14,7 @@ import TabItem from "@theme/TabItem";
 
 准备 [CLI](../quick-start.md) 与 Go 1.27.1，编译并运行插件。
 
-继续在待办插件工程目录操作，沿用该工程的 `./data`。在同级目录准备与 Core `v0.6.0` 配套（支持组件协议 3）的 Telegram Adapter `v0.6.0` 源码，待办插件同样使用 SDK `v0.6.0`。
+继续在待办插件工程目录操作，沿用该工程的 `./data`。在同级目录准备与 Core `v0.7.0` 配套（支持组件协议 3）的 Telegram Adapter `v0.7.0` 源码，待办插件同样使用 SDK `v0.7.0`。
 
 ## 1. 申请机器人
 

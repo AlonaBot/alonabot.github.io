@@ -1,6 +1,6 @@
 # AlonaBot Documentation
 
-Canonical domain vocabulary for AlonaBot v0.6.0 documentation, diagrams, and interactive walkthroughs.
+Canonical domain vocabulary for AlonaBot v0.7.0 documentation, diagrams, and interactive walkthroughs.
 
 ## Language
 
@@ -115,7 +115,7 @@ One queued, executed, and automatically delivered Agent conversation cycle in a 
 _Avoid_: Prompt call, chat request
 
 **Turn Handle**:
-The SDK handle (`agent.Turn`) used to inspect status, stream events, wait for results, cancel, queue a `FollowUp` turn, or `Steer` an active turn.
+The SDK handle (`turn.Handle`) used to inspect status, stream events, wait for results, cancel, queue a `FollowUp` turn, or `Steer` an active turn.
 _Avoid_: Job handle
 
 **Tool Operation Key**:

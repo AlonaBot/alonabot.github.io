@@ -51,7 +51,7 @@ alonabot profile unset <ID> alonabot-plugin-todo limit
 
 ## 会话访问控制
 
-在 WebUI 的**配置文件 → 平台与消息**中选择会话访问模式（或通过管理 API `GET`/`PUT /api/v2/profiles/{id}/session-access` 读写）：
+在 WebUI 的**配置文件 → 平台与消息**中选择会话访问模式（或通过管理 API `GET`/`PUT /api/v3/profiles/{id}/session-access` 读写）：
 
 | 模式 | 行为 |
 | --- | --- |
@@ -84,7 +84,7 @@ alonabot profile unset <ID> alonabot-plugin-todo limit
 **开启后，所有已安装插件均可读取该 Profile 覆盖会话的归档记录。** 开启前请确认信任已安装插件，并核对该 Profile 分配到的实例与会话。
 :::
 
-使用管理 API `GET`/`PUT /api/v2/profiles/{id}/history` 查看或更新归档策略（`days` 省略或为 `0` 时保留 30 天，`per_session` 省略或为 `0` 时不限条数，两个上限取先达到者），详见[管理 API 参考](../reference/admin-api.md#消息归档策略)。插件查询归档的 SDK 用法见[消息归档与平台补拉](../advanced/history.md)。
+使用管理 API `GET`/`PUT /api/v3/profiles/{id}/history` 查看或更新归档策略（`days` 省略或为 `0` 时保留 30 天，`per_session` 省略或为 `0` 时不限条数，两个上限取先达到者），详见[管理 API 参考](../reference/admin-api.md#消息归档策略)。插件查询归档的 SDK 用法见[消息归档与平台补拉](../advanced/history.md)。
 
 ## 工具与操作策略
 

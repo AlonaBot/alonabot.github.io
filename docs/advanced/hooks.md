@@ -66,7 +66,7 @@ func New(notifySession string) *sdk.Plugin {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				if err := send.SendText(ctx, notifySession, "Still running."); err != nil {
+				if err := send.Text(ctx, notifySession, "Still running."); err != nil {
 					slog.Warn("send heartbeat failed", "error", err)
 				}
 			}
@@ -138,13 +138,13 @@ import (
 
 func registerSendHooks(p *sdk.Plugin) {
 	p.BeforeSend().Priority(10).
-		Handle(func(c *sdk.BeforeSendContext, to string, chain message.Chain) (message.Chain, error) {
+		Handle(func(c *sdk.SendContext, to string, chain message.Chain) (message.Chain, error) {
 			slog.Debug("outgoing message", "session", to, "segments", len(chain))
 			return nil, nil
 		})
 
 	p.AfterSend().
-		Handle(func(c *sdk.AfterSendContext, to string, res *message.SendResult, sendErr error) error {
+		Handle(func(c *sdk.SendContext, to string, res *message.SendResult, sendErr error) error {
 			if sendErr != nil {
 				slog.Warn("send failed", "to", to, "error", sendErr)
 			}
@@ -155,4 +155,4 @@ func registerSendHooks(p *sdk.Plugin) {
 
 只给本插件自己的回复添加后缀时，直接在回复 Handler 中拼接内容，不要使用全局 `BeforeSend`。
 
-AI 运行、模型请求、工具调用与上下文压缩阶段的 Hook 见 [AI Hook](agent-hooks.md)。
+AI 运行、模型请求与上下文压缩阶段的 Hook 见 [AI Hook](agent-hooks.md)。

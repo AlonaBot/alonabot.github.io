@@ -7,7 +7,7 @@ Plugins expose structured tools to [Agent](../usage/agent.md) and other plugins 
 
 ## Register an AI tool
 
-Each tool starts with `p.Tool(name)` and must end with exactly one `.Handle(...)` call. The input type must encode as a JSON object:
+Each tool starts with `p.Tool(name)`, must state who may call it with `.Permission(...)`, and must end with exactly one `.Handle(...)` call. The input type must encode as a JSON object:
 
 ```go title="register.go"
 package plugin
@@ -15,6 +15,7 @@ package plugin
 import (
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/permission"
+	"github.com/AlonaBot/AlonaBot/sdk/permission/caller"
 	"github.com/AlonaBot/AlonaBot/sdk/tool"
 )
 
@@ -39,17 +40,16 @@ func registerTools(p *sdk.Plugin) {
 	p.Tool("lookup").Description("Query the weather of a city").
 		Effect(tool.ReadOnly).
 		DefaultPolicy(tool.DefaultAllow).
-		Access(tool.AccessPublic).
+		Permission(caller.Any).
 		Handle(func(_ *sdk.ToolContext, in LookupIn) (LookupOut, error) {
 			return LookupOut{Summary: "Sunny in " + in.City}, nil
 		})
 
-	// Destructive tool: confirm by default, allowlist callers, check chat admin, allow reentry
+	// Destructive tool: confirm by default, limit callers, require a chat admin, allow reentry
 	p.Tool("delete_ticket").Description("Permanently delete a support ticket").
 		Effect(tool.Destructive).
 		DefaultPolicy(tool.DefaultConfirm).
-		Access(tool.AccessAllowlist, "@agent", "alonabot-plugin-support").
-		Permission(permission.ChatAdmin).
+		Permission(caller.ID("@agent").Or(caller.ID("alonabot-plugin-support")).And(permission.ChatAdmin)).
 		Reentrant().
 		Handle(func(_ *sdk.ToolContext, in DeleteTicketIn) (DeleteTicketOut, error) {
 			return DeleteTicketOut{Deleted: in.TicketID != ""}, nil
@@ -62,10 +62,24 @@ func registerTools(p *sdk.Plugin) {
 | `Description(text)` | Catalog description (1 to 1024 bytes) |
 | `Effect(e)` | Side-effect level: `tool.Unspecified` (default), `tool.ReadOnly`, `tool.Write`, `tool.Destructive` |
 | `DefaultPolicy(p)` | Policy without overrides: `tool.DefaultAllow` (default) or `tool.DefaultConfirm` (recommended for writes/deletes) |
-| `Access(level, ids...)` | Caller access: `tool.AccessPrivate` (default), `tool.AccessAllowlist` (at least one plugin ID), `tool.AccessPublic` |
-| `Permission(perm)` | Require the originating trusted actor to hold the permission |
+| `Permission(cond)` | **Required.** Which callers are allowed, optionally with a permission the originating user must hold (see below) |
 | `Reentrant()` | Permit controlled reentry subject to Core access and depth checks |
 | `Visible(...)` | Control whether the tool's full schema is shown up front (see below) |
+
+### Limit who can call a tool
+
+`.Permission(...)` takes a condition from `sdk/permission/caller`. The plugin fails to start without it:
+
+| Condition | Permitted callers |
+| --- | --- |
+| `caller.Any` | Every component |
+| `caller.ID("@agent")` | The current Agent |
+| `caller.ID("plugin-id")` | The named plugin |
+| `caller.Self` | Core and the owning plugin |
+
+- Add callers with `Or` and require user permissions with `And`: `caller.ID("@agent").And(permission.Admin)` means Agent calls the tool and the originating user is a bot administrator.
+- Every `Or` branch must include a caller condition; `caller.ID("@agent").Or(permission.Admin)` is rejected.
+- The owning plugin and Core always satisfy caller conditions. User permissions are still checked.
 
 ## Control tool visibility
 
@@ -75,7 +89,7 @@ When Agent tool search is enabled, tools that omit `.Visible(...)` are deferred 
 - `.Visible()` (no arguments): **Always-visible Tool** shown to the model immediately.
 - `.Visible(check)`: conditional check evaluated per `tool.List`; returning `false`, an error, a timeout, or a sleeping provider falls back to deferred loading.
 
-Use `sdk/visible` helpers (`Private()`, `Group()`, `Has(perm)`, `FromAdapterIDs(ids...)`, combined with `Any(...)` / `All(...)`) or write a custom read-only `sdk.VisibilityCheck` (do not call `tool.List` inside a check):
+Use `sdk/visible` helpers (`Private()`, `Group()`, `Has(perm)`, `FromAdapterIDs(ids...)`, and `Any(...)` to accept either) or write a read-only `sdk.Check` to require several conditions or read plugin state (do not call `tool.List` inside a check):
 
 ```go title="visibility.go"
 package plugin
@@ -83,6 +97,7 @@ package plugin
 import (
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/permission"
+	"github.com/AlonaBot/AlonaBot/sdk/permission/caller"
 	"github.com/AlonaBot/AlonaBot/sdk/visible"
 )
 
@@ -95,6 +110,7 @@ type WeatherIn struct {
 func registerVisibleTools(p *sdk.Plugin) {
 	// Always show the full definition up front
 	p.Tool("ping").Description("Check whether the service is reachable").
+		Permission(caller.Any).
 		Visible().
 		Handle(func(_ *sdk.ToolContext, _ EmptyIn) (string, error) {
 			return "pong", nil
@@ -102,6 +118,7 @@ func registerVisibleTools(p *sdk.Plugin) {
 
 	// Always visible in private chats or for bot admins; deferred elsewhere
 	p.Tool("weather").Description("Query the weather of a city").
+		Permission(caller.Any).
 		Visible(visible.Any(visible.Private(), visible.Has(permission.Admin))).
 		Handle(func(_ *sdk.ToolContext, in WeatherIn) (string, error) {
 			return "Sunny in " + in.City, nil
@@ -110,7 +127,8 @@ func registerVisibleTools(p *sdk.Plugin) {
 	// Custom visibility check backed by plugin state
 	cities := map[string]string{"telegram": "Tokyo"}
 	p.Tool("default_city").Description("Look up the default city for this adapter").
-		Visible(func(c *sdk.VisibilityContext) (bool, error) {
+		Permission(caller.Any).
+		Visible(func(c *sdk.CheckContext) (bool, error) {
 			return cities[c.AdapterID()] != "", nil
 		}).
 		Handle(func(c *sdk.ToolContext, _ EmptyIn) (string, error) {

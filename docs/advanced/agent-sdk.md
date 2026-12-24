@@ -3,17 +3,17 @@ title: Agent SDK
 description: 调用 Agent 工具循环、主动对话轮次与只读会话上下文。
 ---
 
-当单次生成（[`sdk/llm`](llm.md)）不足以满足需求时，`sdk/agent` 提供三类高阶接口；持久目标管理见 [Agent 持久目标](agent-goals.md)，执行阶段拦截见 [AI Hook](agent-hooks.md)。
+当单次生成（[`sdk/ai/llm`](llm.md)）不足以满足需求时，`sdk/agent` 及其子包 `turn` 提供三类高阶接口；执行阶段拦截见 [AI Hook](agent-hooks.md)。
 
 | 入口 | 用途 |
 | --- | --- |
 | `agent.Run` / `agent.RunStream` | 运行模型与工具循环，将结果返回给插件自行处理（不自动发往聊天） |
-| `agent.RunTurn` / `agent.GetTurn` | 在目标会话 SID 排队执行一轮 **Turn**，由 Agent 自动投递回复，支持实时事件、查询状态、取消、追问与引导 |
+| `turn.Run` / `turn.Get` | 在目标会话 SID 排队执行一轮 **Turn**，由 Agent 自动投递回复，支持实时事件、查询状态、取消、追问与引导 |
 | `agent.GetContext` | 只读读取会话的人格、Agent 对话历史、摘要、归档消息与模型信息 |
 
 ## 工具循环
 
-`agent.Run` 执行多步模型与工具调用并返回 `agent.RunResult`（`RunID`、`Text`、`Steps` 及各请求上报的 Token 合计）。`RunRequest.Tools` 为 `nil` 时开放调用方可访问的全部工具，指定 `Names` 限定为完整工具名列表，空切片 `&agent.ToolSelection{}` 禁用工具。
+`agent.Run` 执行多步模型与工具调用并返回 `agent.RunResult`（`RunID`、`Text`、`Steps` 及各请求上报的 Token 合计）。`RunRequest.Tools` 为 `nil` 时使用开放给 Agent 的工具，指定 `Names` 限定为完整工具名列表，空切片 `&agent.ToolSelection{}` 禁用工具。
 
 需要实时接收输出与工具进度时使用 `agent.RunStream(ctx, req, onEvent)`，事件按 `Kind` 分为 `agent.TextDelta`（`Text`）、`agent.ToolStarted`（`Call`）与 `agent.ToolFinished`（`Result`）；回调返回错误会取消调用，传入 `nil` 返回 `errcode.InvalidArgument`：
 
@@ -26,7 +26,7 @@ import (
 
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/agent"
-	"github.com/AlonaBot/AlonaBot/sdk/llm"
+	"github.com/AlonaBot/AlonaBot/sdk/ai/llm"
 )
 
 func lookupWeather(c *sdk.CommandContext, city string) error {
@@ -76,21 +76,21 @@ func streamAnalysis(c *sdk.CommandContext, prompt string) error {
 }
 ```
 
-## 主动对话轮次：RunTurn 与 Turn 句柄
+## 主动对话轮次：turn.Run 与句柄
 
-`agent.RunTurn` 在指定会话 SID 中排队执行一轮对话并自动向平台发送回复，返回仅保存 `run_id` 的 **Turn 句柄**（`agent.Turn`）。重载后可用保存的 `turn.ID()` 通过 `agent.GetTurn(ctx, id)` 重新连接（仅限原创建插件）。
+`turn.Run` 在指定会话 SID 中排队执行一轮对话并自动向平台发送回复，返回仅保存 `run_id` 的 **Turn 句柄**（`turn.Handle`）。重载后可用保存的 `handle.ID()` 通过 `turn.Get(ctx, id)` 重新连接（仅限原创建插件）。
 
-`TurnRequest` 包含 `Session`（聊天 Handler 中可留空，后台任务必填）、`Input`（`message.Chain`，自动授予媒体权限）、`Instruction`（单轮指令）与 `Metadata`（传给 `BeforeRun` Hook 的注解）。
+`turn.Request` 包含 `Session`（聊天 Handler 中可留空，后台任务必填）、`Input`（`message.Chain`，自动授予媒体权限）、`Instruction`（单轮指令）与 `Metadata`（传给 `BeforeRun` Hook 的注解）。
 
 | 方法 | 说明 |
 | --- | --- |
-| `turn.ID()` | 本地返回 `run_id`（不发 RPC） |
-| `turn.Status(ctx)` | 查询阶段：`TurnQueued`、`TurnRunning`、`TurnPendingDelivery`、`TurnCompleted`、`TurnSilent`、`TurnFailed`、`TurnCancelled`、`TurnInterrupted` |
-| `turn.Events(ctx, fn)` | 订阅实时 `agent.TurnEvent`（含 `RunEvent` 及 `TurnOutputReady`、`TurnSent`、`TurnEnded`），无历史回放 |
-| `turn.Result(ctx)` | 等待并返回 `agent.TurnResult`（将候选输出 `Run`/`Model` 与平台投递回执 `Deliveries` 分开记录） |
-| `turn.Cancel(ctx)` | 请求停止后续工作，保留已产生效果 |
-| `turn.Steer(ctx, chain)` | 向运行中的 Turn 注入补充输入，返回 `SteerAccepted`、`SteerConsumed` 或 `SteerRejected` |
-| `turn.FollowUp(ctx, chain)` | 在原会话中排队追加新一轮 Turn（工具回调内对同会话调用时，须先返回工具再等待新 Turn） |
+| `handle.ID()` | 本地返回 `run_id`（不发 RPC） |
+| `handle.Status(ctx)` | 查询阶段：`turn.Queued`、`turn.Running`、`turn.Completed`、`turn.Silent`、`turn.Failed`、`turn.Cancelled`、`turn.Interrupted` |
+| `handle.Events(ctx, fn)` | 订阅实时 `turn.Event`（含 `RunEvent` 及 `turn.OutputReady`、`turn.Sent`、`turn.Ended`），返回终态 `turn.Status`，无历史回放 |
+| `handle.Result(ctx)` | 等待并返回 `turn.Result`（将候选输出 `Run`/`Model` 与平台投递回执 `Deliveries` 分开记录）；从轮次结束起计保留期，期内可重复读取 |
+| `handle.Cancel(ctx)` | 请求停止后续工作，保留已产生效果，返回当前 `turn.Status` |
+| `handle.Steer(ctx, chain)` | 向运行中的 Turn 注入补充输入，返回 `turn.SteerAccepted` 或 `turn.SteerRejected` |
+| `handle.FollowUp(ctx, chain)` | 在原会话中排队追加新一轮 Turn（工具回调内对同会话调用时，须先返回工具再等待新 Turn） |
 
 ```go title="turn.go"
 package plugin
@@ -100,13 +100,13 @@ import (
 	"log/slog"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
-	"github.com/AlonaBot/AlonaBot/sdk/agent"
+	"github.com/AlonaBot/AlonaBot/sdk/agent/turn"
 	"github.com/AlonaBot/AlonaBot/sdk/kv"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
 )
 
 func runDailySummary(c *sdk.TaskContext, sessionSID string) error {
-	turn, err := agent.RunTurn(c, agent.TurnRequest{
+	handle, err := turn.Run(c, turn.Request{
 		Session:     sessionSID,
 		Input:       message.Chain{message.Text("Daily standup notes are ready.")},
 		Instruction: "Summarize today's highlights in three bullet points.",
@@ -115,30 +115,30 @@ func runDailySummary(c *sdk.TaskContext, sessionSID string) error {
 	if err != nil {
 		return err
 	}
-	if err := kv.Set(c, "turn/"+sessionSID, []byte(turn.ID())); err != nil {
+	if err := kv.Set(c, "turn/"+sessionSID, []byte(handle.ID())); err != nil {
 		return err
 	}
 
-	if err := turn.Events(c, func(e agent.TurnEvent) error {
+	status, err := handle.Events(c, func(e turn.Event) error {
 		switch e.Kind {
-		case agent.TurnOutputReady:
+		case turn.OutputReady:
 			slog.Info("turn output ready", "run_id", e.RunID, "len", len(e.Text))
-		case agent.TurnSent:
+		case turn.Sent:
 			if e.Delivery != nil {
 				slog.Info("turn delivery", "accepted_len", len(e.Delivery.Accepted), "unknown", e.Delivery.Unknown)
 			}
-		case agent.TurnEnded:
-			slog.Info("turn ended", "run_id", e.RunID, "status", e.Status)
 		}
 		return nil
-	}); err != nil {
+	})
+	if err != nil {
 		return err
 	}
+	slog.Info("turn ended", "run_id", handle.ID(), "status", status)
 
-	res, err := turn.Result(c)
+	res, err := handle.Result(c)
 	for _, d := range res.Deliveries {
 		if d.Unknown || d.Accepted != d.Text {
-			slog.Warn("partial or uncertain delivery", "run_id", turn.ID(), "unknown", d.Unknown)
+			slog.Warn("partial or uncertain delivery", "run_id", handle.ID(), "unknown", d.Unknown)
 		}
 	}
 	return err
@@ -149,23 +149,23 @@ func steerOrFollowUp(c *sdk.CommandContext, note string) error {
 	if err != nil || !ok {
 		return c.Reply("No active turn found for this chat.")
 	}
-	turn, err := agent.GetTurn(c, string(rawID))
+	handle, err := turn.Get(c, string(rawID))
 	if err != nil {
 		return err
 	}
-	status, err := turn.Status(c)
+	status, err := handle.Status(c)
 	if err != nil {
 		return err
 	}
-	slog.Debug("active turn status", "run_id", turn.ID(), "status", status)
+	slog.Debug("active turn status", "run_id", handle.ID(), "status", status)
 
 	input := message.Chain{message.Text(note)}
-	receipt, err := turn.Steer(c, input)
+	receipt, err := handle.Steer(c, input)
 	if err != nil {
 		return err
 	}
-	if receipt == agent.SteerRejected {
-		next, err := turn.FollowUp(c, input)
+	if receipt == turn.SteerRejected {
+		next, err := handle.FollowUp(c, input)
 		if err != nil {
 			return err
 		}
@@ -174,7 +174,7 @@ func steerOrFollowUp(c *sdk.CommandContext, note string) error {
 		}
 		return c.Reply(fmt.Sprintf("Queued follow-up turn %s.", next.ID()))
 	}
-	return c.Reply(fmt.Sprintf("Steered turn %s (%s).", turn.ID(), receipt))
+	return c.Reply(fmt.Sprintf("Steered turn %s (%s).", handle.ID(), receipt))
 }
 
 func cancelActiveTurn(c *sdk.CommandContext) error {
@@ -182,11 +182,15 @@ func cancelActiveTurn(c *sdk.CommandContext) error {
 	if err != nil || !ok {
 		return err
 	}
-	turn, err := agent.GetTurn(c, string(rawID))
+	handle, err := turn.Get(c, string(rawID))
 	if err != nil {
 		return err
 	}
-	return turn.Cancel(c)
+	status, err := handle.Cancel(c)
+	if err != nil {
+		return err
+	}
+	return c.Reply(fmt.Sprintf("Turn %s is now %s.", handle.ID(), status))
 }
 ```
 

@@ -51,7 +51,7 @@ Disable any plugin inside a Profile from WebUI. In conversations using that Prof
 
 ## Conversation access control
 
-Open **Profiles → Platform & messaging** in WebUI (or call `GET`/`PUT /api/v2/profiles/{id}/session-access`) to configure conversation access:
+Open **Profiles → Platform & messaging** in WebUI (or call `GET`/`PUT /api/v3/profiles/{id}/session-access`) to configure conversation access:
 
 | Mode | Behavior |
 | --- | --- |
@@ -84,7 +84,7 @@ Each Profile (including `default`) controls message archiving independently and 
 **All installed plugins can read an enabled archive.** Before enabling archiving, review which plugins you trust and which instances and conversations use the Profile.
 :::
 
-Read or replace the policy with `GET`/`PUT /api/v2/profiles/{id}/history` (omitting `days` or setting `0` keeps 30 days; omitting `per_session` or setting `0` keeps unlimited entries; the first limit reached applies). See [Admin API reference](../reference/admin-api.md#profile-message-archive) for examples, and [Message archive and platform pull](../advanced/history.md) for the plugin SDK.
+Read or replace the policy with `GET`/`PUT /api/v3/profiles/{id}/history` (omitting `days` or setting `0` keeps 30 days; omitting `per_session` or setting `0` keeps unlimited entries; the first limit reached applies). See [Admin API reference](../reference/admin-api.md#profile-message-archive) for examples, and [Message archive and platform pull](../advanced/history.md) for the plugin SDK.
 
 ## Tool and operation policies
 

@@ -68,7 +68,6 @@ const sidebars: SidebarsConfig = {
         "advanced/llm",
         "advanced/tools",
         "advanced/agent-sdk",
-        "advanced/agent-goals",
         "advanced/agent-hooks",
       ],
     },

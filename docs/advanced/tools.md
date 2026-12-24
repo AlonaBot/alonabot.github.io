@@ -7,7 +7,7 @@ description: 注册可供 Agent 和插件调用的 AI 工具，控制可见性�
 
 ## 注册 AI 工具
 
-每条工具登记由 `p.Tool(name)` 开始，必须以且仅以一次 `.Handle(...)` 结束。输入类型须编码为 JSON 对象：
+每条工具登记由 `p.Tool(name)` 开始，必须用 `.Permission(...)` 写明谁能调用，并以且仅以一次 `.Handle(...)` 结束。输入类型须编码为 JSON 对象：
 
 ```go title="register.go"
 package plugin
@@ -15,6 +15,7 @@ package plugin
 import (
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/permission"
+	"github.com/AlonaBot/AlonaBot/sdk/permission/caller"
 	"github.com/AlonaBot/AlonaBot/sdk/tool"
 )
 
@@ -39,17 +40,16 @@ func registerTools(p *sdk.Plugin) {
 	p.Tool("lookup").Description("Query the weather of a city").
 		Effect(tool.ReadOnly).
 		DefaultPolicy(tool.DefaultAllow).
-		Access(tool.AccessPublic).
+		Permission(caller.Any).
 		Handle(func(_ *sdk.ToolContext, in LookupIn) (LookupOut, error) {
 			return LookupOut{Summary: "Sunny in " + in.City}, nil
 		})
 
-	// 破坏性工具：默认人工确认、限定调用方白名单、校验群管理员权限并允许受控重入
+	// 破坏性工具：默认人工确认、限定调用方、要求群管理员触发并允许受控重入
 	p.Tool("delete_ticket").Description("Permanently delete a support ticket").
 		Effect(tool.Destructive).
 		DefaultPolicy(tool.DefaultConfirm).
-		Access(tool.AccessAllowlist, "@agent", "alonabot-plugin-support").
-		Permission(permission.ChatAdmin).
+		Permission(caller.ID("@agent").Or(caller.ID("alonabot-plugin-support")).And(permission.ChatAdmin)).
 		Reentrant().
 		Handle(func(_ *sdk.ToolContext, in DeleteTicketIn) (DeleteTicketOut, error) {
 			return DeleteTicketOut{Deleted: in.TicketID != ""}, nil
@@ -62,10 +62,24 @@ func registerTools(p *sdk.Plugin) {
 | `Description(text)` | 工具目录说明（1～1024 字节） |
 | `Effect(e)` | 副作用级别：`tool.Unspecified`（缺省）、`tool.ReadOnly`、`tool.Write`、`tool.Destructive` |
 | `DefaultPolicy(p)` | 无策略覆盖时的缺省动作：`tool.DefaultAllow`（缺省）或 `tool.DefaultConfirm`（写入/删除工具推荐） |
-| `Access(level, ids...)` | 调用方访问范围：`tool.AccessPrivate`（缺省）、`tool.AccessAllowlist`（至少填一个插件 ID）、`tool.AccessPublic` |
-| `Permission(perm)` | 要求触发原始消息的 Actor 具备指定权限 |
+| `Permission(cond)` | **必填**，允许哪些调用方，可再要求触发消息的用户具备权限（见下节） |
 | `Reentrant()` | 允许在 Core 访问与深度检查下受控重入 |
 | `Visible(...)` | 控制工具是否向模型常驻暴露（见下节） |
+
+### 限制谁能调用
+
+`.Permission(...)` 接受 `sdk/permission/caller` 的条件，省略时插件无法启动：
+
+| 条件 | 允许的调用方 |
+| --- | --- |
+| `caller.Any` | 所有组件 |
+| `caller.ID("@agent")` | 当前 Agent |
+| `caller.ID("插件ID")` | 指定插件 |
+| `caller.Self` | Core 与本插件 |
+
+- 用 `Or` 增加调用方，用 `And` 追加用户权限：`caller.ID("@agent").And(permission.Admin)` 表示由 Agent 调用，且触发消息的用户是机器人管理员。
+- `Or` 的每个分支都要含调用方条件，`caller.ID("@agent").Or(permission.Admin)` 会被拒绝。
+- 本插件和 Core 始终满足调用方条件，用户权限仍会检查。
 
 ## 控制工具可见性
 
@@ -75,7 +89,7 @@ Agent 启用工具搜索后，未调用 `.Visible(...)` 的工具默认延后加
 - `.Visible()`（无参）：常驻可见（**Always-visible Tool**），模型开场即看到完整定义。
 - `.Visible(check)`：每次 `tool.List` 时按当前调用者与会话动态判定；返回 `false`、出错、超时或提供方休眠时退回延后可见。
 
-`sdk/visible` 提供常用只读条件：`Private()`、`Group()`、`Has(perm)`、`FromAdapterIDs(ids...)`，并用 `Any(...)` / `All(...)` 组合；依赖插件自身状态时可手写 `sdk.VisibilityCheck`（避免在检查内调用 `tool.List`）：
+`sdk/visible` 提供常用只读条件：`Private()`、`Group()`、`Has(perm)`、`FromAdapterIDs(ids...)`，用 `Any(...)` 表示满足其一；需要同时满足多项或依赖插件自身状态时手写 `sdk.Check`（避免在检查内调用 `tool.List`）：
 
 ```go title="visibility.go"
 package plugin
@@ -83,6 +97,7 @@ package plugin
 import (
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/permission"
+	"github.com/AlonaBot/AlonaBot/sdk/permission/caller"
 	"github.com/AlonaBot/AlonaBot/sdk/visible"
 )
 
@@ -95,6 +110,7 @@ type WeatherIn struct {
 func registerVisibleTools(p *sdk.Plugin) {
 	// 始终向模型展示完整定义
 	p.Tool("ping").Description("Check whether the service is reachable").
+		Permission(caller.Any).
 		Visible().
 		Handle(func(_ *sdk.ToolContext, _ EmptyIn) (string, error) {
 			return "pong", nil
@@ -102,6 +118,7 @@ func registerVisibleTools(p *sdk.Plugin) {
 
 	// 仅在私聊或管理员调用时常驻，其余场景延后检索
 	p.Tool("weather").Description("Query the weather of a city").
+		Permission(caller.Any).
 		Visible(visible.Any(visible.Private(), visible.Has(permission.Admin))).
 		Handle(func(_ *sdk.ToolContext, in WeatherIn) (string, error) {
 			return "Sunny in " + in.City, nil
@@ -110,7 +127,8 @@ func registerVisibleTools(p *sdk.Plugin) {
 	// 基于插件自身状态自定义可见性检查
 	cities := map[string]string{"telegram": "Tokyo"}
 	p.Tool("default_city").Description("Look up the default city for this adapter").
-		Visible(func(c *sdk.VisibilityContext) (bool, error) {
+		Permission(caller.Any).
+		Visible(func(c *sdk.CheckContext) (bool, error) {
 			return cities[c.AdapterID()] != "", nil
 		}).
 		Handle(func(c *sdk.ToolContext, _ EmptyIn) (string, error) {

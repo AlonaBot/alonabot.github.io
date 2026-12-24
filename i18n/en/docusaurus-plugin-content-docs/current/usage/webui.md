@@ -16,9 +16,9 @@ On first local access, copy the displayed token and confirm you have saved it. Y
 | Page | Purpose |
 | --- | --- |
 | Overview | Runtime status, resource usage, message counts, and model usage statistics |
-| Plugins | Install, enable, disable, update, edit configuration, and open plugin pages |
+| Plugins | Install, enable, disable, update, edit configuration, and open plugin and Adapter pages, such as QR sign-in |
 | Store | Browse components, upload platform archives, or build from GitHub source |
-| Bot accounts | Add, start, and stop accounts; scan codes or authorize through Adapter pages |
+| Bot accounts | Add, edit, start, and stop accounts |
 | Profiles | Assign different settings to groups; see [Profiles](profiles.md) |
 | Permissions | Set command access and rename commands |
 | Logs and traces | View live logs, inspect trace spans and Agent execution records, and configure capture and tiered retention |

@@ -24,7 +24,7 @@ import ExecutionConfirmFlow from "@site/src/components/ExecutionConfirmFlow";
 1. **执行记录（Execution Record）**：按 `core_config.json` 的采集开关决定是否保存上下文输入、模型响应和工具调用详情（`capture_context`、`capture_response`、`capture_tools`），在 WebUI 追踪面板中可按 `trace_id` 回溯完整推理与工具链路。
 2. **模型用量统计（Model Usage）**：记录 `InputTokens`、`OutputTokens`（其中包含 `ReasoningTokens`）以及缓存读写 Token（`CacheReadTokens` / `CacheWriteTokens`，包含在 `InputTokens` 内）。
    - **分级保留清理**：正文（`body_max_age_days`）、预览（`preview_max_age_days`）与执行记录（`execution_max_age_days`）各自按保留天数自动裁剪，控制数据库体积；汇总模型用量则长期留存。
-   - **本人查询与管理视角**：普通用户可在聊天中查询本人消耗的用量，管理员可在 WebUI 与管理 API（`/api/v2/usage`）查看全局统计。
+   - **本人查询与管理视角**：普通用户可在聊天中查询本人消耗的用量，管理员可在 WebUI 与管理 API（`/api/v3/usage`）查看全局统计。
 
 具体配置项见 [系统设置](../usage/settings.md)。
 
@@ -40,8 +40,8 @@ import ExecutionConfirmFlow from "@site/src/components/ExecutionConfirmFlow";
 
 ### 实时任务管理与确认作废（Void）
 
-- **实时任务视图**：正在运行的 Agent 轮次会在 Core 登记实时任务，管理员可通过 WebUI 或 `/api/v2/execution/tasks` 查看状态并随时发起取消。
-- **多端审批与防误批作废**：待确认的工具调用既可由聊天内的可信发起人确认，也可由管理员在 WebUI（`/api/v2/execution/confirmations/{id}`）批准或拒绝。若所属轮次被取消、超时或意外结束，Core 会立刻**作废**（void）该待确认项，确保迟到的点击无法重新放行旧操作。
+- **实时任务视图**：正在运行的 Agent 轮次会在 Core 登记实时任务，管理员可通过 WebUI 或 `/api/v3/execution/tasks` 查看状态并随时发起取消。
+- **多端审批与防误批作废**：待确认的工具调用既可由聊天内的可信发起人确认，也可由管理员在 WebUI（`/api/v3/execution/confirmations/{id}`）批准或拒绝。若所属轮次被取消、超时或意外结束，Core 会立刻**作废**（void）该待确认项，确保迟到的点击无法重新放行旧操作。
 - **后台任务安全默认**：定时任务等没有可信交互用户的后台调用命中 `confirm` 策略时，不会等待人工确认而是直接拒绝执行。
 - **内部服务隔离**：上报执行记录、用量与作废待审确认等 Core 内部管理服务受到严格调用方隔离，普通第三方插件无法伪造上报或篡改他人任务的确认状态。
 

@@ -32,10 +32,9 @@ description: Quick navigation across plugin development, AI extensions, Adapters
 | Capability | Documentation |
 | --- | --- |
 | Register executable tools and confirmation policies for Agents | [Defining AI tools](../advanced/tools.md) |
-| Call LLMs and embeddings directly from plugins | [Calling LLMs](../advanced/llm.md) |
-| Intercept LLM calls, tool execution, and Agent turns | [AI & tool hooks](../advanced/agent-hooks.md) |
+| Call LLMs, embeddings, reranking, speech, and decisions from plugins | [Calling LLMs](../advanced/llm.md) |
+| Intercept model requests, context compaction, and Agent turns | [AI & tool hooks](../advanced/agent-hooks.md) |
 | Build custom Agents, tool loops, and session context | [Agent SDK](../advanced/agent-sdk.md) |
-| Long-lived Agent goals and plan tracking | [Agent goals](../advanced/agent-goals.md) |
 
 ## Adapters and platforms
 
@@ -43,7 +42,7 @@ description: Quick navigation across plugin development, AI extensions, Adapters
 | --- | --- |
 | Adapter framework, instance lifecycle, and event reporting | [Adapter framework & instances](../develop/adapter.md) |
 | Messaging, edit/recall, streaming, and media | [Messaging, streaming & media](../develop/adapter-messaging.md) |
-| Custom actions, group management, webhooks, and config pages | [Actions, group management & config pages](../develop/adapter-extensions.md), [HTTP, webhooks & health checks](../develop/adapter-http.md) |
+| Custom actions, group management, webhooks, and sign-in pages | [Actions & group management](../develop/adapter-extensions.md), [Callbacks, sign-in pages & testing](../develop/adapter-http.md) |
 | Built-in platform SDKs | [OneBot 11 SDK](../platforms/onebot11-sdk.md), [Telegram SDK](../platforms/telegram-sdk.md) |
 
 ## Operations and reference

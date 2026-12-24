@@ -124,7 +124,7 @@ func notifyGroup(c *sdk.CommandContext) error {
 }
 
 func notifyInBackground(ctx context.Context, sid string) error {
-	return send.SendText(ctx, sid, "Background sync complete.")
+	return send.Text(ctx, sid, "Background sync complete.")
 }
 ```
 
@@ -144,7 +144,7 @@ import (
 )
 
 func sendSummary(c *sdk.CommandContext) error {
-	md := message.Markdown("**Release v0.6.0**\nSee [changelog](https://example.com).")
+	md := message.Markdown("**Release v0.7.0**\nSee [changelog](https://example.com).")
 	_, err := c.Send(md)
 	if errcode.Of(err) == errcode.Unsupported {
 		_, err = c.Send(md.PlainText())
@@ -157,7 +157,7 @@ func sendSummary(c *sdk.CommandContext) error {
 
 ### 查询目标会话的格式
 
-发送前需要确认目标会话支持哪些格式、平台扩展或组合约束时，Handler 中调用 `c.GetMessageFormats(sid)`，后台上下文调用 `send.GetMessageFormats(ctx, sid)`。返回的 `*message.OutboundDescription` 包含 `Formats`、`Extensions` 与 `Combinations`：
+发送前需要确认目标会话支持哪些格式、平台扩展或组合约束时，Handler 中调用 `c.MessageFormats(sid)`，后台上下文调用 `send.MessageFormats(ctx, sid)`。返回的 `*message.OutboundDescription` 包含 `Formats`、`Extensions` 与 `Combinations`：
 
 ```go
 package plugin
@@ -173,7 +173,7 @@ import (
 )
 
 func describeFormats(c *sdk.CommandContext) error {
-	desc, err := c.GetMessageFormats(c.Session())
+	desc, err := c.MessageFormats(c.Session())
 	if err != nil && desc == nil {
 		return err
 	}
@@ -188,7 +188,7 @@ func describeFormats(c *sdk.CommandContext) error {
 }
 
 func supportsMarkdown(ctx context.Context, sid string) (bool, error) {
-	desc, err := send.GetMessageFormats(ctx, sid)
+	desc, err := send.MessageFormats(ctx, sid)
 	if desc == nil {
 		return false, err
 	}
