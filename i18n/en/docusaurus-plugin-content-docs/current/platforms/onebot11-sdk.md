@@ -18,7 +18,7 @@ go get github.com/AlonaBot/alonabot-adapter-onebot11@v0.7.0 github.com/AlonaBot/
 | `perm` | Group owner, administrator, and friend permissions |
 | `event` | Platform extension events (pokes, bans, join requests, etc.) |
 | `segment` | Platform-specific segments (faces, mention-all, cards, etc.) |
-| `client` | Typed platform actions and explicit cross-session calls |
+| `action` | Typed platform actions and explicit cross-session calls |
 
 ## Platform permissions
 
@@ -78,7 +78,7 @@ Common extension events include `obevent.Poke`, `obevent.GroupBan`, `obevent.Gro
 
 ## Platform actions, `To(sid)`, and `CallRaw`
 
-Pass `c` directly to target the current conversation or account. For another group, wrap `c` with `client.OneBot11.Client(c).To(sid)`. To keep the original JSON body even when an error occurs, call `*Def.CallRaw` and check both `res != nil` and `err`:
+Pass `c` directly to target the current conversation or account. For another group, wrap `c` with `action.OneBot11.Client(c).To(sid)`. To keep the original JSON body even when an error occurs, call `*Def.CallRaw` and check both `res != nil` and `err`:
 
 ```go
 package plugin
@@ -89,11 +89,11 @@ import (
 
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
-	"github.com/AlonaBot/alonabot-adapter-onebot11/client"
+	"github.com/AlonaBot/alonabot-adapter-onebot11/action"
 )
 
 func groupName(c *sdk.CommandContext) error {
-	group, err := client.GetGroupInfo(c, client.GetGroupInfoParams{NoCache: true})
+	group, err := action.GetGroupInfo(c, action.GetGroupInfoParams{NoCache: true})
 	if err != nil {
 		return err
 	}
@@ -102,8 +102,8 @@ func groupName(c *sdk.CommandContext) error {
 
 func otherGroupName(c *sdk.CommandContext, groupID string) error {
 	sid := message.SID("qq", message.ChatGroup, groupID, "")
-	target := client.OneBot11.Client(c).To(sid)
-	group, err := client.GetGroupInfo(target, client.GetGroupInfoParams{NoCache: true})
+	target := action.OneBot11.Client(c).To(sid)
+	group, err := action.GetGroupInfo(target, action.GetGroupInfoParams{NoCache: true})
 	if err != nil {
 		return err
 	}
@@ -111,7 +111,7 @@ func otherGroupName(c *sdk.CommandContext, groupID string) error {
 }
 
 func rawGroupInfo(c *sdk.CommandContext) error {
-	res, err := client.GetGroupInfoDef.CallRaw(c, client.GetGroupInfoParams{NoCache: true})
+	res, err := action.GetGroupInfoDef.CallRaw(c, action.GetGroupInfoParams{NoCache: true})
 	if res != nil {
 		slog.Info("raw group response", "bytes", len(res.Raw), "name", res.Value.GroupName)
 	}
@@ -122,6 +122,33 @@ func rawGroupInfo(c *sdk.CommandContext) error {
 }
 ```
 
-To read the active account's friend list, call `client.GetFriendList(c, client.GetFriendListParams{})`.
+To read the active account's friend list, call `action.GetFriendList(c, action.GetFriendListParams{})`.
+
+## Read group history
+
+Only OneBot 11 provides `get_group_msg_history`, and it works only in groups. Omit `MessageID` to start with the latest message. This command handler requests the last 20 messages in the current group and replies with the number returned.
+
+```go
+package plugin
+
+import (
+	"fmt"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/alonabot-adapter-onebot11/action"
+)
+
+func groupHistory(c *sdk.CommandContext) error {
+	page, err := action.GetGroupMessageHistory(c, action.GetGroupMessageHistoryParams{Count: 20})
+	if err != nil {
+		return err
+	}
+	return c.Reply(fmt.Sprintf("Messages: %d", len(page.Messages)))
+}
+```
+
+To read older messages, find the earliest message on the page by `Time` and pass its `MessageID` as a string in the next request. Message IDs can be negative, so their size does not show their order. The next page may include the starting message: remove duplicates by message ID, and stop when a page has no new messages.
+
+For long-term storage, receive messages with `p.OnMessage()` and write them to [your plugin’s database](../tutorial/storage.md).
 
 To inspect all available operations and input schemas on a running account, see [Query account capabilities](index.md#query-account-capabilities). For unified messaging, see [Replying to messages](../tutorial/messages.md).

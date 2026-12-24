@@ -179,10 +179,10 @@ export const MessageJourneyComposition: React.FC<{ lang: Lang }> = ({ lang }) =>
           }),
         )
       : null;
-  const archiveDot =
+  const traceDot =
     afterLocal >= 0
       ? along(
-          ["send", "archive"],
+          ["send", "trace"],
           interpolate(afterLocal, [0, 42], [0, 1], {
             extrapolateRight: "clamp",
             easing: Easing.out(Easing.cubic),
@@ -260,8 +260,8 @@ export const MessageJourneyComposition: React.FC<{ lang: Lang }> = ({ lang }) =>
             key={s}
             id={s}
             lang={lang}
-            active={s === activeStation || (index === afterIndex && (s === "archive" || s === "after"))}
-            tone={s === "archive" ? "secondary" : s === "after" || (index === sendIndex && s === "send") ? "success" : "primary"}
+            active={s === activeStation || (index === afterIndex && (s === "trace" || s === "after"))}
+            tone={s === "trace" ? "secondary" : s === "after" || (index === sendIndex && s === "send") ? "success" : "primary"}
           />
         ))}
 
@@ -347,8 +347,8 @@ export const MessageJourneyComposition: React.FC<{ lang: Lang }> = ({ lang }) =>
             strokeDasharray="4 3"
           />
         ) : null}
-        {archiveDot ? (
-          <circle cx={archiveDot.x} cy={archiveDot.y} r={8} fill={STAGE_COLORS.secondary} />
+        {traceDot ? (
+          <circle cx={traceDot.x} cy={traceDot.y} r={8} fill={STAGE_COLORS.secondary} />
         ) : null}
       </svg>
     </AbsoluteFill>

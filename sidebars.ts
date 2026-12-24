@@ -76,7 +76,6 @@ const sidebars: SidebarsConfig = {
       label: "插件进阶",
       items: [
         "advanced/services",
-        "advanced/history",
         "advanced/hooks",
         "advanced/config",
         "advanced/gorm",

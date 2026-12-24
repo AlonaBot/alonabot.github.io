@@ -1,9 +1,9 @@
 ---
 title: Outbound delivery, formats, and command menus
-description: Implement chain sending, send plans, format policies, preflight checks, history pulls, and command menus.
+description: Implement chain sending, send plans, format policies, preflight checks, and command menus.
 ---
 
-Building on the single-segment `SendText` example in [Build an Adapter](./adapter.md), this page covers multi-segment delivery, format policies, platform history pulls, and command menus.
+Building on the single-segment `SendText` example in [Build an Adapter](./adapter.md), this page covers multi-segment delivery, format policies, and command menus.
 
 ## Send messages: segment, chain, or plan
 
@@ -246,53 +246,6 @@ func buildQuotedMessage(account *adapter.Context, chatID, msgID, replyToID, repl
 		PlatformMessageID: msgID,
 		Chain:             message.Chain{quote, message.Text("Agreed.")},
 	})
-}
-```
-
-## Platform history pull {#history-reader}
-
-Instances that support [Platform Pulls](../advanced/history.md#platform-pull) implement `adapter.HistoryReader`. Return `false` from `SupportsHistory` for unsupported chat types. In `PullHistory`, fetch one page for `Session`, `[Since, Until)`, and `Limit`, return the platform continuation token in `NextToken` (and read it from `Token` on the next call), set `Coverage.Complete` only with explicit platform evidence, and return partial pages alongside errors:
-
-```go
-package component
-
-import (
-	"context"
-	"time"
-
-	"github.com/AlonaBot/AlonaBot/sdk/adapter"
-	"github.com/AlonaBot/AlonaBot/sdk/history"
-	"github.com/AlonaBot/AlonaBot/sdk/message"
-)
-
-var _ adapter.HistoryReader = (*historyInstance)(nil)
-
-type historyInstance struct {
-	adapter.Instance
-	fetchPage func(ctx context.Context, chatID string, since, until time.Time, limit uint32, token string) ([]history.Record, string, bool, error)
-}
-
-func (*historyInstance) SupportsHistory(chatType message.ChatType) bool {
-	return chatType == message.ChatGroup || chatType == message.ChatPrivate
-}
-
-func (i *historyInstance) PullHistory(ctx context.Context, req history.PullRequest) (*history.Page, error) {
-	target, err := adapter.ParseChatTarget(req.Session)
-	if err != nil {
-		return nil, err
-	}
-	records, nextToken, complete, fetchErr := i.fetchPage(ctx, target.ChatID, req.Since, req.Until, req.Limit, req.Token)
-	page := &history.Page{
-		Records:   records,
-		NextToken: nextToken,
-		Coverage: history.Coverage{
-			Since:    req.Since,
-			Until:    req.Until,
-			Complete: complete && fetchErr == nil,
-		},
-	}
-	// Preserve already-fetched records alongside any error.
-	return page, fetchErr
 }
 ```
 

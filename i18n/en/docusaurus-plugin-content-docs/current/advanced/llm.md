@@ -223,7 +223,7 @@ func askWithModel(c *sdk.CommandContext, question string) error {
 
 ## Store conversation history {#store-conversation-history}
 
-`sdk/conversation` persists ordered JSON entries private to your plugin under a `key`, providing `List`, `Append`, and `Clear` (for shared chat archives, see [Message History Archive](history.md)):
+`sdk/conversation` persists ordered JSON entries private to your plugin under a `key`, providing `List`, `Append`, and `Clear`:
 
 ```go title="conversation.go"
 package plugin

@@ -344,7 +344,7 @@ func handleTokenRevoked(ctx context.Context, core adapter.Core) error {
 
 | 文档 | 内容 |
 | --- | --- |
-| [消息发送、格式声明与命令菜单](./adapter-messaging.md) | `ChainSender`、`SendPlanner`、媒体读取、格式策略、预检、历史补拉与命令菜单 |
+| [消息发送、格式声明与命令菜单](./adapter-messaging.md) | `ChainSender`、`SendPlanner`、媒体读取、格式策略、预检与命令菜单 |
 | [平台权限、事件、片段与动作](./adapter-extensions.md) | 平台权限、扩展事件、自定义消息片段编解码、动作声明与发现 |
 | [回调、登录页面、测试与发布](./adapter-http.md) | Webhook 路由、扫码登录页面、单元测试、`sdk/debug` 联调与发布 |
 | [插件规范](./rules.md) | 内存、日志、命名与发布前检查要求 |

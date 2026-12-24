@@ -1,9 +1,9 @@
 ---
 title: 消息发送、格式声明与命令菜单
-description: 实现整链发送、发送计划、格式策略、预检、历史补拉与平台命令菜单。
+description: 实现整链发送、发送计划、格式策略、预检与平台命令菜单。
 ---
 
-在[编写 Adapter](./adapter.md) 的单段 `SendText` 基础上，本页覆盖复杂消息投递、格式能力声明、历史补拉与命令菜单同步。
+在[编写 Adapter](./adapter.md) 的单段 `SendText` 基础上，本页覆盖复杂消息投递、格式能力声明与命令菜单同步。
 
 ## 发送消息
 
@@ -246,53 +246,6 @@ func buildQuotedMessage(account *adapter.Context, chatID, msgID, replyToID, repl
 		PlatformMessageID: msgID,
 		Chain:             message.Chain{quote, message.Text("Agreed.")},
 	})
-}
-```
-
-## 平台历史补拉
-
-支持[历史补拉](../advanced/history.md#平台补拉)的实例可实现 `adapter.HistoryReader`。对不支持的会话类型返回 `false`；`PullHistory` 按 `Session`、`[Since, Until)` 和 `Limit` 读取一页，把平台续页令牌放进 `NextToken` 并在下次从 `Token` 读取。仅在平台明确证明区间完整时设置 `Coverage.Complete = true`，部分成功时同时返回页面与错误：
-
-```go
-package component
-
-import (
-	"context"
-	"time"
-
-	"github.com/AlonaBot/AlonaBot/sdk/adapter"
-	"github.com/AlonaBot/AlonaBot/sdk/history"
-	"github.com/AlonaBot/AlonaBot/sdk/message"
-)
-
-var _ adapter.HistoryReader = (*historyInstance)(nil)
-
-type historyInstance struct {
-	adapter.Instance
-	fetchPage func(ctx context.Context, chatID string, since, until time.Time, limit uint32, token string) ([]history.Record, string, bool, error)
-}
-
-func (*historyInstance) SupportsHistory(chatType message.ChatType) bool {
-	return chatType == message.ChatGroup || chatType == message.ChatPrivate
-}
-
-func (i *historyInstance) PullHistory(ctx context.Context, req history.PullRequest) (*history.Page, error) {
-	target, err := adapter.ParseChatTarget(req.Session)
-	if err != nil {
-		return nil, err
-	}
-	records, nextToken, complete, fetchErr := i.fetchPage(ctx, target.ChatID, req.Since, req.Until, req.Limit, req.Token)
-	page := &history.Page{
-		Records:   records,
-		NextToken: nextToken,
-		Coverage: history.Coverage{
-			Since:    req.Since,
-			Until:    req.Until,
-			Complete: complete && fetchErr == nil,
-		},
-	}
-	// 部分成功时同时保留已读记录和错误。
-	return page, fetchErr
 }
 ```
 

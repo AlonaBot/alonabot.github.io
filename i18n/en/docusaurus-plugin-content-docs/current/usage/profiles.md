@@ -1,6 +1,6 @@
 ---
 title: Profiles
-description: Override plugin settings, conversation access, tool policies, and message archiving per bot account or conversation.
+description: Override plugin settings, conversation access, and tool policies per bot account or conversation.
 ---
 
 A **Profile** stores a set of configuration overrides that can be assigned to an Adapter instance or an individual conversation. Unassigned conversations use `default`.
@@ -51,7 +51,7 @@ Disable any plugin inside a Profile from WebUI. In conversations using that Prof
 
 ## Conversation access control
 
-Open **Profiles → Platform & messaging** in WebUI (or call `GET`/`PUT /api/v3/profiles/{id}/session-access`) to configure conversation access:
+Open **Profiles → Platform & messaging** in WebUI (or call `GET`/`PUT /api/v1/profiles/{id}/session-access`) to configure conversation access:
 
 | Mode | Behavior |
 | --- | --- |
@@ -75,16 +75,6 @@ Rules apply to commands, Agent, events, and outbound sends. Lists match full SID
 - Direct message: `main:private:123456789`
 - Group chat: `main:group:-100123456`
 - Topic inside a group (with `#topicID`): `main:group:-100123456#42`
-
-## Message archive {#message-archive}
-
-Each Profile (including `default`) controls message archiving independently and starts disabled. Core stores inbound messages, confirmed outbound text, and edits in `history.sqlite`; recalled messages leave only a Recall Tombstone.
-
-:::caution Archive read access
-**All installed plugins can read an enabled archive.** Before enabling archiving, review which plugins you trust and which instances and conversations use the Profile.
-:::
-
-Read or replace the policy with `GET`/`PUT /api/v3/profiles/{id}/history` (omitting `days` or setting `0` keeps 30 days; omitting `per_session` or setting `0` keeps unlimited entries; the first limit reached applies). See [Admin API reference](../reference/admin-api.md#profile-message-archive) for examples, and [Message archive and platform pull](../advanced/history.md) for the plugin SDK.
 
 ## Tool and operation policies
 

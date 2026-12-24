@@ -13,7 +13,7 @@ Core（`alonabot` 主程序）是 AlonaBot 唯一的宿主与路由中心。平�
 
 | 角色 | 职责 | 进程模型 | 官方组件示例 |
 | --- | --- | --- | --- |
-| **Core** | 启停组件、身份与权限边界、事件路由与反压、出站与归档、媒体托管、配置与代次、定时任务、可观测性与管理 API | 单一宿主进程 | `AlonaBot` |
+| **Core** | 启停组件、身份与权限边界、事件路由与反压、出站发送、媒体托管、配置与代次、定时任务、可观测性与管理 API | 单一宿主进程 | `AlonaBot` |
 | **Adapter** | 把一个聊天平台的多个实例（机器人账号）接入 Core，上报事件、执行发送与平台动作 | 每个 Adapter 组件一个独立进程，内部承载该平台全部实例 | `alonabot-adapter-telegram`、`alonabot-adapter-onebot11`、`alonabot-adapter-qq` |
 | **插件（Plugin）** | 登记命令、事件、Hook、RPC 服务、定时任务、工具与 HTTP 页面 | 每个插件一个独立进程（支持空闲休眠） | `alonabot-plugin-builtin`、社区插件 |
 | **Agent** | 提供多模型对话、工具循环、主动轮次、记忆、MCP、Skills 与跨插件模型调用（`@agent`） | 与插件相同的独立进程模型 | `alonabot-agent` |
@@ -56,4 +56,4 @@ Core 明确划分四层信任边界，所有安全检查均在 Core 内完成：
 
 - 想看一条命令从入站、权限、唤醒到出站回执的完整动画与规则，继续阅读 [事件路由、反压与消息出站](routing-and-delivery.md)。
 - 想了解热更新配置、候选代次与休眠水合，阅读 [生命周期、休眠唤醒与代次更新](lifecycle.md)。
-- 想了解四库数据布局与 Profile 解析链，阅读 [状态归属、存储与配置解析](storage-and-state.md)。
+- 想了解数据库布局与 Profile 解析链，阅读 [状态归属、存储与配置解析](storage-and-state.md)。

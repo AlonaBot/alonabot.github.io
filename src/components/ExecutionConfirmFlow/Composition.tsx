@@ -193,7 +193,7 @@ export const ExecutionConfirmFlowComposition: React.FC<{ lang: Lang }> = ({ lang
             </g>
           ) : (
             <text x={1014} y={244} fontSize={12.5} fill={STAGE_COLORS.primary} style={{ fontFamily: FONT_MONO }}>
-              /api/v3/execution/*
+              /api/v1/execution/*
             </text>
           )}
         </g>
@@ -286,7 +286,7 @@ export const ExecutionConfirmFlowComposition: React.FC<{ lang: Lang }> = ({ lang
             {zh ? "• 已作废请求无法被迟到点击放行" : "• Voided prompts reject late clicks"}
           </text>
           <text x={486} y={542} fontSize={zh ? 12.5 : 11.4} fill={STAGE_COLORS.muted}>
-            {zh ? "支持 /api/v3/execution/confirmations/{id}" : "Admin API: /api/v3/execution/confirmations/{id}"}
+            {zh ? "支持 /api/v1/execution/confirmations/{id}" : "Admin API: /api/v1/execution/confirmations/{id}"}
           </text>
         </g>
 

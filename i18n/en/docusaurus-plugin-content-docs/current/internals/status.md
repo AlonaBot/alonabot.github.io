@@ -23,7 +23,6 @@ description: Quick navigation across plugin development, AI extensions, Adapters
 | Capability | Documentation |
 | --- | --- |
 | Inter-plugin RPC, streaming RPC, and PubSub broadcast | [Inter-plugin communication](../advanced/services.md) |
-| Conversation history queries and custom archiving | [Message history & archiving](../advanced/history.md) |
 | Package index, install, and self-update | [Package management](../advanced/packages.md) |
 | Lifecycle callbacks and message interception hooks | [Lifecycle & message hooks](../advanced/hooks.md) |
 

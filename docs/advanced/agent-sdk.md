@@ -9,7 +9,7 @@ description: 调用 Agent 工具循环、主动对话轮次与只读会话上下
 | --- | --- |
 | `agent.Run` / `agent.RunStream` | 运行模型与工具循环，将结果返回给插件自行处理（不自动发往聊天） |
 | `turn.Run` / `turn.Get` | 在目标会话 SID 排队执行一轮 **Turn**，由 Agent 自动投递回复，支持实时事件、查询状态、取消、追问与引导 |
-| `agent.GetContext` | 只读读取会话的人格、Agent 对话历史、摘要、归档消息与模型信息 |
+| `agent.GetContext` | 读取会话的人格、Agent 对话历史、摘要与模型信息 |
 
 ## 工具循环
 
@@ -202,20 +202,17 @@ func cancelActiveTurn(c *sdk.CommandContext) error {
 | --- | --- |
 | `PersonaName`、`PersonaPrompt` | 当前人格标识与系统提示 |
 | `Summary`、`RecentMessages` | 压缩摘要与近期 `[]llm.Message`（启用 `member_sessions` 时，仅传入群聊 SID 的后台任务无法获取成员专属历史，二者为空） |
-| `ArchiveAvailable`、`ArchivedMessages` | 归档开关及按时间升序排列的 `[]agent.HistoryMessage`（读取前须先检查 `ArchiveAvailable`，`Chain` 需自行解码） |
 | `ConfiguredModel`、`LastUsedModel`、`ReasoningEffort` | 配置模型、最近实际使用模型与当前推理强度 |
 
 ```go title="context.go"
 package plugin
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/agent"
-	"github.com/AlonaBot/AlonaBot/sdk/message"
 )
 
 func inspectSession(c *sdk.CommandContext) error {
@@ -227,16 +224,6 @@ func inspectSession(c *sdk.CommandContext) error {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Persona: %s | Model: %s\n", ctxData.PersonaName, ctxData.ConfiguredModel)
 	fmt.Fprintf(&b, "Recent Agent messages: %d\n", len(ctxData.RecentMessages))
-	if ctxData.ArchiveAvailable {
-		fmt.Fprintf(&b, "Archived messages: %d\n", len(ctxData.ArchivedMessages))
-		for _, item := range ctxData.ArchivedMessages {
-			var chain message.Chain
-			if err := json.Unmarshal(item.Chain, &chain); err != nil {
-				return err
-			}
-			fmt.Fprintf(&b, "- %s: %s\n", item.DisplayName, chain.Text())
-		}
-	}
 	return c.Reply(b.String())
 }
 ```

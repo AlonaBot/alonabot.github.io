@@ -344,7 +344,7 @@ func handleTokenRevoked(ctx context.Context, core adapter.Core) error {
 
 | Guide | Topics |
 | --- | --- |
-| [Outbound delivery, formats, and command menus](./adapter-messaging.md) | `ChainSender`, `SendPlanner`, media reading, format policies, preflight, history pulls, command menus |
+| [Outbound delivery, formats, and command menus](./adapter-messaging.md) | `ChainSender`, `SendPlanner`, media reading, format policies, preflight, command menus |
 | [Platform permissions, events, segments, and actions](./adapter-extensions.md) | Platform permissions, custom events, segment codecs, typed actions, capability discovery |
 | [Callbacks, sign-in pages, testing, and publishing](./adapter-http.md) | Webhooks, QR sign-in pages, `httptest` & `plugintest`, `sdk/debug`, publishing |
 | [Plugin conventions](./rules.md) | Memory, logging, naming, and pre-publish checks |

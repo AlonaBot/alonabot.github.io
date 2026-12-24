@@ -23,7 +23,6 @@ description: 按插件开发、AI 扩展、Adapter、运维部署与核心原理
 | 功能 | 文档 |
 | --- | --- |
 | 插件间 RPC、流式 RPC 与 PubSub 广播 | [插件间通信](../advanced/services.md) |
-| 对话历史查询与自定义归档 | [消息历史与归档](../advanced/history.md) |
 | 包索引、安装与自更新管理 | [包管理](../advanced/packages.md) |
 | 生命周期回调与消息拦截 Hook | [生命周期与消息 Hook](../advanced/hooks.md) |
 

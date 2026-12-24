@@ -13,7 +13,7 @@ Core (`alonabot`) is the single host process and routing hub of AlonaBot. Platfo
 
 | Role | Responsibilities | Process model | Official components |
 | --- | --- | --- | --- |
-| **Core** | Component lifecycles, identity and permission boundaries, event routing and backpressure, outbound delivery and archiving, media grants, config and generations, scheduling, observability, Admin API | Single host process | `AlonaBot` |
+| **Core** | Component lifecycles, identity and permission boundaries, event routing and backpressure, outbound delivery, media grants, config and generations, scheduling, observability, Admin API | Single host process | `AlonaBot` |
 | **Adapter** | Connects one or more bot instances (accounts) on a chat platform to Core, reports events, executes sends and platform actions | One process per Adapter component, hosting all its configured instances | `alonabot-adapter-telegram`, `alonabot-adapter-onebot11`, `alonabot-adapter-qq` |
 | **Plugin** | Registers commands, events, hooks, RPC services, scheduled jobs, tools, and HTTP pages | One process per plugin (supports idle hibernation) | `alonabot-plugin-builtin`, community plugins |
 | **Agent** | Provides multi-model chat, tool loops, proactive turns, memory, MCP, Skills, and shared model calls (`@agent`) | Same isolated process model as plugins | `alonabot-agent` |
@@ -56,4 +56,4 @@ Core enforces four explicit trust boundaries:
 
 - Follow a command from inbound checks through wake-up to outbound receipts in [Event routing, backpressure, and delivery](routing-and-delivery.md).
 - Learn how hot config revisions differ from candidate generations and hibernation in [Lifecycle, hibernation, and generations](lifecycle.md).
-- Inspect Core's four databases and Profile resolution order in [State ownership, storage, and config resolution](storage-and-state.md).
+- Inspect Core's three databases and Profile resolution order in [State ownership, storage, and config resolution](storage-and-state.md).

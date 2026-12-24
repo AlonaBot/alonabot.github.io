@@ -9,7 +9,7 @@ When single-shot generation ([`sdk/ai/llm`](llm.md)) is not enough, `sdk/agent` 
 | --- | --- |
 | `agent.Run` / `agent.RunStream` | Execute a model and tool loop and return the result to your plugin without automatic chat delivery |
 | `turn.Run` / `turn.Get` | Queue a conversation **Turn** in a target chat SID with automatic platform delivery, live events, status queries, cancellation, steering, and follow-ups |
-| `agent.GetContext` | Read a session's persona, Agent history, summary, archived messages, and model details without starting a run |
+| `agent.GetContext` | Read a session's persona, Agent history, summary, and model details without starting a run |
 
 ## Tool loop
 
@@ -202,20 +202,17 @@ func cancelActiveTurn(c *sdk.CommandContext) error {
 | --- | --- |
 | `PersonaName`, `PersonaPrompt` | Current persona ID and system prompt |
 | `Summary`, `RecentMessages` | Compressed summary and recent `[]llm.Message` (empty for background jobs with only a group SID when `member_sessions` is enabled) |
-| `ArchiveAvailable`, `ArchivedMessages` | Archive toggle and oldest-first `[]agent.HistoryMessage` (check `ArchiveAvailable` first; unmarshal `Chain` as `message.Chain`) |
 | `ConfiguredModel`, `LastUsedModel`, `ReasoningEffort` | Configured model, last actually used model, and reasoning effort |
 
 ```go title="context.go"
 package plugin
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/agent"
-	"github.com/AlonaBot/AlonaBot/sdk/message"
 )
 
 func inspectSession(c *sdk.CommandContext) error {
@@ -227,16 +224,6 @@ func inspectSession(c *sdk.CommandContext) error {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Persona: %s | Model: %s\n", ctxData.PersonaName, ctxData.ConfiguredModel)
 	fmt.Fprintf(&b, "Recent Agent messages: %d\n", len(ctxData.RecentMessages))
-	if ctxData.ArchiveAvailable {
-		fmt.Fprintf(&b, "Archived messages: %d\n", len(ctxData.ArchivedMessages))
-		for _, item := range ctxData.ArchivedMessages {
-			var chain message.Chain
-			if err := json.Unmarshal(item.Chain, &chain); err != nil {
-				return err
-			}
-			fmt.Fprintf(&b, "- %s: %s\n", item.DisplayName, chain.Text())
-		}
-	}
 	return c.Reply(b.String())
 }
 ```

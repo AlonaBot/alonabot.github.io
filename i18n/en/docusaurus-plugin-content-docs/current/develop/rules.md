@@ -18,7 +18,7 @@ Each enabled plugin is a running program. Owners may install dozens on a small s
   - Core and runtime: `sdk/component`, `sdk/config`, `sdk/errcode`, `sdk/i18n`, `sdk/options`, `sdk/packages`, `sdk/debug`
   - Messaging, routing, and UI: `sdk/message`, `sdk/event`, `sdk/send`, `sdk/rule`, `sdk/permission`, `sdk/permission/caller`, `sdk/permission/request`, `sdk/button`, `sdk/command`, `sdk/command/menu`, `sdk/media`, `sdk/render`
   - Collaboration, scheduling, and HTTP: `sdk/rpc`, `sdk/pubsub`, `sdk/task`, `sdk/web`
-  - Storage and history: `sdk/sqlitedb`, `sdk/gormdb`, `sdk/kv`, `sdk/conversation`, `sdk/history`
+  - Storage and conversations: `sdk/sqlitedb`, `sdk/gormdb`, `sdk/kv`, `sdk/conversation`
   - Models and Agent: `sdk/ai`, `sdk/ai/llm`, `sdk/ai/embed`, `sdk/ai/rerank`, `sdk/ai/speech`, `sdk/ai/decide`, `sdk/agent`, `sdk/agent/turn`, `sdk/agent/hook`, `sdk/agent/hook/compact`, `sdk/tool`, `sdk/visible`
   - Platform integration: `sdk/platform`, `sdk/adapter`, `sdk/adapter/format`, `sdk/action`
 

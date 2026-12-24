@@ -82,7 +82,7 @@ _Avoid_: Cold boot, lazy install
 A named set of configuration overrides (access rules, prefixes, reply mode, tool policies, Agent settings) resolved across global, instance, and conversation scopes.
 _Avoid_: Preset, template
 
-### Messaging & Archiving
+### Messaging
 
 **Message Chain**:
 An ordered list of typed Segments representing one logical message.
@@ -91,18 +91,6 @@ _Avoid_: Message array
 **Receipt**:
 Core's structured outbound delivery result summarizing logical send status (`SendAccepted`, `SendUnknown`, failures) alongside physical platform message handles and segment indexes.
 _Avoid_: Send ACK
-
-**Message Archive**:
-Core's shared conversation history (`history.sqlite`), explicitly enabled per Profile, storing inbound messages, platform-confirmed outbound text, and platform pulls.
-_Avoid_: Agent memory
-
-**Platform Pull**:
-An explicit component request asking an Adapter instance to fetch historical messages from the upstream platform using platform pagination tokens distinct from archive cursors.
-_Avoid_: Sync, backfill
-
-**Recall Tombstone**:
-A deletion marker recording only conversation and message IDs after a recall, outliving message body retention so delayed replays or pulls cannot resurrect deleted text.
-_Avoid_: Soft delete
 
 **Media Grant**:
 A scoped token issued by Core authorizing a receiving Wire Session to read managed media (and optionally send to a specific target).

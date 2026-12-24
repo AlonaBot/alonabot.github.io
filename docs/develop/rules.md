@@ -18,7 +18,7 @@ description: 发布插件前要对照的要求。
   - 基础与运行时：`sdk/component`、`sdk/config`、`sdk/errcode`、`sdk/i18n`、`sdk/options`、`sdk/packages`、`sdk/debug`
   - 消息、路由与交互：`sdk/message`、`sdk/event`、`sdk/send`、`sdk/rule`、`sdk/permission`、`sdk/permission/caller`、`sdk/permission/request`、`sdk/button`、`sdk/command`、`sdk/command/menu`、`sdk/media`、`sdk/render`
   - 协作、定时与页面：`sdk/rpc`、`sdk/pubsub`、`sdk/task`、`sdk/web`
-  - 存储与历史：`sdk/sqlitedb`、`sdk/gormdb`、`sdk/kv`、`sdk/conversation`、`sdk/history`
+  - 存储与对话：`sdk/sqlitedb`、`sdk/gormdb`、`sdk/kv`、`sdk/conversation`
   - 大模型与 Agent：`sdk/ai`、`sdk/ai/llm`、`sdk/ai/embed`、`sdk/ai/rerank`、`sdk/ai/speech`、`sdk/ai/decide`、`sdk/agent`、`sdk/agent/turn`、`sdk/agent/hook`、`sdk/agent/hook/compact`、`sdk/tool`、`sdk/visible`
   - 平台接入：`sdk/platform`、`sdk/adapter`、`sdk/adapter/format`、`sdk/action`
 

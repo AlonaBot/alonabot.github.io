@@ -10,7 +10,7 @@ Core can run plugins in isolated processes or load them in-process. Plugins coll
 | Typed RPC | Calls that need a result or streamed progress | Request-response with schema validation; fails if the provider is not running |
 | Broadcast (PubSub) | Announcing that something happened | Fire-and-forget; succeeds even with no active subscribers |
 
-For other cross-component APIs, see [AI Tools](tools.md), [Message History](history.md), and [Package Management](packages.md).
+For other cross-component APIs, see [AI Tools](tools.md) and [Package Management](packages.md).
 
 ## Typed RPC {#typed-rpc}
 

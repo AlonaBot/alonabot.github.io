@@ -223,7 +223,7 @@ func askWithModel(c *sdk.CommandContext, question string) error {
 
 ## 保存对话历史 {#保存对话历史}
 
-`sdk/conversation` 为插件按 `key` 持久化私有的 JSON 对象序列，提供 `List`、`Append` 和 `Clear`（共享聊天归档见[消息历史归档](history.md)）：
+`sdk/conversation` 为插件按 `key` 持久化私有的 JSON 对象序列，提供 `List`、`Append` 和 `Clear`：
 
 ```go title="conversation.go"
 package plugin

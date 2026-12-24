@@ -9,7 +9,7 @@ This page defines AlonaBot's canonical domain terms and disambiguates commonly c
 
 | Term | Meaning |
 | --- | --- |
-| **Core** | The single host process and routing hub (`alonabot`) managing component lifecycles, identity and permissions, routing, delivery, archiving, generations, observability, and the Admin API |
+| **Core** | The single host process and routing hub (`alonabot`) managing component lifecycles, identity and permissions, routing, delivery, generations, observability, and the Admin API |
 | **Component** | An independently installable unit with one of four roles: Plugin, Adapter, Agent, or WebUI |
 | **Plugin** | A component providing bot features: commands, events, scheduled jobs, RPC services, tools, or HTTP pages |
 | **Adapter** | A component connecting one chat platform to Core, hosting all configured instances of that platform in one process |
@@ -31,7 +31,7 @@ This page defines AlonaBot's canonical domain terms and disambiguates commonly c
 | **Bot admin** | A chat user listed in Core's `admins` setting, authorized for admin-only commands and shared group controls |
 | **Admin token** | Credential for WebUI login and the Admin API, separate from chat-level bot admins |
 
-## Routing, messaging, and archiving
+## Routing and messaging
 
 | Term | Meaning |
 | --- | --- |
@@ -46,9 +46,6 @@ This page defines AlonaBot's canonical domain terms and disambiguates commonly c
 | **Command availability (`AvailableWhen`)** | Dynamic predicate deciding whether a command is listed and callable for a given trusted actor and conversation |
 | **Hook** | Interception or observation point in message delivery (`PreEvent`/`BeforeSend`/`AfterSend`) or AI execution |
 | **Media Grant** | Scoped token issued by Core authorizing a receiving Wire Session to read managed media (and optionally send to a specific target) |
-| **Message Archive** | Shared conversation history (`history.sqlite`), enabled per Profile, storing inbound messages, platform-confirmed outbound text, and platform pulls |
-| **Platform Pull** | Explicit component request asking an Adapter instance to fetch upstream platform history using platform pagination tokens distinct from archive cursors |
-| **Recall Tombstone** | Deletion marker storing only conversation and message IDs after recall, outliving body retention so delayed replays or pulls cannot resurrect deleted text |
 
 ## Generations, config, and hibernation
 

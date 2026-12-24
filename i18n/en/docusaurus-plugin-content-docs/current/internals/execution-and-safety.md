@@ -24,7 +24,7 @@ When the official Agent finishes a model or tool loop, it reports two payloads t
 1. **Execution records**: Controlled by `core_config.json` capture flags (`capture_context`, `capture_response`, `capture_tools`), allowing admins to inspect full prompt context, tool steps, and responses by `trace_id`.
 2. **Model usage statistics**: Tracks `InputTokens`, `OutputTokens` (which includes `ReasoningTokens`), and cache tokens (`CacheReadTokens` / `CacheWriteTokens`, included in `InputTokens`).
    - **Tiered retention**: Raw bodies (`body_max_age_days`), previews (`preview_max_age_days`), and execution records (`execution_max_age_days`) age out automatically on separate schedules, while aggregated model usage remains available long-term.
-   - **Self-query and admin views**: Chat users can query their own usage; administrators inspect system-wide breakdowns via WebUI or `/api/v3/usage`.
+   - **Self-query and admin views**: Chat users can query their own usage; administrators inspect system-wide breakdowns via WebUI or `/api/v1/usage`.
 
 See [Settings](../usage/settings.md) for exact configuration keys.
 
@@ -40,8 +40,8 @@ When a model invokes a plugin tool, MCP tool, or Adapter platform action, Core m
 
 ### Live tasks and automatic voiding
 
-- **Live task management**: Active Agent turns register as live tasks visible in WebUI and `/api/v3/execution/tasks`, where admins can inspect status or cancel a running turn.
-- **Approval and voiding**: Pending confirmations can be approved or denied in chat by the trusted actor or in WebUI (`/api/v3/execution/confirmations/{id}`). If the parent turn cancels, times out, or ends unexpectedly, Core **voids** the pending confirmation so late clicks can never execute stale actions.
+- **Live task management**: Active Agent turns register as live tasks visible in WebUI and `/api/v1/execution/tasks`, where admins can inspect status or cancel a running turn.
+- **Approval and voiding**: Pending confirmations can be approved or denied in chat by the trusted actor or in WebUI (`/api/v1/execution/confirmations/{id}`). If the parent turn cancels, times out, or ends unexpectedly, Core **voids** the pending confirmation so late clicks can never execute stale actions.
 - **Background jobs**: Non-interactive background tasks without a trusted interactive actor cannot satisfy `confirm` and are denied automatically.
 - **Internal service isolation**: Core's internal reporting, usage, and confirmation-void services are restricted to authorized system components; arbitrary plugins cannot forge execution records or tamper with another task's confirmations.
 
