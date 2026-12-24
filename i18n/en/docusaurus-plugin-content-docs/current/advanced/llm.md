@@ -1,9 +1,9 @@
 ---
 title: Calling Models
-description: Use centrally managed models via sdk/llm for single-shot generation, streaming, embeddings, vision, and multi-turn history.
+description: Use centrally managed models via sdk/ai for text generation, embeddings, reranking, speech, decisions, and multi-turn history.
 ---
 
-Bot owners configure models and credentials in [Agent](../usage/agent.md); all plugins share access through `sdk/llm` without managing API keys themselves.
+Bot owners configure models and credentials in [Agent](../usage/agent.md); all plugins share access through the packages under `sdk/ai` without managing API keys themselves.
 
 ## Generate text {#generate-text}
 
@@ -14,8 +14,8 @@ package plugin
 
 import (
 	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/ai/llm"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
-	"github.com/AlonaBot/AlonaBot/sdk/llm"
 )
 
 func New() *sdk.Plugin {
@@ -51,7 +51,7 @@ import (
 	"strings"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
-	"github.com/AlonaBot/AlonaBot/sdk/llm"
+	"github.com/AlonaBot/AlonaBot/sdk/ai/llm"
 )
 
 func askStream(c *sdk.CommandContext, question string) error {
@@ -78,7 +78,7 @@ To stream chunks live into chat, pair `llm.GenerateStream` with `c.Stream` in [M
 
 ## Embeddings (Embed)
 
-`llm.Embed` converts non-empty strings into vectors in input order. Omitting `Model` uses Agent's `embedding_model` (`errcode.FailedPrecondition` if missing); empty inputs or an invalid model return `errcode.InvalidArgument`. Check `resp.Vectors` even when `err != nil` in case usage recording failed after computing vectors:
+`embed.Text` converts non-empty strings into vectors in input order. Omitting `Model` uses Agent's `embedding_model` (`errcode.FailedPrecondition` if missing); empty inputs or an invalid model return `errcode.InvalidArgument`. Check `resp.Vectors` even when `err != nil` in case usage recording failed after computing vectors:
 
 ```go title="embed.go"
 package plugin
@@ -87,12 +87,12 @@ import (
 	"fmt"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/ai/embed"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
-	"github.com/AlonaBot/AlonaBot/sdk/llm"
 )
 
 func embedNotes(c *sdk.CommandContext) error {
-	resp, err := llm.Embed(c, llm.EmbedRequest{
+	resp, err := embed.Text(c, embed.Request{
 		Inputs: []string{"buy milk", "buy juice"},
 	})
 	if errcode.Of(err) == errcode.FailedPrecondition {
@@ -103,6 +103,35 @@ func embedNotes(c *sdk.CommandContext) error {
 	}
 	return c.Reply(fmt.Sprintf("Model %s returned %d vectors (dim %d).",
 		resp.Model, len(resp.Vectors), len(resp.Vectors[0])))
+}
+```
+
+## Reranking, speech, and decisions
+
+These packages also call models through Agent. Every request must name a model in `Model`:
+
+| Function | Purpose |
+| --- | --- |
+| `rerank.Documents` (`sdk/ai/rerank`) | Rank texts by relevance to a query; use `Index` in each result to find the original text |
+| `speech.Transcribe` (`sdk/ai/speech`) | Turn speech into text; read access to the audio is granted to Agent automatically |
+| `speech.Synthesize` (`sdk/ai/speech`) | Read text aloud; the returned audio can be sent directly |
+| `decide.Ask` (`sdk/ai/decide`) | Answer yes/no, choice, or score questions about one input; check `Refused` before reading an answer |
+
+```go title="rerank.go"
+package plugin
+
+import (
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/ai/rerank"
+)
+
+func bestMatch(c *sdk.CommandContext, query string) error {
+	docs := []string{"Train timetable", "Bus fares"}
+	resp, err := rerank.Documents(c, rerank.Request{Query: query, Documents: docs, Model: "search"})
+	if err != nil {
+		return err
+	}
+	return c.Reply(docs[resp.Results[0].Index])
 }
 ```
 
@@ -118,7 +147,8 @@ import (
 	"os"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
-	"github.com/AlonaBot/AlonaBot/sdk/llm"
+	"github.com/AlonaBot/AlonaBot/sdk/ai"
+	"github.com/AlonaBot/AlonaBot/sdk/ai/llm"
 	"github.com/AlonaBot/AlonaBot/sdk/media"
 )
 
@@ -135,7 +165,7 @@ func describeChart(c *sdk.CommandContext, chartPath string) error {
 		Messages: []llm.Message{{
 			Role: llm.RoleUser,
 			Text: "Summarize the key trends in this chart.",
-			Media: []llm.MediaPart{{
+			Media: []ai.MediaPart{{
 				Token:    ref.Token,
 				MIME:     "image/png",
 				Size:     uint64(len(data)),
@@ -161,7 +191,7 @@ import (
 	"fmt"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
-	"github.com/AlonaBot/AlonaBot/sdk/llm"
+	"github.com/AlonaBot/AlonaBot/sdk/ai/llm"
 )
 
 func askWithModel(c *sdk.CommandContext, question string) error {
@@ -193,7 +223,7 @@ func askWithModel(c *sdk.CommandContext, question string) error {
 
 ## Store conversation history {#store-conversation-history}
 
-`sdk/conversation` persists ordered JSON entries private to your plugin under a `key`, providing `List`, `Append`, and `Clear` (for shared chat archives, see [Message History Archive](history.md)):
+`sdk/conversation` persists ordered JSON entries private to your plugin under a `key`, providing `List`, `Append`, and `Clear`:
 
 ```go title="conversation.go"
 package plugin
@@ -202,8 +232,8 @@ import (
 	"encoding/json"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/ai/llm"
 	"github.com/AlonaBot/AlonaBot/sdk/conversation"
-	"github.com/AlonaBot/AlonaBot/sdk/llm"
 )
 
 func registerChatCommands(p *sdk.Plugin) {
@@ -265,7 +295,7 @@ import (
 	"testing"
 
 	"github.com/AlonaBot/AlonaBot/plugintest"
-	"github.com/AlonaBot/AlonaBot/sdk/llm"
+	"github.com/AlonaBot/AlonaBot/sdk/ai/llm"
 )
 
 func TestAsk(t *testing.T) {
@@ -279,4 +309,4 @@ func TestAsk(t *testing.T) {
 
 ## Next steps
 
-For model tool loops (`agent.Run` / `agent.RunStream`), automatically delivered conversation turns (`agent.RunTurn`), and session context inspection (`agent.GetContext`), see [Agent SDK](agent-sdk.md). For persistent objectives, see [Agent Goals](agent-goals.md).
+For model tool loops (`agent.Run` / `agent.RunStream`), automatically delivered conversation turns (`turn.Run`), and session context inspection (`agent.GetContext`), see [Agent SDK](agent-sdk.md).

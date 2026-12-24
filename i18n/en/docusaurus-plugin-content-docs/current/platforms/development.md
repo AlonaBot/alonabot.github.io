@@ -12,7 +12,7 @@ To test a platform from your own Go program, see [Embedding and standalone opera
 
 ## CLI setup
 
-Install the [CLI](../quick-start.md) and Go 1.27.1. Put the matching protocol 3 Telegram Adapter (`v0.6.0`) source next to the todo project, and use SDK `v0.6.0` in your todo plugin.
+Install the [CLI](../quick-start.md) and Go 1.27.1. Put the matching protocol 3 Telegram Adapter (`v0.7.0`) source next to the todo project, and use SDK `v0.7.0` in your todo plugin.
 
 Run from the todo project directory and keep using its `./data` directory.
 

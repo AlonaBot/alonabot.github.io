@@ -7,10 +7,10 @@ For account setup, see [OneBot 11](onebot11.md). Platform packages live in `gith
 
 ## Platform packages
 
-Use the adapter and Core releases built for component protocol 3 (`v0.6.0` below; replace `v0.6.0` with matching commit hashes when tracking an untagged revision):
+Use the adapter and Core releases built for component protocol 3 (`v0.7.0` below; replace `v0.7.0` with matching commit hashes when tracking an untagged revision):
 
 ```sh
-go get github.com/AlonaBot/alonabot-adapter-onebot11@v0.6.0 github.com/AlonaBot/AlonaBot@v0.6.0
+go get github.com/AlonaBot/alonabot-adapter-onebot11@v0.7.0 github.com/AlonaBot/AlonaBot@v0.7.0
 ```
 
 | Package | Purpose |
@@ -123,5 +123,32 @@ func rawGroupInfo(c *sdk.CommandContext) error {
 ```
 
 To read the active account's friend list, call `action.GetFriendList(c, action.GetFriendListParams{})`.
+
+## Read group history
+
+Only OneBot 11 provides `get_group_msg_history`, and it works only in groups. Omit `MessageID` to start with the latest message. This command handler requests the last 20 messages in the current group and replies with the number returned.
+
+```go
+package plugin
+
+import (
+	"fmt"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/alonabot-adapter-onebot11/action"
+)
+
+func groupHistory(c *sdk.CommandContext) error {
+	page, err := action.GetGroupMessageHistory(c, action.GetGroupMessageHistoryParams{Count: 20})
+	if err != nil {
+		return err
+	}
+	return c.Reply(fmt.Sprintf("Messages: %d", len(page.Messages)))
+}
+```
+
+To read older messages, find the earliest message on the page by `Time` and pass its `MessageID` as a string in the next request. Message IDs can be negative, so their size does not show their order. The next page may include the starting message: remove duplicates by message ID, and stop when a page has no new messages.
+
+For long-term storage, receive messages with `p.OnMessage()` and write them to [your plugin’s database](../tutorial/storage.md).
 
 To inspect all available operations and input schemas on a running account, see [Query account capabilities](index.md#query-account-capabilities). For unified messaging, see [Replying to messages](../tutorial/messages.md).

@@ -7,10 +7,10 @@ For account setup, see [Telegram](telegram.md). Use the AlonaBot SDK for common 
 
 ## Import platform packages
 
-Use the adapter and Core releases built for component protocol 3 (`v0.6.0` below; replace `v0.6.0` with matching commit hashes when tracking an untagged revision):
+Use the adapter and Core releases built for component protocol 3 (`v0.7.0` below; replace `v0.7.0` with matching commit hashes when tracking an untagged revision):
 
 ```sh
-go get github.com/AlonaBot/alonabot-adapter-telegram@v0.6.0 github.com/AlonaBot/AlonaBot@v0.6.0
+go get github.com/AlonaBot/alonabot-adapter-telegram@v0.7.0 github.com/AlonaBot/AlonaBot@v0.7.0
 ```
 
 | Package | Purpose |

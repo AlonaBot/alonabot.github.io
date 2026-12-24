@@ -7,10 +7,10 @@ description: 在插件中使用 OneBot 11 权限、扩展事件、专有消息�
 
 ## 平台包
 
-选择同一套组件协议 3 的 Adapter 与主仓版本（下方以 `v0.6.0` 为例；如跟踪开发提交，替换为配套提交哈希），在插件工程执行：
+选择同一套组件协议 3 的 Adapter 与主仓版本（下方以 `v0.7.0` 为例；如跟踪开发提交，替换为配套提交哈希），在插件工程执行：
 
 ```sh
-go get github.com/AlonaBot/alonabot-adapter-onebot11@v0.6.0 github.com/AlonaBot/AlonaBot@v0.6.0
+go get github.com/AlonaBot/alonabot-adapter-onebot11@v0.7.0 github.com/AlonaBot/AlonaBot@v0.7.0
 ```
 
 | 包 | 用途 |
@@ -123,5 +123,32 @@ func rawGroupInfo(c *sdk.CommandContext) error {
 ```
 
 查询当前账号的好友列表可用 `action.GetFriendList(c, action.GetFriendListParams{})`。
+
+## 读取群历史
+
+目前只有 OneBot 11 提供 `get_group_msg_history`，仅限群聊。省略 `MessageID` 时从最新消息开始。下面的命令处理器查询当前群最近 20 条消息，回复实际返回的条数。
+
+```go
+package plugin
+
+import (
+	"fmt"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/alonabot-adapter-onebot11/action"
+)
+
+func groupHistory(c *sdk.CommandContext) error {
+	page, err := action.GetGroupMessageHistory(c, action.GetGroupMessageHistoryParams{Count: 20})
+	if err != nil {
+		return err
+	}
+	return c.Reply(fmt.Sprintf("Messages: %d", len(page.Messages)))
+}
+```
+
+要读取更早的消息，按 `Time` 找到本页最早的一条，把它的 `MessageID` 转成字符串填入下一次请求。消息 ID 可能是负数，不能按大小判断先后。下一页可能包含起点那条消息，请按消息 ID 去重；没有新消息时停止。
+
+插件要长期保存消息时，用 `p.OnMessage()` 接收消息，再写入[插件自己的数据库](../tutorial/storage.md)。
 
 查看运行中账号的全部操作与输入 Schema，见[查询账号能力](index.md#查询账号能力)；通用消息处理见[回复消息](../tutorial/messages.md)。

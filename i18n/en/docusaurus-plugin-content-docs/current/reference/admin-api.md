@@ -1,12 +1,12 @@
 ---
 title: Admin API reference
-description: AlonaBot v0.6.0 Core management HTTP API v2 endpoints, authentication, and request examples.
+description: AlonaBot v0.7.0 Core management HTTP API endpoints, authentication, and request examples.
 ---
 
 import Tabs from "@theme/Tabs";
 import TabItem from "@theme/TabItem";
 
-Core exposes Admin API major version 2 under `/api/v2/` and browser session endpoints under `/api/auth/`. All examples assume the default address `http://127.0.0.1:7650`; if you changed `base_url`, replace the URL and ensure the request `Host` matches `base_url`.
+Core serves management endpoints under `/api/v1` and browser session endpoints under `/api/auth/`. The values of `admin_api_major`, `admin_api_min_major`, and `admin_api_max_major` are all `3`. They only determine WebUI compatibility with Core. All examples assume the default address `http://127.0.0.1:7650`; if you changed `base_url`, replace the URL and ensure the request `Host` matches `base_url`.
 
 ## Authentication and error format
 
@@ -46,15 +46,15 @@ Management errors return JSON `{"code":"FAILED_PRECONDITION","safe_message":"...
 
 ## Core lifecycle and self-update
 
-Query `GET /api/v2/core/lifecycle` first and inspect `can_restart`, `can_shutdown`, and `can_self_update` before issuing lifecycle calls:
+Query `GET /api/v1/core/lifecycle` first and inspect `can_restart`, `can_shutdown`, and `can_self_update` before issuing lifecycle calls:
 
 | Endpoint | Request body | Purpose |
 | --- | --- | --- |
-| `GET /api/v2/core/lifecycle` | None | Inspect runtime environment (`native` / `container` / `managed`) and capability guards |
-| `POST /api/v2/core/lifecycle/restart` | Empty or `{}` | Request a graceful restart; returns `202` when accepted |
-| `POST /api/v2/core/lifecycle/shutdown` | `{"confirm":true}` | Request a graceful shutdown; returns `202` when accepted |
-| `GET /api/v2/core/update/status` | None | Read the current or most recent self-update stage and download progress |
-| `POST /api/v2/core/update/apply` | `{}` or `{"target_version":"0.6.1"}` | Download, verify, and atomically replace Core (keeping a `.bak` backup); returns `202` |
+| `GET /api/v1/core/lifecycle` | None | Inspect runtime environment (`native` / `container` / `managed`) and capability guards |
+| `POST /api/v1/core/lifecycle/restart` | Empty or `{}` | Request a graceful restart; returns `202` when accepted |
+| `POST /api/v1/core/lifecycle/shutdown` | `{"confirm":true}` | Request a graceful shutdown; returns `202` when accepted |
+| `GET /api/v1/core/update/status` | None | Read the current or most recent self-update stage and download progress |
+| `POST /api/v1/core/update/apply` | `{}` or `{"target_version":"0.7.1"}` | Download, verify, and atomically replace Core (keeping a `.bak` backup); returns `202` |
 
 :::note Environment constraints
 Containers upgrade by pulling a new image and recreating the container with the existing volume, Windows installations replace the release archive on the host, and development builds or development component mode disable self-update. In those environments `can_self_update` is `false` and `update/apply` returns `412`. Concurrent component management tasks reject Core lifecycle requests with `409`.
@@ -66,25 +66,25 @@ Containers upgrade by pulling a new image and recreating the container with the 
 ```sh
 # Inspect capabilities
 curl -sS -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
-  http://127.0.0.1:7650/api/v2/core/lifecycle
+  http://127.0.0.1:7650/api/v1/core/lifecycle
 
 # Restart Core
 curl -sS -X POST -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
   -H "Content-Type: application/json" -d '{}' \
-  http://127.0.0.1:7650/api/v2/core/lifecycle/restart
+  http://127.0.0.1:7650/api/v1/core/lifecycle/restart
 
 # Shut down Core (requires explicit confirm: true)
 curl -sS -X POST -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
   -H "Content-Type: application/json" -d '{"confirm":true}' \
-  http://127.0.0.1:7650/api/v2/core/lifecycle/shutdown
+  http://127.0.0.1:7650/api/v1/core/lifecycle/shutdown
 
 # Read update status / start self-update
 curl -sS -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
-  http://127.0.0.1:7650/api/v2/core/update/status
+  http://127.0.0.1:7650/api/v1/core/update/status
 
 curl -sS -X POST -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
-  -H "Content-Type: application/json" -d '{"target_version":"0.6.1"}' \
-  http://127.0.0.1:7650/api/v2/core/update/apply
+  -H "Content-Type: application/json" -d '{"target_version":"0.7.1"}' \
+  http://127.0.0.1:7650/api/v1/core/update/apply
 ```
 
 </TabItem>
@@ -92,27 +92,27 @@ curl -sS -X POST -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
 
 ```powershell
 # Inspect capabilities
-Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v2/core/lifecycle" -Headers $headers
+Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v1/core/lifecycle" -Headers $headers
 
 # Restart Core
-Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:7650/api/v2/core/lifecycle/restart" `
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:7650/api/v1/core/lifecycle/restart" `
   -Headers $headers -ContentType "application/json" -Body '{}'
 
 # Shut down Core (requires explicit confirm: true)
-Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:7650/api/v2/core/lifecycle/shutdown" `
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:7650/api/v1/core/lifecycle/shutdown" `
   -Headers $headers -ContentType "application/json" -Body '{"confirm":true}'
 
 # Read update status / start self-update
-Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v2/core/update/status" -Headers $headers
+Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v1/core/update/status" -Headers $headers
 
-Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:7650/api/v2/core/update/apply" `
-  -Headers $headers -ContentType "application/json" -Body '{"target_version":"0.6.1"}'
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:7650/api/v1/core/update/apply" `
+  -Headers $headers -ContentType "application/json" -Body '{"target_version":"0.7.1"}'
 ```
 
 </TabItem>
 </Tabs>
 
-Sample `GET /api/v2/core/lifecycle` response:
+Sample `GET /api/v1/core/lifecycle` response:
 
 ```json
 {
@@ -127,21 +127,21 @@ Sample `GET /api/v2/core/lifecycle` response:
 
 ## Resource telemetry
 
-`GET /api/v2/core/telemetry?window=5m|15m|30m` returns host metadata, normalized CPU %, RSS memory, and uptime for Core and component process trees, plus role aggregates and in-memory ring history (default `30m`; invalid windows return `400`). Partial sampling failures return available readings alongside an `error` field.
+`GET /api/v1/core/telemetry?window=5m|15m|30m` returns host metadata, normalized CPU %, RSS memory, and uptime for Core and component process trees, plus role aggregates and in-memory ring history (default `30m`; invalid windows return `400`). Partial sampling failures return available readings alongside an `error` field.
 
 <Tabs groupId="shell">
 <TabItem value="unix" label="Linux / macOS">
 
 ```sh
 curl -sS -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
-  "http://127.0.0.1:7650/api/v2/core/telemetry?window=15m"
+  "http://127.0.0.1:7650/api/v1/core/telemetry?window=15m"
 ```
 
 </TabItem>
 <TabItem value="powershell" label="Windows (PowerShell)">
 
 ```powershell
-Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v2/core/telemetry?window=15m" -Headers $headers
+Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v1/core/telemetry?window=15m" -Headers $headers
 ```
 
 </TabItem>
@@ -169,10 +169,10 @@ Sample response (abbreviated):
 
 Config Revisions (`active_revision`) are independent of program Generations (`active_generation`). Core hot-applies or restarts the component according to each field's `reload` policy, returns `409` on a stale baseline, and preserves the effective revision on confirmed failures.
 
-1. `GET /api/v2/plugins/{id}/config` to read `active_generation` and `active_revision` (secrets appear as `{"$secret_set":true}`; never submit secret masks back).
-2. `PATCH /api/v2/plugins/{id}/config/pending` with `base_generation`, `base_revision`, and an RFC 7396 `patch` (or `PUT` with full `config`). If the response includes `operation`, Core has already started applying the change—check `operation.state`; otherwise continue to step 3.
-3. `POST /api/v2/plugins/{id}/config/apply` with the same `base_generation`, `base_revision`, and a unique client-generated `operation_id`.
-4. `GET /api/v2/plugins/{id}/config/operations/{operation_id}` to inspect the final result (`state` is `applied`, `failed`, or `unknown`; re-query with the same `operation_id` if the `POST` response was lost).
+1. `GET /api/v1/plugins/{id}/config` to read `active_generation` and `active_revision` (secrets appear as `{"$secret_set":true}`; never submit secret masks back).
+2. `PATCH /api/v1/plugins/{id}/config/pending` with `base_generation`, `base_revision`, and an RFC 7396 `patch` (or `PUT` with full `config`). If the response includes `operation`, Core has already started applying the change—check `operation.state`; otherwise continue to step 3.
+3. `POST /api/v1/plugins/{id}/config/apply` with the same `base_generation`, `base_revision`, and a unique client-generated `operation_id`.
+4. `GET /api/v1/plugins/{id}/config/operations/{operation_id}` to inspect the final result (`state` is `applied`, `failed`, or `unknown`; re-query with the same `operation_id` if the `POST` response was lost).
 
 <Tabs groupId="shell">
 <TabItem value="unix" label="Linux / macOS">
@@ -180,23 +180,23 @@ Config Revisions (`active_revision`) are independent of program Generations (`ac
 ```sh
 # 1. Read active config, generation, and revision
 curl -sS -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
-  http://127.0.0.1:7650/api/v2/plugins/alonabot-plugin-todo/config
+  http://127.0.0.1:7650/api/v1/plugins/alonabot-plugin-todo/config
 
 # 2. Save pending patch
 curl -sS -X PATCH -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"base_generation":"gen_01","base_revision":3,"patch":{"limit":30}}' \
-  http://127.0.0.1:7650/api/v2/plugins/alonabot-plugin-todo/config/pending
+  http://127.0.0.1:7650/api/v1/plugins/alonabot-plugin-todo/config/pending
 
 # 3. Apply pending config (when step 2 did not return operation)
 curl -sS -X POST -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"operation_id":"op-20261221-01","base_generation":"gen_01","base_revision":3}' \
-  http://127.0.0.1:7650/api/v2/plugins/alonabot-plugin-todo/config/apply
+  http://127.0.0.1:7650/api/v1/plugins/alonabot-plugin-todo/config/apply
 
 # 4. Check operation status
 curl -sS -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
-  http://127.0.0.1:7650/api/v2/plugins/alonabot-plugin-todo/config/operations/op-20261221-01
+  http://127.0.0.1:7650/api/v1/plugins/alonabot-plugin-todo/config/operations/op-20261221-01
 ```
 
 </TabItem>
@@ -204,20 +204,20 @@ curl -sS -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
 
 ```powershell
 # 1. Read active config, generation, and revision
-Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v2/plugins/alonabot-plugin-todo/config" -Headers $headers
+Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v1/plugins/alonabot-plugin-todo/config" -Headers $headers
 
 # 2. Save pending patch
-Invoke-RestMethod -Method Patch -Uri "http://127.0.0.1:7650/api/v2/plugins/alonabot-plugin-todo/config/pending" `
+Invoke-RestMethod -Method Patch -Uri "http://127.0.0.1:7650/api/v1/plugins/alonabot-plugin-todo/config/pending" `
   -Headers $headers -ContentType "application/json" `
   -Body '{"base_generation":"gen_01","base_revision":3,"patch":{"limit":30}}'
 
 # 3. Apply pending config (when step 2 did not return operation)
-Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:7650/api/v2/plugins/alonabot-plugin-todo/config/apply" `
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:7650/api/v1/plugins/alonabot-plugin-todo/config/apply" `
   -Headers $headers -ContentType "application/json" `
   -Body '{"operation_id":"op-20261221-01","base_generation":"gen_01","base_revision":3}'
 
 # 4. Check operation status
-Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v2/plugins/alonabot-plugin-todo/config/operations/op-20261221-01" -Headers $headers
+Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v1/plugins/alonabot-plugin-todo/config/operations/op-20261221-01" -Headers $headers
 ```
 
 </TabItem>
@@ -235,18 +235,56 @@ Sample operation result:
 }
 ```
 
+## Bot accounts
+
+Account IDs are unique across all Adapters, so paths use the account ID directly:
+
+| Endpoint | Request body | Purpose |
+| --- | --- | --- |
+| `GET /api/v1/instances` | None | List accounts; `state` is `running`, `reconnecting`, `failed`, or `stopped`, and `safe_error` explains a reconnect or failure |
+| `POST /api/v1/instances` | See the example below | Create an account under the given Adapter component |
+| `GET /api/v1/instances/{id}` | None | Read the configuration with secrets masked |
+| `PUT /api/v1/instances/{id}` | `{"config":{...}}` | Save an existing account; omitted secrets stay unchanged, and an unknown account returns `404` |
+| `DELETE /api/v1/instances/{id}` | None | Delete the account |
+| `POST /api/v1/instances/{id}/start`, `POST /api/v1/instances/{id}/stop` | None | Start or stop the account |
+
+Request body for creating an account:
+
+```json
+{
+  "package_id": "alonabot-adapter-telegram",
+  "instance_id": "main",
+  "config": { "token": "123456:ABC" }
+}
+```
+
+If another component already provides the platform, the response lists the affected accounts. Submitting again with `"confirm": true` switches to the new component **and clears the existing account configurations**.
+
+## Command policies
+
+`GET` / `PUT /api/v1/plugins/{id}/policies` reads or changes a plugin's command policies. Each command returns the permission declared by the component and the one in effect after overrides. `all` requires every child and `any` requires one:
+
+```json
+{
+  "declared_permission": {"all": {"children": [{"user": "admin"}, {"user": "chat_admin"}]}},
+  "effective_permission": {"any": {"children": [{"user": "admin"}, {"user": "chat_admin"}]}}
+}
+```
+
+A command open to everyone returns `{"anyone":true}`. `overrides` lists overrides by scope. When writing `permissions`, `null` inherits from the parent scope, `[]` allows everyone, and a non-empty list requires any one entry.
+
 ## Logs, traces, execution records, and model usage
 
 | Endpoint | Purpose |
 | --- | --- |
-| `PUT /api/v2/logs/message-content` | Send `{"message_content":false}` to immediately replace message text in log summaries with character counts and media placeholders |
-| `GET /api/v2/traces/{id}/spans` | List spans for a 32-hex `trace_id` (supports `parent_span_id`, `span_id`, `limit`, `cursor`) |
-| `GET /api/v2/traces/{id}/logs` | List correlated logs (supports `span_id`, `scope=direct\|subtree`, `limit`, `cursor`) |
-| `GET /api/v2/traces/{id}/executions` | List Agent execution records for `trace_id` in ascending start-time order |
-| `GET` / `PUT /api/v2/logs/execution-settings` | Read or update capture flags (immediate) and retention days (takes effect on restart); `PUT` updates only supplied fields |
-| `GET /api/v2/usage` | Aggregate model requests, fallbacks, cooldowns, latency, and token usage from `state.sqlite` (works even with file logging disabled) |
+| `PUT /api/v1/logs/message-content` | Send `{"message_content":false}` to immediately replace message text in log summaries with character counts and media placeholders |
+| `GET /api/v1/traces/{id}/spans` | List spans for a 32-hex `trace_id` (supports `parent_span_id`, `span_id`, `limit`, `cursor`) |
+| `GET /api/v1/traces/{id}/logs` | List correlated logs (supports `span_id`, `scope=direct\|subtree`, `limit`, `cursor`) |
+| `GET /api/v1/traces/{id}/executions` | List Agent execution records for `trace_id` in ascending start-time order |
+| `GET` / `PUT /api/v1/logs/execution-settings` | Read or update capture flags and retention days, both effective immediately; `PUT` updates only supplied fields |
+| `GET /api/v1/usage` | Aggregate model requests, fallbacks, cooldowns, latency, and token usage from `state.sqlite` (works even with file logging disabled) |
 
-Query parameters for `GET /api/v2/usage`:
+Query parameters for `GET /api/v1/usage`:
 
 - **Required**: `from`, `to` (Unix milliseconds, half-open `[from, to)`), `bucket` (`hour` or `day`).
 - **Optional**: `timezone` (IANA name, defaulting to Core's local timezone) and exact filters `instance`, `user`, `chat`, `plugin`, `provider`, `model`.
@@ -258,30 +296,30 @@ Query parameters for `GET /api/v2/usage`:
 # Hide message text in log summaries
 curl -sS -X PUT -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
   -H "Content-Type: application/json" -d '{"message_content":false}' \
-  http://127.0.0.1:7650/api/v2/logs/message-content
+  http://127.0.0.1:7650/api/v1/logs/message-content
 
 # Query trace spans, logs, and Agent execution records
 curl -sS -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
-  http://127.0.0.1:7650/api/v2/traces/0123456789abcdef0123456789abcdef/spans
+  http://127.0.0.1:7650/api/v1/traces/0123456789abcdef0123456789abcdef/spans
 
 curl -sS -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
-  http://127.0.0.1:7650/api/v2/traces/0123456789abcdef0123456789abcdef/logs
+  http://127.0.0.1:7650/api/v1/traces/0123456789abcdef0123456789abcdef/logs
 
 curl -sS -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
-  http://127.0.0.1:7650/api/v2/traces/0123456789abcdef0123456789abcdef/executions
+  http://127.0.0.1:7650/api/v1/traces/0123456789abcdef0123456789abcdef/executions
 
 # Read and update execution capture and retention settings
 curl -sS -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
-  http://127.0.0.1:7650/api/v2/logs/execution-settings
+  http://127.0.0.1:7650/api/v1/logs/execution-settings
 
 curl -sS -X PUT -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"capture_context":true,"capture_response":true,"capture_tools":true,"execution_max_age_days":30,"body_max_age_days":7,"preview_max_age_days":7}' \
-  http://127.0.0.1:7650/api/v2/logs/execution-settings
+  http://127.0.0.1:7650/api/v1/logs/execution-settings
 
 # Query model usage statistics
 curl -sS -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
-  "http://127.0.0.1:7650/api/v2/usage?from=1766188800000&to=1766275200000&bucket=hour&timezone=UTC"
+  "http://127.0.0.1:7650/api/v1/usage?from=1766188800000&to=1766275200000&bucket=hour&timezone=UTC"
 ```
 
 </TabItem>
@@ -289,29 +327,29 @@ curl -sS -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
 
 ```powershell
 # Hide message text in log summaries
-Invoke-RestMethod -Method Put -Uri "http://127.0.0.1:7650/api/v2/logs/message-content" `
+Invoke-RestMethod -Method Put -Uri "http://127.0.0.1:7650/api/v1/logs/message-content" `
   -Headers $headers -ContentType "application/json" -Body '{"message_content":false}'
 
 # Query trace spans, logs, and Agent execution records
-Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v2/traces/0123456789abcdef0123456789abcdef/spans" -Headers $headers
-Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v2/traces/0123456789abcdef0123456789abcdef/logs" -Headers $headers
-Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v2/traces/0123456789abcdef0123456789abcdef/executions" -Headers $headers
+Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v1/traces/0123456789abcdef0123456789abcdef/spans" -Headers $headers
+Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v1/traces/0123456789abcdef0123456789abcdef/logs" -Headers $headers
+Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v1/traces/0123456789abcdef0123456789abcdef/executions" -Headers $headers
 
 # Read and update execution capture and retention settings
-Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v2/logs/execution-settings" -Headers $headers
+Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v1/logs/execution-settings" -Headers $headers
 
-Invoke-RestMethod -Method Put -Uri "http://127.0.0.1:7650/api/v2/logs/execution-settings" `
+Invoke-RestMethod -Method Put -Uri "http://127.0.0.1:7650/api/v1/logs/execution-settings" `
   -Headers $headers -ContentType "application/json" `
   -Body '{"capture_context":true,"capture_response":true,"capture_tools":true,"execution_max_age_days":30,"body_max_age_days":7,"preview_max_age_days":7}'
 
 # Query model usage statistics
-Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v2/usage?from=1766188800000&to=1766275200000&bucket=hour&timezone=UTC" -Headers $headers
+Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v1/usage?from=1766188800000&to=1766275200000&bucket=hour&timezone=UTC" -Headers $headers
 ```
 
 </TabItem>
 </Tabs>
 
-Sample `GET /api/v2/usage` response (abbreviated):
+Sample `GET /api/v1/usage` response (abbreviated):
 
 ```json
 {
@@ -340,9 +378,9 @@ Sample `GET /api/v2/usage` response (abbreviated):
 
 | Endpoint | Request body | Purpose |
 | --- | --- | --- |
-| `GET /api/v2/execution/tasks` | None | List running Agent tasks and pending Core tool confirmations; when Agent is offline, returns `agent_online: false` while still returning `confirmations` |
-| `POST /api/v2/execution/tasks/{run_id}/cancel` | None | Ask the official Agent to cancel `run_id`, recording an audit log and execution event |
-| `POST /api/v2/execution/confirmations/{id}` | `{"decision":"allow"}` or `{"decision":"deny"}` | Resolve a pending confirmation; shares a lock with chat buttons and returns `409` (`CONFIRMATION_GONE`) if expired, handled, or voided |
+| `GET /api/v1/execution/tasks` | None | List running Agent tasks and pending Core tool confirmations; when Agent is offline, returns `agent_online: false` while still returning `confirmations` |
+| `POST /api/v1/execution/tasks/{run_id}/cancel` | None | Ask the official Agent to cancel `run_id`, recording an audit log and execution event |
+| `POST /api/v1/execution/confirmations/{id}` | `{"decision":"allow"}` or `{"decision":"deny"}` | Resolve a pending confirmation; shares a lock with chat buttons and returns `409` (`CONFIRMATION_GONE`) if expired, handled, or voided |
 
 <Tabs groupId="shell">
 <TabItem value="unix" label="Linux / macOS">
@@ -350,16 +388,16 @@ Sample `GET /api/v2/usage` response (abbreviated):
 ```sh
 # List live tasks and pending confirmations
 curl -sS -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
-  http://127.0.0.1:7650/api/v2/execution/tasks
+  http://127.0.0.1:7650/api/v1/execution/tasks
 
 # Cancel an active Agent task
 curl -sS -X POST -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
-  http://127.0.0.1:7650/api/v2/execution/tasks/run_01/cancel
+  http://127.0.0.1:7650/api/v1/execution/tasks/run_01/cancel
 
 # Approve or deny a pending tool confirmation
 curl -sS -X POST -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
   -H "Content-Type: application/json" -d '{"decision":"allow"}' \
-  http://127.0.0.1:7650/api/v2/execution/confirmations/confirm_01
+  http://127.0.0.1:7650/api/v1/execution/confirmations/confirm_01
 ```
 
 </TabItem>
@@ -367,20 +405,20 @@ curl -sS -X POST -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
 
 ```powershell
 # List live tasks and pending confirmations
-Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v2/execution/tasks" -Headers $headers
+Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v1/execution/tasks" -Headers $headers
 
 # Cancel an active Agent task
-Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:7650/api/v2/execution/tasks/run_01/cancel" -Headers $headers
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:7650/api/v1/execution/tasks/run_01/cancel" -Headers $headers
 
 # Approve or deny a pending tool confirmation
-Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:7650/api/v2/execution/confirmations/confirm_01" `
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:7650/api/v1/execution/confirmations/confirm_01" `
   -Headers $headers -ContentType "application/json" -Body '{"decision":"allow"}'
 ```
 
 </TabItem>
 </Tabs>
 
-Sample `GET /api/v2/execution/tasks` response:
+Sample `GET /api/v1/execution/tasks` response:
 
 ```json
 {
@@ -424,10 +462,10 @@ Sample `GET /api/v2/execution/tasks` response:
 
 | Endpoint | Request body | Purpose |
 | --- | --- | --- |
-| `GET /api/v2/core/render` | None | Read `render` settings; token presence is returned as `{"$secret_set":true}` |
-| `PUT /api/v2/core/render` | `{"enabled":true,"endpoint":"...","token":"..."}` | Update settings immediately for the next render; omitted fields keep their values, and `token: null` or `""` clears the token |
-| `GET /api/v2/core/render/status` | None | Return `status` (`ready`, `disabled`, `unconfigured`, `restricted_unsupported`, `unavailable`) plus `/healthz` engine details |
-| `POST /api/v2/core/render/test` | Empty or `{}` | Run a restricted Chromium sample render with saved settings, returning a base64 PNG preview, dimensions, and duration, or redacted `error_stage` and `error` |
+| `GET /api/v1/core/render` | None | Read `render` settings; token presence is returned as `{"$secret_set":true}` |
+| `PUT /api/v1/core/render` | `{"enabled":true,"endpoint":"...","token":"..."}` | Update settings immediately for the next render; omitted fields keep their values, and `token: null` or `""` clears the token |
+| `GET /api/v1/core/render/status` | None | Return `status` (`ready`, `disabled`, `unconfigured`, `restricted_unsupported`, `unavailable`) plus `/healthz` engine details |
+| `POST /api/v1/core/render/test` | Empty or `{}` | Run a restricted Chromium sample render with saved settings, returning a base64 PNG preview, dimensions, and duration, or redacted `error_stage` and `error` |
 
 <Tabs groupId="shell">
 <TabItem value="unix" label="Linux / macOS">
@@ -437,18 +475,18 @@ Sample `GET /api/v2/execution/tasks` response:
 curl -sS -X PUT -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"enabled":true,"endpoint":"http://127.0.0.1:8999","token":"${RENDER_TOKEN}"}' \
-  http://127.0.0.1:7650/api/v2/core/render
+  http://127.0.0.1:7650/api/v1/core/render
 
 # Read settings, inspect health, and run a test render
 curl -sS -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
-  http://127.0.0.1:7650/api/v2/core/render
+  http://127.0.0.1:7650/api/v1/core/render
 
 curl -sS -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
-  http://127.0.0.1:7650/api/v2/core/render/status
+  http://127.0.0.1:7650/api/v1/core/render/status
 
 curl -sS -X POST -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
   -H "Content-Type: application/json" -d '{}' \
-  http://127.0.0.1:7650/api/v2/core/render/test
+  http://127.0.0.1:7650/api/v1/core/render/test
 ```
 
 </TabItem>
@@ -456,22 +494,22 @@ curl -sS -X POST -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
 
 ```powershell
 # Save render service settings
-Invoke-RestMethod -Method Put -Uri "http://127.0.0.1:7650/api/v2/core/render" `
+Invoke-RestMethod -Method Put -Uri "http://127.0.0.1:7650/api/v1/core/render" `
   -Headers $headers -ContentType "application/json" `
   -Body '{"enabled":true,"endpoint":"http://127.0.0.1:8999","token":"${RENDER_TOKEN}"}'
 
 # Read settings, inspect health, and run a test render
-Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v2/core/render" -Headers $headers
-Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v2/core/render/status" -Headers $headers
+Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v1/core/render" -Headers $headers
+Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v1/core/render/status" -Headers $headers
 
-Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:7650/api/v2/core/render/test" `
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:7650/api/v1/core/render/test" `
   -Headers $headers -ContentType "application/json" -Body '{}'
 ```
 
 </TabItem>
 </Tabs>
 
-Sample `GET /api/v2/core/render/status` response:
+Sample `GET /api/v1/core/render/status` response:
 
 ```json
 {
@@ -486,40 +524,3 @@ Sample `GET /api/v2/core/render/status` response:
   }
 }
 ```
-
-## Profile message archive {#profile-message-archive}
-
-`GET /api/v2/profiles/{id}/history` reads the message archive policy for a Profile (including `default`), and `PUT` replaces it. Omitting `days` or setting `0` keeps 30 days; omitting `per_session` or setting `0` leaves the count unlimited. The first limit reached applies.
-
-<Tabs groupId="shell">
-<TabItem value="unix" label="Linux / macOS">
-
-```sh
-# Read the archive policy for default
-curl -sS -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
-  http://127.0.0.1:7650/api/v2/profiles/default/history
-
-# Enable archiving: 30 days, up to 10,000 messages per conversation
-curl -sS -X PUT -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"enabled":true,"days":30,"per_session":10000}' \
-  http://127.0.0.1:7650/api/v2/profiles/default/history
-```
-
-</TabItem>
-<TabItem value="powershell" label="Windows (PowerShell)">
-
-```powershell
-# Read the archive policy for default
-Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v2/profiles/default/history" -Headers $headers
-
-# Enable archiving: 30 days, up to 10,000 messages per conversation
-Invoke-RestMethod -Method Put -Uri "http://127.0.0.1:7650/api/v2/profiles/default/history" `
-  -Headers $headers -ContentType "application/json" `
-  -Body '{"enabled":true,"days":30,"per_session":10000}'
-```
-
-</TabItem>
-</Tabs>
-
-See [Profiles](../usage/profiles.md#message-archive) for Profile scope and plugin access considerations.

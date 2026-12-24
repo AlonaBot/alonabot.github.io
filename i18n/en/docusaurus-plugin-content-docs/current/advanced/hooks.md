@@ -66,7 +66,7 @@ func New(notifySession string) *sdk.Plugin {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				if err := send.SendText(ctx, notifySession, "Still running."); err != nil {
+				if err := send.Text(ctx, notifySession, "Still running."); err != nil {
 					slog.Warn("send heartbeat failed", "error", err)
 				}
 			}
@@ -138,13 +138,13 @@ import (
 
 func registerSendHooks(p *sdk.Plugin) {
 	p.BeforeSend().Priority(10).
-		Handle(func(c *sdk.BeforeSendContext, to string, chain message.Chain) (message.Chain, error) {
+		Handle(func(c *sdk.SendContext, to string, chain message.Chain) (message.Chain, error) {
 			slog.Debug("outgoing message", "session", to, "segments", len(chain))
 			return nil, nil
 		})
 
 	p.AfterSend().
-		Handle(func(c *sdk.AfterSendContext, to string, res *message.SendResult, sendErr error) error {
+		Handle(func(c *sdk.SendContext, to string, res *message.SendResult, sendErr error) error {
 			if sendErr != nil {
 				slog.Warn("send failed", "to", to, "error", sendErr)
 			}
@@ -155,4 +155,4 @@ func registerSendHooks(p *sdk.Plugin) {
 
 To add a footer only to your own plugin's replies, format the reply inside the handler instead of installing a global `BeforeSend` hook.
 
-For Agent run, request, tool, and compaction hooks, see [AI Hooks](agent-hooks.md).
+For Agent run, request, and compaction hooks, see [AI Hooks](agent-hooks.md).

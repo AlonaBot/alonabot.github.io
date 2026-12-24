@@ -77,7 +77,7 @@ AlonaBot 当前使用组件协议 **3.0**：
 | --- | --- | --- |
 | 消息与发送 | 发送、编辑、撤回、格式描述、回复配置 | `c.Reply` / `c.Send` / `c.Stream` / `sdk/send` / `sdk/message` |
 | 媒体与渲染 | 上传/下载媒体、签发 Grant、读取渲染服务设置 | `sdk/media`、`sdk/render` |
-| 归档与历史 | 查询消息归档、触发平台补拉、清空上下文 | `sdk/history`、`sdk/conversation` |
+| 对话历史 | 读取、追加和清空插件私有的对话记录 | `sdk/conversation` |
 | 服务、广播与工具 | 跨插件 RPC 与流式 RPC、发现、PubSub、工具列举/调用/策略/确认 | `sdk/rpc`、`sdk/pubsub`、`sdk/tool` |
 | 延续与调度 | 请求延续、等待下一条消息、动态定时任务 | `c.Continue` / `c.Wait`、`sdk/task` |
 | 组件与配置 | 查询已安装组件、安装组件、配置与 Profile 读取 | `sdk/packages`、`sdk/config` |

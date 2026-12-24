@@ -1,6 +1,6 @@
 ---
 title: 配置文件（Profile）
-description: 按机器人账号或会话覆盖插件设置、会话访问、工具策略与消息归档。
+description: 按机器人账号或会话覆盖插件设置、会话访问与工具策略。
 ---
 
 **配置文件**（Profile）保存一组配置覆盖值，可分配给 Adapter 实例或单个聊天会话。未分配时使用 `default`。
@@ -51,7 +51,7 @@ alonabot profile unset <ID> alonabot-plugin-todo limit
 
 ## 会话访问控制
 
-在 WebUI 的**配置文件 → 平台与消息**中选择会话访问模式（或通过管理 API `GET`/`PUT /api/v2/profiles/{id}/session-access` 读写）：
+在 WebUI 的**配置文件 → 平台与消息**中选择会话访问模式（或通过管理 API `GET`/`PUT /api/v1/profiles/{id}/session-access` 读写）：
 
 | 模式 | 行为 |
 | --- | --- |
@@ -75,16 +75,6 @@ alonabot profile unset <ID> alonabot-plugin-todo limit
 - 私聊：`main:private:123456789`
 - 群聊：`main:group:-100123456`
 - 群内话题（带 `#话题ID`）：`main:group:-100123456#42`
-
-## 消息归档 {#message-archive}
-
-每个 Profile（含 `default`）独立控制消息归档，默认关闭。Core 将收发消息及编辑存入 `history.sqlite`，撤回消息仅保留删除标记。
-
-:::caution 归档读取权限
-**开启后，所有已安装插件均可读取该 Profile 覆盖会话的归档记录。** 开启前请确认信任已安装插件，并核对该 Profile 分配到的实例与会话。
-:::
-
-使用管理 API `GET`/`PUT /api/v2/profiles/{id}/history` 查看或更新归档策略（`days` 省略或为 `0` 时保留 30 天，`per_session` 省略或为 `0` 时不限条数，两个上限取先达到者），详见[管理 API 参考](../reference/admin-api.md#消息归档策略)。插件查询归档的 SDK 用法见[消息归档与平台补拉](../advanced/history.md)。
 
 ## 工具与操作策略
 

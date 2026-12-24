@@ -24,6 +24,14 @@ todo.Command("purge").Permission(permission.Admin).Handle(purge)
 todo.Command("purge").Permission(permission.Admin.Or(permission.ChatAdmin)).Handle(purge)
 ```
 
+用 `And` 表示同时满足，条件可以嵌套。下面要求用户既是机器人管理员，又是当前群的管理员：
+
+```go
+todo.Command("wipe").Permission(permission.Admin.And(permission.ChatAdmin)).Handle(wipe)
+```
+
+`a.Or(b).And(c)` 表示「a 或 b」且 c。**`permission.Anyone.Or(...)` 等于任何人**，从列表累加条件时，从第一项实际权限开始。
+
 没有权限时 Handler 不会被调用，用户也不会收到提示。
 
 ### 给一组命令设权限
@@ -35,6 +43,18 @@ todo.Command("purge").Permission(permission.Admin.Or(permission.ChatAdmin)).Hand
 	admin.Command("purge").Handle(purge)                          // 管理员
 	admin.Command("stats").Permission(permission.User).Handle(stats)     // 所有用户
 ```
+
+### 其他入口的权限
+
+各类入口都用 `.Permission(...)`，可用条件和缺省值不同：
+
+| 入口 | 缺省 | 可用条件 |
+| --- | --- | --- |
+| 命令、文本匹配、Raw | `permission.User` | `sdk/permission` |
+| 按钮 | `permission.Anyone` | `sdk/permission` |
+| RPC | `caller.Self` | `sdk/permission/caller`，可追加用户权限，见[插件之间协作](services.md#访问控制与调用方身份) |
+| AI 工具 | 无，必须声明 | `sdk/permission/caller`，可追加用户权限，见 [AI 工具](tools.md#限制谁能调用) |
+| HTTP 接口 | `request.OwnPage` | `sdk/permission/request`，见[网页与 HTTP 接口](http.md#访问地址登录与管理员凭证) |
 
 平台专属权限见 [Telegram SDK](../platforms/telegram-sdk.md) 与 [OneBot 11 SDK](../platforms/onebot11-sdk.md)。
 
@@ -62,7 +82,7 @@ func list(c *sdk.CommandContext) error {
 ```go
 func registerCompact(p *sdk.Plugin) {
     p.Command("compact").Permission(permission.User).
-        AvailableWhen(func(c *sdk.AvailabilityContext) (bool, error) {
+        AvailableWhen(func(c *sdk.CheckContext) (bool, error) {
             return c.IsPrivate() || c.Has(permission.ChatAdmin), nil
         }).
         Handle(func(c *sdk.CommandContext) error {
@@ -73,7 +93,7 @@ func registerCompact(p *sdk.Plugin) {
 
 Core 在 `/help` 或命令查询列出命令时执行判断，返回 `false` 就对该用户隐藏命令。用户直接输入命令或别名时，Core 在派发前复查，返回 `false` 就拒绝执行且不回复。
 
-`AvailabilityContext` 只提供调用者和会话身份，没有事件。需要读取事件时用 `Rule`：它只在派发时过滤事件，返回 `false` 会静默跳过当前 Handler，让其他处理器继续处理，命令列表保持不变。
+`sdk.CheckContext` 只提供调用者和会话身份，没有事件。需要读取事件时用 `Rule`：它只在派发时过滤事件，返回 `false` 会静默跳过当前 Handler，让其他处理器继续处理，命令列表保持不变。
 
 平台原生命令菜单无法按会话区分，因此会省略带 `AvailableWhen` 的命令。WebUI 的命令策略页会为这些命令显示「动态可用」标记。
 

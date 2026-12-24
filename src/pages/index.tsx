@@ -127,7 +127,7 @@ function TrackIcon({ id }: { id: TrackId }): ReactNode {
   );
 }
 
-const INSTALL_CMD = "go install github.com/AlonaBot/AlonaBot/cmd/alonabot@v0.6.0";
+const INSTALL_CMD = "go install github.com/AlonaBot/AlonaBot/cmd/alonabot@v0.7.0";
 
 export default function Home(): ReactNode {
   const { siteConfig, i18n } = useDocusaurusContext();

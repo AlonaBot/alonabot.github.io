@@ -1,11 +1,11 @@
 ---
 title: Event routing, backpressure, and delivery
-description: How a message moves through inbound verification, admission budgets, hooks, command matching, outbound preflight, and archiving.
+description: How a message moves through inbound verification, admission budgets, hooks, command matching and outbound preflight.
 ---
 
 import MessageJourney from "@site/src/components/MessageJourney";
 
-This page traces the end-to-end Core pipeline for an inbound message and its outbound reply: how Core rebuilds trusted identity, bounds queue pressure, resolves routing precedence, checks platform formats before sending, and records confirmed history.
+This page traces the end-to-end Core pipeline for an inbound message and its outbound reply: how Core rebuilds trusted identity, bounds queue pressure, resolves routing precedence and checks platform formats before sending.
 
 ## Message walkthrough
 
@@ -35,7 +35,7 @@ Inside the dispatch pipeline, Core evaluates stages in strict order:
 
 | Order | Stage | Behavior and short-circuit rules |
 | --- | --- | --- |
-| 1 | **Conversation access & Core roles** | Applies effective Profile access rules to decide if this conversation may trigger the bot, and computes `user` / `admin` roles from Core's `admins` settings. If archiving is enabled for the Profile, inbound messages are written to `history.sqlite`. |
+| 1 | **Conversation access & Core roles** | Applies effective Profile access rules to decide if this conversation may trigger the bot, and computes `user` / `admin` roles from Core's `admins` settings. |
 | 2 | **PreEvent hooks** | Runs active plugins' inbound hooks ordered by ascending `Priority`. Hooks may rewrite the business payload or call `c.StopPropagation()` to halt dispatch. |
 | 3 | **Pending multi-turn `Wait`** | If a plugin is awaiting the next message from the same actor in the same conversation inside a continuation, matching messages are claimed here and skip command matching. |
 | 4 | **Command matching & argument binding** | Splits command paths using the conversation's effective prefixes, checks static permissions and dynamic `AvailableWhen`, and binds arguments from the Handler signature or struct tags. |
@@ -55,11 +55,3 @@ Calls to `c.Reply`, `c.Send`, `c.SendTo`, and `c.Stream` all flow through Core's
    - **`SendAccepted`**: Platform confirmed delivery and returned message handles; streaming replies advance their confirmed `Accepted` prefix only on `SendAccepted`.
    - **`SendUnknown`**: Request timed out or aborted with uncertain platform outcome; leaves `Accepted` unchanged and sets `Unknown: true` so the plugin decides what to do.
 6. **Asynchronous `AfterSend`**: Receipts return to the plugin immediately; `AfterSend` hooks observe in a separate background task so slow observers never delay user replies.
-
-## Message archive and recall tombstones
-
-When a conversation's effective Profile enables **Message Archive**, Core stores shared history in `history.sqlite`:
-
-- **Scope**: Stores inbound messages, platform-confirmed outbound content, and results of explicit **Platform Pulls**. Unconfirmed failed sends are never recorded as confirmed history.
-- **Separate cursors**: Local archive queries use archive cursors while upstream platform pulls use platform pagination tokens.
-- **Recall tombstones**: When a message is recalled, Core removes its body and writes a tombstone storing only conversation and message identifiers. Tombstones outlive body retention so late replays or platform pulls cannot resurrect deleted text.
