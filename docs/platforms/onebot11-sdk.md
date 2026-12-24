@@ -17,7 +17,7 @@ go get github.com/AlonaBot/alonabot-adapter-onebot11@v0.7.0 github.com/AlonaBot/
 | --- | --- |
 | `perm` | 群主、群管理员与好友权限 |
 | `event` | 平台扩展事件（戳一戳、禁言、入群申请等） |
-| `segment` | 平台专有消息段（表情、全体成员、卡片等） |
+| `message` | 平台专有消息段（表情、全体成员、卡片等） |
 | `action` | 类型化平台动作与跨会话调用 |
 
 ## 平台权限
@@ -47,7 +47,7 @@ func registerOneBotCommands(p *sdk.Plugin) {
 
 ## 平台事件与消息段
 
-直接将 `event` 包导出的事件声明传给 `p.On`（会话事件）或 `p.OnAccount`（账号事件）；通过 `segment` 包构造 QQ 表情、全体成员提及等专有消息段：
+直接将 `event` 包导出的事件声明传给 `p.On`（会话事件）或 `p.OnAccount`（账号事件）；通过 `message` 包构造 QQ 表情、全体成员提及等专有消息段：
 
 ```go
 package plugin
@@ -56,17 +56,17 @@ import (
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
 	obevent "github.com/AlonaBot/alonabot-adapter-onebot11/event"
-	obseg "github.com/AlonaBot/alonabot-adapter-onebot11/segment"
+	obmessage "github.com/AlonaBot/alonabot-adapter-onebot11/message"
 )
 
 func registerOneBotEventsAndSegments(p *sdk.Plugin) {
 	p.On(obevent.Poke).Handle(func(c *sdk.EventContext, e *obevent.Target) error {
-		return c.Reply("Don't poke "+e.TargetID, obseg.NewFace("178"))
+		return c.Reply("Don't poke "+e.TargetID, obmessage.Face("178"))
 	})
 
 	p.Command("announce").Handle(func(c *sdk.CommandContext) error {
 		_, err := c.Send(message.Chain{
-			obseg.AtAll(),
+			obmessage.AtAll(),
 			message.Text(" Maintenance starts in 5 minutes."),
 		})
 		return err
@@ -74,7 +74,7 @@ func registerOneBotEventsAndSegments(p *sdk.Plugin) {
 }
 ```
 
-常用扩展事件包括 `obevent.Poke`、`obevent.GroupBan`、`obevent.GroupAdmin`、`obevent.GroupUpload`、`obevent.FriendRequest`、`obevent.GroupRequest`；常用消息段包括 `obseg.NewFace`、`obseg.AtAll`、`obseg.NewShare`、`obseg.NewMusic`、`obseg.NewLocation`、`obseg.ForwardRef`。
+常用扩展事件包括 `obevent.Poke`、`obevent.GroupBan`、`obevent.GroupAdmin`、`obevent.GroupUpload`、`obevent.FriendRequest`、`obevent.GroupRequest`；常用消息段包括 `obmessage.Face`、`obmessage.AtAll`、`obmessage.Share`、`obmessage.Music`、`obmessage.CustomMusic`、`obmessage.Location`、`obmessage.ForwardRef`。各函数直接接收参数，例如 `obmessage.Music("qq", "123")`；没有对应函数的消息段用 `obmessage.Raw("poke", data)` 发送，`data` 是该段 `data` 对象的 JSON 文本。
 
 ## 平台动作、`To(sid)` 与 `CallRaw`
 

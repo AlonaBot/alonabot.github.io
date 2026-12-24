@@ -17,7 +17,7 @@ go get github.com/AlonaBot/alonabot-adapter-onebot11@v0.7.0 github.com/AlonaBot/
 | --- | --- |
 | `perm` | Group owner, administrator, and friend permissions |
 | `event` | Platform extension events (pokes, bans, join requests, etc.) |
-| `segment` | Platform-specific segments (faces, mention-all, cards, etc.) |
+| `message` | Platform-specific segments (faces, mention-all, cards, etc.) |
 | `action` | Typed platform actions and explicit cross-session calls |
 
 ## Platform permissions
@@ -47,7 +47,7 @@ func registerOneBotCommands(p *sdk.Plugin) {
 
 ## Platform events and segments
 
-Pass exported event declarations from `event` to `p.On` (chat events) or `p.OnAccount` (account events), and build native segments such as QQ faces or mention-all with `segment`:
+Pass exported event declarations from `event` to `p.On` (chat events) or `p.OnAccount` (account events), and build native segments such as QQ faces or mention-all with `message`:
 
 ```go
 package plugin
@@ -56,17 +56,17 @@ import (
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
 	obevent "github.com/AlonaBot/alonabot-adapter-onebot11/event"
-	obseg "github.com/AlonaBot/alonabot-adapter-onebot11/segment"
+	obmessage "github.com/AlonaBot/alonabot-adapter-onebot11/message"
 )
 
 func registerOneBotEventsAndSegments(p *sdk.Plugin) {
 	p.On(obevent.Poke).Handle(func(c *sdk.EventContext, e *obevent.Target) error {
-		return c.Reply("Don't poke "+e.TargetID, obseg.NewFace("178"))
+		return c.Reply("Don't poke "+e.TargetID, obmessage.Face("178"))
 	})
 
 	p.Command("announce").Handle(func(c *sdk.CommandContext) error {
 		_, err := c.Send(message.Chain{
-			obseg.AtAll(),
+			obmessage.AtAll(),
 			message.Text(" Maintenance starts in 5 minutes."),
 		})
 		return err
@@ -74,7 +74,7 @@ func registerOneBotEventsAndSegments(p *sdk.Plugin) {
 }
 ```
 
-Common extension events include `obevent.Poke`, `obevent.GroupBan`, `obevent.GroupAdmin`, `obevent.GroupUpload`, `obevent.FriendRequest`, and `obevent.GroupRequest`. Common segments include `obseg.NewFace`, `obseg.AtAll`, `obseg.NewShare`, `obseg.NewMusic`, `obseg.NewLocation`, and `obseg.ForwardRef`.
+Common extension events include `obevent.Poke`, `obevent.GroupBan`, `obevent.GroupAdmin`, `obevent.GroupUpload`, `obevent.FriendRequest`, and `obevent.GroupRequest`. Common segments include `obmessage.Face`, `obmessage.AtAll`, `obmessage.Share`, `obmessage.Music`, `obmessage.CustomMusic`, `obmessage.Location`, and `obmessage.ForwardRef`. Each function takes its values directly, for example `obmessage.Music("qq", "123")`. For segments without a dedicated function, use `obmessage.Raw("poke", data)`, where `data` is the JSON text of the segment's `data` object.
 
 ## Platform actions, `To(sid)`, and `CallRaw`
 
