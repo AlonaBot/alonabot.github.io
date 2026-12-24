@@ -82,7 +82,7 @@ return c.Reply(fmt.Sprintf("Per user: %d, per chat: %d", limits.PerUser, limits.
 Added: buy milk (limit 3)
 ```
 
-正式部署后，机器人主人在 WebUI 的插件页面里填表单修改。插件第一次成功启动后，配置也会导出到数据目录下的 `plugins/<插件 ID>/config.json`（密钥项只保存引用），直接改文件后执行 `alonabot reload <插件 ID>` 生效。
+正式部署后，机器人主人在 WebUI 的插件页面里填表单修改。插件第一次成功启动后，配置也会导出到数据目录下的 `plugins/<插件 ID>/config.json`（密钥项只保存引用），直接改文件后执行 `alonabot plugin reload <插件 ID>` 生效。
 
 删掉或改名后留下的旧配置项，WebUI 会列出来，机器人主人可以一键清理。
 
@@ -168,6 +168,6 @@ p.OnConfigChanged(func(ctx context.Context, change config.Change) error {
 
 需要动态选项、自定义配置页或高级绑定时，见[高级配置与动态选项](../advanced/config.md)。
 
-字段默认策略为 `restart`。在 WebUI 点击保存后立即应用。一次提交的字段全为 `hot` 时执行一次热更新回调；混合变化通过重启共同生效。显式 `alonabot reload` 仍走候选代次流程。
+字段默认策略为 `restart`。在 WebUI 点击保存后立即应用。一次提交的字段全为 `hot` 时执行一次热更新回调；混合变化通过重启共同生效。显式 `alonabot plugin reload` 仍走候选代次流程。
 
 下一页：[存储数据](storage.md)。

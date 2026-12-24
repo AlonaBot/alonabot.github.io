@@ -9,7 +9,7 @@ WebUI provides browser-based management. Docker Compose enables it on first star
 
 Open `http://127.0.0.1:7650` or your configured `base_url` and enter the management token.
 
-On first local access, copy the displayed token and confirm you have saved it. You can also read it with `alonabot admin-token show --data-dir <data-directory>`. Credentials are stored in `admin_token`.
+On first local access, copy the displayed token and confirm you have saved it. You can also read it with `alonabot admin token show --data-dir <data-directory>`. Credentials are stored in `admin_token`.
 
 ## Pages
 
@@ -47,5 +47,5 @@ Saved secrets display as set without revealing the value. Enter a new value to r
 WebUI is itself a component. You can replace it with a community interface:
 
 ```sh
-alonabot install <webui-component> --replace --yes
+alonabot plugin install <webui-component> --replace --yes
 ```

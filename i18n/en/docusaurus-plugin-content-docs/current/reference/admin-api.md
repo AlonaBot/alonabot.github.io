@@ -16,7 +16,7 @@ Scripts and external clients authenticate with `Authorization: Bearer <admin-tok
 <TabItem value="unix" label="Linux / macOS">
 
 ```sh
-alonabot admin-token show --data-dir ./data
+alonabot admin token show --data-dir ./data
 export ALONABOT_ADMIN_TOKEN="<admin-token>"
 ```
 
@@ -24,7 +24,7 @@ export ALONABOT_ADMIN_TOKEN="<admin-token>"
 <TabItem value="powershell" label="Windows (PowerShell)">
 
 ```powershell
-alonabot admin-token show --data-dir .\data
+alonabot admin token show --data-dir .\data
 $env:ALONABOT_ADMIN_TOKEN = "<admin-token>"
 $headers = @{ Authorization = "Bearer $env:ALONABOT_ADMIN_TOKEN" }
 ```

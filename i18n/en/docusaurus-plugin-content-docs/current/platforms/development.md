@@ -124,8 +124,8 @@ Open terminal two in the same working directory, set the generated admin token, 
 export ALONABOT_ADMIN_TOKEN="token-from-this-core"
 
 # Inspect the initial trust prompt, then confirm installation
-alonabot install --source author/alonabot-adapter-qq --data-dir ./qq-dev-data
-alonabot install --source author/alonabot-adapter-qq --data-dir ./qq-dev-data --yes
+alonabot plugin install --source author/alonabot-adapter-qq --data-dir ./qq-dev-data
+alonabot plugin install --source author/alonabot-adapter-qq --data-dir ./qq-dev-data --yes
 
 # Creating an account binds the component, enables the Adapter, and starts the account
 alonabot adapter instance create alonabot-adapter-qq qq-main --config ./qq-account.json --data-dir ./qq-dev-data
@@ -138,8 +138,8 @@ alonabot adapter instance create alonabot-adapter-qq qq-main --config ./qq-accou
 $env:ALONABOT_ADMIN_TOKEN = "token-from-this-core"
 
 # Inspect the initial trust prompt, then confirm installation
-alonabot install --source author/alonabot-adapter-qq --data-dir ./qq-dev-data
-alonabot install --source author/alonabot-adapter-qq --data-dir ./qq-dev-data --yes
+alonabot plugin install --source author/alonabot-adapter-qq --data-dir ./qq-dev-data
+alonabot plugin install --source author/alonabot-adapter-qq --data-dir ./qq-dev-data --yes
 
 # Creating an account binds the component, enables the Adapter, and starts the account
 alonabot adapter instance create alonabot-adapter-qq qq-main --config ./qq-account.json --data-dir ./qq-dev-data

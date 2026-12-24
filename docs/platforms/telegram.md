@@ -12,8 +12,8 @@ description: 接入 Telegram 机器人。
 下面用 `/help` 检查接入结果。先在运行中的 Core 上[配置管理 token](../usage/manage.md#准备)，安装并启用 builtin 插件：
 
 ```sh
-alonabot install --source AlonaBot/alonabot-plugin-builtin --yes
-alonabot enable alonabot-plugin-builtin-official
+alonabot plugin install --source AlonaBot/alonabot-plugin-builtin --yes
+alonabot plugin enable alonabot-plugin-builtin-official
 ```
 
 1. 在 Telegram 里找 [@BotFather](https://t.me/BotFather)，发送 `/newbot` 创建机器人，得到 token。

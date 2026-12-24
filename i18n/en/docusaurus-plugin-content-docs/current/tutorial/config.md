@@ -82,7 +82,7 @@ Saving restarts the plugin automatically:
 Added: buy milk (limit 3)
 ```
 
-In a deployed bot, owners edit the form on the WebUI plugin page. After the plugin first starts successfully, its configuration is also exported to `plugins/<plugin ID>/config.json` under the data directory (secrets are stored as references); edit the file and run `alonabot reload <plugin ID>` to apply it.
+In a deployed bot, owners edit the form on the WebUI plugin page. After the plugin first starts successfully, its configuration is also exported to `plugins/<plugin ID>/config.json` under the data directory (secrets are stored as references); edit the file and run `alonabot plugin reload <plugin ID>` to apply it.
 
 The WebUI lists leftover fields from removed or renamed options so owners can clean them up in one step.
 
@@ -168,6 +168,6 @@ p.OnConfigChanged(func(ctx context.Context, change config.Change) error {
 
 For dynamic options, custom config pages, and advanced binding, see [Advanced config & dynamic fields](../advanced/config.md).
 
-The default policy is `restart`. WebUI applies edits when you click Save. If all fields in a submission are `hot`, Core invokes one hot callback. Mixed changes take effect together through a restart. Explicit `alonabot reload` still uses a candidate generation.
+The default policy is `restart`. WebUI applies edits when you click Save. If all fields in a submission are `hot`, Core invokes one hot callback. Mixed changes take effect together through a restart. Explicit `alonabot plugin reload` still uses a candidate generation.
 
 Next: [Storing data](storage.md).

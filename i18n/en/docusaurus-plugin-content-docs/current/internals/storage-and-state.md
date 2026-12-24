@@ -32,7 +32,7 @@ Component configuration has three distinct representations in Core:
 
 1. **Config Schema (`plugin_config_schema.json`)**: Declares field types, defaults, validation rules, `hot` reload flags, and `secret` redaction markers.
 2. **Active Config and Revision**: Core stores the confirmed base configuration and secret paths with a monotonic `revision` number for optimistic concurrency checks. Successful hot updates advance `revision`; normal restarts and idle wakes reuse Active Config.
-3. **Generation Initial Config**: The config snapshot committed when a Generation was created. Restored only when manually rolling back to that Generation via `alonabot rollback`.
+3. **Generation Initial Config**: The config snapshot committed when a Generation was created. Restored only when manually rolling back to that Generation via `alonabot plugin rollback`.
 
 :::tip Snapshot consistency
 Inside a Handler, `config.Config` (and struct binding) reads an immutable snapshot captured when the invocation started. Mid-flight hot reloads never cause torn reads across fields.

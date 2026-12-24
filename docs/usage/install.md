@@ -28,7 +28,7 @@ import TabItem from "@theme/TabItem";
 ```sh
 curl --fail --location -o docker-compose.yml https://raw.githubusercontent.com/AlonaBot/AlonaBot/main/docker-compose.yml
 docker compose up -d
-docker compose exec alonabot alonabot admin-token show --data-dir /data
+docker compose exec alonabot alonabot admin token show --data-dir /data
 ```
 
 </TabItem>
@@ -37,7 +37,7 @@ docker compose exec alonabot alonabot admin-token show --data-dir /data
 ```powershell
 curl.exe --fail --location -o docker-compose.yml https://raw.githubusercontent.com/AlonaBot/AlonaBot/main/docker-compose.yml
 docker compose up -d
-docker compose exec alonabot alonabot admin-token show --data-dir /data
+docker compose exec alonabot alonabot admin token show --data-dir /data
 ```
 
 </TabItem>
@@ -75,7 +75,7 @@ sh install.sh
 | 数据位置 | `/var/lib/alonabot` | `~/Library/Application Support/AlonaBot/data` |
 | 服务 | `alonabot.service`，开机启动 | 当前用户的 launchd 服务，登录后启动 |
 
-凭据可通过 `alonabot admin-token show --data-dir <数据目录>` 读取。
+凭据可通过 `alonabot admin token show --data-dir <数据目录>` 读取。
 
 Core 启动后，在另一终端[安装官方组件](#安装官方组件)。
 
@@ -156,8 +156,8 @@ Core `v0.7.0` 使用组件协议 3，需搭配同样支持协议 3 的官方组�
 归档安装后，在另一个终端安装并启用 WebUI：
 
 ```sh
-alonabot install --source AlonaBot/alonabot-webui --yes
-alonabot enable alonabot-webui-admin
+alonabot plugin install --source AlonaBot/alonabot-webui --yes
+alonabot plugin enable alonabot-webui-admin
 ```
 
 命令示例使用已加入 PATH 的 `alonabot`，并在启动 Core 的目录执行。手动安装使用默认 `data`；系统服务的管理命令追加该服务的数据目录。Docker Compose 已启用 WebUI，直接打开管理界面。
@@ -181,7 +181,7 @@ ssh -N -L 7650:127.0.0.1:7650 user@your-server
 停止 Core 后重新生成，旧 token 和现有管理会话随之失效：
 
 ```sh
-alonabot admin-token reset --data-dir <数据目录>
+alonabot admin token reset --data-dir <数据目录>
 ```
 
 ## 接下来

@@ -12,8 +12,8 @@ After configuring an account, Core installs and enables the official Telegram Ad
 Use `/help` to check the connection. First [configure the management token](../usage/manage.md#preparation) for the running Core, then install and enable the builtin plugin:
 
 ```sh
-alonabot install --source AlonaBot/alonabot-plugin-builtin --yes
-alonabot enable alonabot-plugin-builtin-official
+alonabot plugin install --source AlonaBot/alonabot-plugin-builtin --yes
+alonabot plugin enable alonabot-plugin-builtin-official
 ```
 
 1. Find [@BotFather](https://t.me/BotFather) on Telegram and send `/newbot` to create a bot and obtain a token.
