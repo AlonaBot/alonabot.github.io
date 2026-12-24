@@ -175,19 +175,65 @@ func registerToolCaller(p *sdk.Plugin) {
 		if err != nil {
 			return err
 		}
-		raw, err := tool.Invoke(c, "weather/lookup", args)
+		result, err := tool.Invoke(c, "weather/lookup", args)
 		if errcode.Of(err) == errcode.PermissionDenied {
 			return c.Reply("Tool execution was denied.")
 		}
 		if err != nil {
 			return err
 		}
-		return c.Reply(string(raw))
+		return c.Reply(string(result.Content))
 	})
 }
 ```
 
+`tool.Invoke` returns a `tool.Result`:
+
+| Field | Description |
+| --- | --- |
+| `Content` | JSON returned by the tool, empty if there is no valid result |
+| `Deliveries` | Platform receipts for messages the tool sent through its own context before returning, kept even if the tool fails. Includes sends to other chats and rejected or unknown outcomes, so check `Session` and `Status` |
+| `Terminate` | The tool succeeded and asked to end the turn. The caller decides whether to do so |
+
 `tool.List`, `tool.Invoke`, `tool.Authorize`, and `tool.RequireConfirmation` all require an active handler or continuation context.
+
+## End the turn from a tool
+
+After a tool runs, Agent normally sends another model request to interpret the result. A tool that has already delivered its result to the user, such as one that sends an image, can call `c.Terminate()` on success to save that request:
+
+```go title="terminate.go"
+package plugin
+
+import (
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/message"
+	"github.com/AlonaBot/AlonaBot/sdk/permission/caller"
+)
+
+type ChartIn struct {
+	URL string `json:"url"`
+}
+
+type ChartOut struct {
+	Sent bool `json:"sent"`
+}
+
+func registerChart(p *sdk.Plugin) {
+	p.Tool("chart").Description("Send a chart to the current chat").
+		Permission(caller.ID("@agent")).
+		Handle(func(c *sdk.ToolContext, in ChartIn) (ChartOut, error) {
+			receipt, err := c.SendTo(c.Session(), message.ImageURL(in.URL))
+			if err != nil || receipt.Status != message.SendAccepted {
+				return ChartOut{}, err
+			}
+			return ChartOut{Sent: true}, c.Terminate()
+		})
+}
+```
+
+This takes effect only if every tool in the batch succeeds and asks to end the turn. A failed tool's request is discarded. Agent still processes pending follow-up input. Do not call it from lookup tools, or the model cannot interpret their results.
+
+When a tool sends a message to the current chat with a context method such as `c.SendTo`, Agent does not report an empty response even if the model adds nothing. Package-level functions in `sdk/send` do not count.
 
 ## Require interactive confirmation
 

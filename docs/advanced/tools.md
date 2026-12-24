@@ -175,19 +175,65 @@ func registerToolCaller(p *sdk.Plugin) {
 		if err != nil {
 			return err
 		}
-		raw, err := tool.Invoke(c, "weather/lookup", args)
+		result, err := tool.Invoke(c, "weather/lookup", args)
 		if errcode.Of(err) == errcode.PermissionDenied {
 			return c.Reply("Tool execution was denied.")
 		}
 		if err != nil {
 			return err
 		}
-		return c.Reply(string(raw))
+		return c.Reply(string(result.Content))
 	})
 }
 ```
 
+`tool.Invoke` 返回 `tool.Result`：
+
+| 字段 | 说明 |
+| --- | --- |
+| `Content` | 工具返回的 JSON，没有有效结果时为空 |
+| `Deliveries` | 工具在返回前用自己的上下文发送消息的平台回执，工具报错时仍保留。包含发到其他会话、被拒绝和结果未知的发送，按 `Session` 和 `Status` 判断 |
+| `Terminate` | 工具成功后要求结束本轮，是否照做由调用方决定 |
+
 `tool.List`、`tool.Invoke`、`tool.Authorize` 和 `tool.RequireConfirmation` 均需在活跃 Handler 或其延续回调的上下文中调用。
+
+## 由工具结束本轮
+
+工具执行后，Agent 默认会再请求一次模型来解读结果。已经把结果直接发给用户的工具（如发图）可以在成功时调用 `c.Terminate()`，省去这次请求：
+
+```go title="terminate.go"
+package plugin
+
+import (
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/message"
+	"github.com/AlonaBot/AlonaBot/sdk/permission/caller"
+)
+
+type ChartIn struct {
+	URL string `json:"url"`
+}
+
+type ChartOut struct {
+	Sent bool `json:"sent"`
+}
+
+func registerChart(p *sdk.Plugin) {
+	p.Tool("chart").Description("Send a chart to the current chat").
+		Permission(caller.ID("@agent")).
+		Handle(func(c *sdk.ToolContext, in ChartIn) (ChartOut, error) {
+			receipt, err := c.SendTo(c.Session(), message.ImageURL(in.URL))
+			if err != nil || receipt.Status != message.SendAccepted {
+				return ChartOut{}, err
+			}
+			return ChartOut{Sent: true}, c.Terminate()
+		})
+}
+```
+
+同一批工具须全部成功且都要求结束才生效，工具失败时请求作废。用户已有补充要求时，Agent 会继续处理。查询类工具不要调用它，否则模型无法解读结果。
+
+工具用 `c.SendTo` 等上下文方法把消息发到当前会话后，即使模型没有再回复，Agent 也不会提示空回复。`sdk/send` 的包级函数不计入。
 
 ## 需要人工确认
 
