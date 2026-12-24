@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 520" role="img" aria-label="Core 与组件的关系">
 <title>Core 与组件的关系</title>
-<desc>聊天平台通过 Adapter 连接 Core。Core 统一托管插件、Agent、WebUI 与渲染服务配置，并管理 state、trace、history 和 reply 四个数据库。</desc>
+<desc>聊天平台通过 Adapter 连接 Core。Core 统一托管插件、Agent、WebUI 与渲染服务配置，并管理 state、trace 和 reply 三个数据库。</desc>
 <defs>
   <marker id="arch-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
     <path d="M 0 1 L 9 5 L 0 9 z" fill="var(--ifm-color-primary,#0e7c92)"/>
@@ -36,8 +36,8 @@
 <rect class="core" x="186" y="200" width="448" height="122" rx="16"/>
 <text x="410" y="232" class="label" text-anchor="middle">Core（唯一宿主与路由中心）</text>
 <text x="410" y="257" class="detail" text-anchor="middle">入站核对 · 路由与反压 · 权限与 Profile · 代次与休眠</text>
-<text x="410" y="281" class="detail" text-anchor="middle">消息归档 · 定时任务 · HTTP · 执行追踪与工具确认</text>
-<text x="410" y="306" class="mono" text-anchor="middle">state.sqlite · trace.sqlite · history.sqlite · reply.sqlite</text>
+<text x="410" y="281" class="detail" text-anchor="middle">定时任务 · HTTP · 执行追踪与工具确认</text>
+<text x="410" y="306" class="mono" text-anchor="middle">state.sqlite · trace.sqlite · reply.sqlite</text>
 
 <!-- 左侧：渲染服务 -->
 <rect class="accent-node" x="16" y="218" width="136" height="84" rx="12"/>

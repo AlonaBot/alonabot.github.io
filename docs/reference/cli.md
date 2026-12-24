@@ -3,31 +3,13 @@ title: CLI 参考
 description: alonabot 命令的全部子命令、参数与常用示例。
 ---
 
-使用 `alonabot --version` 查看版本与构建日期，任意子命令加 `--help` 查看参数。
+使用 `alonabot --version` 查看版本与构建日期，任意子命令加 `--help` 查看参数。命令在 `alonabot --help` 中分为三层：**Core Commands**（未分层，专归 Core 运行与维护）、**Management Commands**（按领域分层：`plugin`/`component`、`adapter`、`profile`）与 **Development Commands**（保留在顶层的开发脚手架命令）。
 
-## 开发
-
-### alonabot init
-
-在空目录里创建组件工程，省略目录时使用当前目录。
-
-```sh
-alonabot init my-plugin
-alonabot init my-adapter --role adapter --adapter-id demo --module github.com/acme/my-adapter
-```
-
-| 参数 | 缺省值 | 含义 |
-| --- | --- | --- |
-| `--role` | `plugin` | 组件类型：`plugin`、`adapter`、`agent`、`webui` |
-| `--id` | 目录名 | 组件 ID |
-| `--adapter-id` | 组件 ID | 平台标识，仅用于 Adapter |
-| `--module` | 目录名 | Go module 路径；在已有 Go module 内创建时沿用现有 `go.mod` |
-
-通过版本标签安装的 CLI 在新建模块时自动写入自身版本作为 SDK 依赖并运行 `go mod tidy`；从未打标签源码构建的 CLI 会提示手动指定 SDK 版本。按标签安装 CLI 见[快速上手](../quick-start.md)。
+## Core 命令
 
 ### alonabot run
 
-启动 Core；给出组件工程目录时同时编译并热运行它们，不给目录且当前目录是组件工程时运行当前目录。直接运行 `alonabot` 效果相同。
+启动 Core；给出组件工程目录时同时编译并热运行它们，不给目录且当前目录是组件工程时运行当前目录。直接运行 `alonabot`（不带子命令）会显示帮助菜单。
 
 ```sh
 # 启用终端对话热开发当前目录的组件，并自定义重载轮询间隔
@@ -48,7 +30,204 @@ alonabot run --data-dir ./data --console=false
 | `--stdio` | 关闭 | 所有独立进程组件改用标准输入输出通信 |
 | `--args` | 空 | 覆盖内部调优参数，如 `--args DEV_RELOAD_POLL=1s` |
 
-终端对话中，直接输入文字以管理员 `console:local` 发送私聊，输入 `#编号` 点击最近一条消息下的对应按钮。开发运行时每 500 毫秒轮询源码、`//go:embed` 资源、`go.mod`、`go.sum`、`plugin.yaml`、配置 Schema 与 `i18n/`（跳过数据目录、`vendor`、`testdata` 及 `.`/`_` 开头目录），编译失败保留旧版本运行；`role: webui` 直接提供 `assets/` 静态文件，刷新浏览器即可生效。
+交互终端（TTY）下，终端对话输出紧凑就绪摘要（监听地址、已激活组件数与日志级别），支持富文本实体、多行按钮、媒体卡片与引用预览，并遵循 `NO_COLOR`；非 TTY 管道下保持纯文本输出。直接输入文字以管理员 `console:local` 发送私聊，输入 `#编号` 点击最近一条消息下的对应按钮。开发运行时每 500 毫秒轮询源码、`//go:embed` 资源、`go.mod`、`go.sum`、`plugin.yaml`、配置 Schema 与 `i18n/`（跳过数据目录、`vendor`、`testdata` 及 `.`/`_` 开头目录），编译失败保留旧版本运行；`role: webui` 直接提供 `assets/` 静态文件，刷新浏览器即可生效。
+
+### Core 生命周期与自更新
+
+在运行 Core 的主机或容器内执行。`--data-dir` 指定读取 `core_config.json` 与 `admin_token` 的目录（缺省 `data`）；CLI 以 `base_url` 作为请求 `Host`，缺省连接 `listen`，需要显式指定本机回环地址时加 `--admin-url`。
+
+```sh
+alonabot status
+alonabot update --wait
+alonabot update 0.7.0 --wait
+alonabot update --status
+alonabot restart
+alonabot shutdown --yes
+```
+
+| 命令 | 作用 |
+| --- | --- |
+| `alonabot status` | 查询 Core 版本、运行环境与生命周期能力（重启、停机、自更新） |
+| `alonabot update [版本]` | 触发在线 Core 自更新；`--status` 仅查看当前升级状态，`--wait` 轮询至重启交接或失败 |
+| `alonabot restart` | 优雅重启运行中的 Core 进程 |
+| `alonabot shutdown --yes` | 优雅停止运行中的 Core 进程（必须显式传 `--yes`） |
+
+### 日志
+
+```sh
+alonabot logs --follow
+alonabot logs --source alonabot-plugin-todo --level warn
+alonabot logs --date 2026-11-18 --trace 01234567
+alonabot logs level
+alonabot logs level alonabot-plugin-todo debug
+alonabot logs level global info
+```
+
+| 命令 | 作用 |
+| --- | --- |
+| `alonabot logs` | 读取近期、历史或实时日志（`--follow`、`--source`、`--level`、`--date YYYY-MM-DD`、`--trace`） |
+| `alonabot logs level [ID] [级别]` | 查看或设置日志级别；`ID` 写 `global` 表示全局 |
+
+### 管理员与凭据
+
+```sh
+alonabot admin list
+alonabot admin add telegram:123456789
+alonabot admin remove telegram:123456789
+alonabot admin token init --data-dir ./data
+alonabot admin token show --data-dir ./data
+alonabot admin token reset --data-dir ./data
+```
+
+| 命令 | 作用 |
+| --- | --- |
+| `alonabot admin list` | 列出所有机器人管理员 |
+| `alonabot admin add <平台:用户ID>` | 添加管理员 |
+| `alonabot admin remove <平台:用户ID>` | 移除管理员 |
+| `alonabot admin token show` | 读取持久保存的管理 token（Core 运行时可用） |
+| `alonabot admin token init [--if-missing]` | 在启动 Core 前初始化管理 token（须先停止 Core） |
+| `alonabot admin token reset` | 重新生成并使旧 token 与现有会话失效（须先停止 Core） |
+
+### alonabot diagnose
+
+导出诊断包（Core 停止时同样可用）：
+
+```sh
+alonabot diagnose --data-dir ./data --since 48h -o diagnose.zip
+```
+
+| 参数 | 缺省值 | 含义 |
+| --- | --- | --- |
+| `--since` | `24h` | 包含的日志时间范围 |
+| `--no-logs`、`--no-settings`、`--no-components` | | 排除对应内容 |
+| `--no-redact` | | 不遮盖密钥（导出文件将包含明文密钥） |
+
+### alonabot tune list
+
+列出内部调优参数（超时与上限）及当前值，按需通过 `alonabot run --args` 覆盖：
+
+```sh
+alonabot tune list
+alonabot run --args REQUEST_TIMEOUT=60s
+```
+
+## 管理命令
+
+管理命令均连接本地运行中的 Core，支持 `--data-dir` 与 `--admin-url`。
+
+### 组件（`plugin` / `component`）
+
+`alonabot plugin` 管理已安装的插件、Adapter、Agent 与 WebUI，**`alonabot component` 与之完全等价互为别名**。
+
+```sh
+alonabot plugin list
+alonabot plugin install --source AlonaBot/alonabot-webui --yes
+alonabot plugin enable alonabot-webui-admin
+alonabot plugin pin alonabot-plugin-todo 1.2.0
+alonabot plugin update alonabot-plugin-todo --yes
+alonabot plugin rollback alonabot-plugin-todo <代次ID> --yes
+```
+
+| 命令 | 作用 |
+| --- | --- |
+| `alonabot plugin list` | 列出已安装的组件 |
+| `alonabot plugin install <文件或组件ID>` | 安装本地归档，或可执行文件旁 `packages/` 中的组件 |
+| `alonabot plugin install --source <owner/repo>` | 从 GitHub Release 安装（可附 `--github-api-base`、`--github-download-prefix`） |
+| `alonabot plugin enable <ID>`、`disable <ID>` | 启用、停用 |
+| `alonabot plugin restart <ID>`、`reload <ID>` | 重启进程 / 让修改过的配置生效 |
+| `alonabot plugin update <ID>` | 更新到最新版本 |
+| `alonabot plugin rollback <ID> <代次ID>` | 恢复指定代次的程序、配置和受管数据库 |
+| `alonabot plugin pin <ID> [版本]` | 固定精确 SemVer 版本；省略版本解除固定 |
+| `alonabot plugin uninstall <ID>` | 卸载 |
+
+常用选项：`--yes`（确认执行，否则仅预览受影响对象）、`--replace`（`install` 替换同类 Agent/WebUI）、`--purge-data`（卸载并删数据）、`--purge`（卸载并删数据与配置）。
+
+#### 休眠策略
+
+查看或即时调整空闲插件/Agent 的休眠策略（详见[节省内存](../usage/settings.md#节省内存)）：
+
+```sh
+alonabot plugin sleep
+alonabot plugin sleep alonabot-plugin-todo
+alonabot plugin sleep alonabot-plugin-todo never
+alonabot plugin sleep alonabot-plugin-todo 30m
+alonabot plugin sleep alonabot-plugin-todo auto
+```
+
+| 命令 | 作用 |
+| --- | --- |
+| `alonabot plugin sleep` | 输出全局休眠设置及所有插件/Agent 的策略与运行态 |
+| `alonabot plugin sleep <ID>` | 查看单个组件的策略与运行态 |
+| `alonabot plugin sleep <ID> never` | 禁止该组件休眠 |
+| `alonabot plugin sleep <ID> <时长>` | 设置自定义空闲时长（如 `30m`） |
+| `alonabot plugin sleep <ID> auto` | 移除覆盖，恢复自动休眠判定 |
+
+### 平台账号
+
+```sh
+alonabot adapter instance list
+alonabot adapter instance create alonabot-adapter-telegram main --config tg.json
+alonabot adapter instance stop main
+alonabot adapter instance start main
+alonabot adapter actions main
+alonabot adapter call main get_me --params "{}"
+alonabot adapter call get_chat --to "main:group:-100123456" --params-file params.json
+```
+
+| 命令 | 作用 |
+| --- | --- |
+| `alonabot adapter instance create <组件ID> <账号名> [--config 文件]` | 添加账号 |
+| `alonabot adapter instance start <账号名>`、`stop <账号名>`、`delete <账号名>` | 启动、停止、删除 |
+| `alonabot adapter instance list` | 查看账号及运行状态 |
+| `alonabot adapter actions <账号名> [操作]` | 查询实时操作与输入 Schema |
+| `alonabot adapter call <账号名> <操作> [--params JSON \| --params-file 文件]` | 调用账号级操作 |
+| `alonabot adapter call <操作> --to "<SID>" [--params JSON \| --params-file 文件]` | 调用会话级操作 |
+
+### 配置文件
+
+用法见[配置文件（Profile）](../usage/profiles.md)。
+
+```sh
+alonabot profile list
+alonabot profile create work --from default
+alonabot profile rename <ID> office
+alonabot profile set <ID> alonabot-plugin-todo limit 50
+alonabot profile unset <ID> alonabot-plugin-todo limit
+alonabot profile assign <ID> "main:group:-100123456"
+alonabot profile unassign "main:group:-100123456"
+alonabot profile delete <ID>
+```
+
+| 命令 | 作用 |
+| --- | --- |
+| `alonabot profile list` | 列出所有配置文件及会话计数 |
+| `alonabot profile create <名字> [--from ID]` | 新建配置文件，可复制已有配置 |
+| `alonabot profile rename <ID> <名字>` | 重命名 |
+| `alonabot profile delete <ID>` | 删除 |
+| `alonabot profile assign <ID> <实例名或SID>` | 指派给实例或会话 |
+| `alonabot profile unassign <实例名或SID>` | 取消指派 |
+| `alonabot profile set <ID> <插件ID> <配置项> <JSON值>` | 设置字段覆盖 |
+| `alonabot profile unset <ID> <插件ID> <配置项>` | 移除覆盖并恢复基础值 |
+
+## 开发命令
+
+### alonabot init
+
+在空目录里创建组件工程，省略目录时使用当前目录。
+
+```sh
+alonabot init my-plugin
+alonabot init my-adapter --role adapter --adapter-id demo --module github.com/acme/my-adapter
+```
+
+| 参数 | 缺省值 | 含义 |
+| --- | --- | --- |
+| `--role` | `plugin` | 组件类型：`plugin`、`adapter`、`agent`、`webui` |
+| `--id` | 目录名 | 组件 ID |
+| `--adapter-id` | 组件 ID | 平台标识，仅用于 Adapter |
+| `--module` | 目录名 | Go module 路径；在已有 Go module 内创建时沿用现有 `go.mod` |
+
+通过版本标签安装的 CLI 在新建模块时自动写入自身版本作为 SDK 依赖并运行 `go mod tidy`；从未打标签源码构建的 CLI 会提示手动指定 SDK 版本。按标签安装 CLI 见[快速上手](../quick-start.md)。
 
 ### alonabot check
 
@@ -98,170 +277,3 @@ alonabot pack . --target linux/amd64 --target darwin/arm64 --out ./dist
 | `--tags` | Go build tags |
 
 归档命名为 `<组件ID>-<版本>-<系统>-<架构>.tar.gz`；纯静态 WebUI 生成 `<组件ID>-<版本>-any.tar.gz`。
-
-## 管理
-
-在运行 Core 的主机或容器内执行。`--data-dir` 指定读取 `core_config.json` 与 `admin_token` 的目录（缺省 `data`）；CLI 以 `base_url` 作为请求 `Host`，缺省连接 `listen`，需要显式指定本机回环地址时加 `--admin-url`。
-
-### 组件
-
-```sh
-alonabot list
-alonabot install --source AlonaBot/alonabot-webui --yes
-alonabot enable alonabot-webui-admin
-alonabot pin alonabot-plugin-todo 1.2.0
-alonabot update alonabot-plugin-todo --yes
-alonabot rollback alonabot-plugin-todo <代次ID> --yes
-```
-
-| 命令 | 作用 |
-| --- | --- |
-| `alonabot list` | 列出已安装的组件 |
-| `alonabot install <文件或组件ID>` | 安装本地归档，或可执行文件旁 `packages/` 中的组件 |
-| `alonabot install --source <owner/repo>` | 从 GitHub Release 安装（可附 `--github-api-base`、`--github-download-prefix`） |
-| `alonabot enable <ID>`、`disable <ID>` | 启用、停用 |
-| `alonabot restart <ID>`、`reload <ID>` | 重启进程 / 让修改过的配置生效 |
-| `alonabot update <ID>` | 更新到最新版本 |
-| `alonabot rollback <ID> <代次ID>` | 恢复指定代次的程序、配置和受管数据库 |
-| `alonabot pin <ID> [版本]` | 固定精确 SemVer 版本；省略版本解除固定 |
-| `alonabot uninstall <ID>` | 卸载 |
-
-常用选项：`--yes`（确认执行，否则仅预览受影响对象）、`--replace`（`install` 替换同类 Agent/WebUI）、`--purge-data`（卸载并删数据）、`--purge`（卸载并删数据与配置）。
-
-### 休眠策略
-
-查看或即时调整空闲插件/Agent 的休眠策略（详见[节省内存](../usage/settings.md#节省内存)）：
-
-```sh
-alonabot sleep-policy
-alonabot sleep-policy alonabot-plugin-todo
-alonabot sleep-policy alonabot-plugin-todo never
-alonabot sleep-policy alonabot-plugin-todo 30m
-alonabot sleep-policy alonabot-plugin-todo auto
-```
-
-| 命令 | 作用 |
-| --- | --- |
-| `alonabot sleep-policy` | 输出全局休眠设置及所有插件/Agent 的策略与运行态 |
-| `alonabot sleep-policy <ID>` | 查看单个组件的策略与运行态 |
-| `alonabot sleep-policy <ID> never` | 禁止该组件休眠 |
-| `alonabot sleep-policy <ID> <时长>` | 设置自定义空闲时长（如 `30m`） |
-| `alonabot sleep-policy <ID> auto` | 移除覆盖，恢复自动休眠判定 |
-
-### 机器人管理员
-
-```sh
-alonabot admin list
-alonabot admin add telegram:123456789
-alonabot admin remove telegram:123456789
-```
-
-| 命令 | 作用 |
-| --- | --- |
-| `alonabot admin list` | 列出所有机器人管理员 |
-| `alonabot admin add <平台:用户ID>` | 添加管理员 |
-| `alonabot admin remove <平台:用户ID>` | 移除管理员 |
-
-### 平台账号
-
-```sh
-alonabot adapter instance list
-alonabot adapter instance create alonabot-adapter-telegram main --config tg.json
-alonabot adapter instance stop main
-alonabot adapter instance start main
-alonabot adapter actions main
-alonabot adapter call main get_me --params "{}"
-alonabot adapter call get_chat --to "main:group:-100123456" --params-file params.json
-```
-
-| 命令 | 作用 |
-| --- | --- |
-| `alonabot adapter instance create <组件ID> <账号名> [--config 文件]` | 添加账号 |
-| `alonabot adapter instance start <账号名>`、`stop <账号名>`、`delete <账号名>` | 启动、停止、删除 |
-| `alonabot adapter instance list` | 查看账号及运行状态 |
-| `alonabot adapter actions <账号名> [操作]` | 查询实时操作与输入 Schema |
-| `alonabot adapter call <账号名> <操作> [--params JSON \| --params-file 文件]` | 调用账号级操作 |
-| `alonabot adapter call <操作> --to "<SID>" [--params JSON \| --params-file 文件]` | 调用会话级操作 |
-
-### 配置文件
-
-用法见[配置文件（Profile）](../usage/profiles.md)。
-
-```sh
-alonabot profile list
-alonabot profile create work --from default
-alonabot profile rename <ID> office
-alonabot profile set <ID> alonabot-plugin-todo limit 50
-alonabot profile unset <ID> alonabot-plugin-todo limit
-alonabot profile assign <ID> "main:group:-100123456"
-alonabot profile unassign "main:group:-100123456"
-alonabot profile delete <ID>
-```
-
-| 命令 | 作用 |
-| --- | --- |
-| `alonabot profile list` | 列出所有配置文件及会话计数 |
-| `alonabot profile create <名字> [--from ID]` | 新建配置文件，可复制已有配置 |
-| `alonabot profile rename <ID> <名字>` | 重命名 |
-| `alonabot profile delete <ID>` | 删除 |
-| `alonabot profile assign <ID> <实例名或SID>` | 指派给实例或会话 |
-| `alonabot profile unassign <实例名或SID>` | 取消指派 |
-| `alonabot profile set <ID> <插件ID> <配置项> <JSON值>` | 设置字段覆盖 |
-| `alonabot profile unset <ID> <插件ID> <配置项>` | 移除覆盖并恢复基础值 |
-
-### 日志
-
-```sh
-alonabot logs --follow
-alonabot logs --source alonabot-plugin-todo --level warn
-alonabot logs --date 2026-11-18 --trace 01234567
-alonabot log-level
-alonabot log-level alonabot-plugin-todo debug
-alonabot log-level global info
-```
-
-| 命令 | 作用 |
-| --- | --- |
-| `alonabot logs` | 读取近期、历史或实时日志（`--follow`、`--source`、`--level`、`--date YYYY-MM-DD`、`--trace`） |
-| `alonabot log-level [ID] [级别]` | 查看或设置日志级别；`ID` 写 `global` 表示全局 |
-
-## 维护
-
-### alonabot admin-token
-
-管理持久凭据文件 `<data-dir>/admin_token`（`init` 与 `reset` 须先停止 Core）：
-
-```sh
-alonabot admin-token init --data-dir ./data
-alonabot admin-token show --data-dir ./data
-alonabot admin-token reset --data-dir ./data
-```
-
-| 命令 | 作用 |
-| --- | --- |
-| `alonabot admin-token show` | 读取持久保存的管理 token（Core 运行时可用） |
-| `alonabot admin-token init [--if-missing]` | 在启动 Core 前初始化管理 token |
-| `alonabot admin-token reset` | 重新生成并使旧 token 与现有会话失效 |
-
-### alonabot diagnose
-
-导出诊断包（Core 停止时同样可用）：
-
-```sh
-alonabot diagnose --data-dir ./data --since 48h -o diagnose.zip
-```
-
-| 参数 | 缺省值 | 含义 |
-| --- | --- | --- |
-| `--since` | `24h` | 包含的日志时间范围 |
-| `--no-logs`、`--no-settings`、`--no-components` | | 排除对应内容 |
-| `--no-redact` | | 不遮盖密钥（导出文件将包含明文密钥） |
-
-### alonabot tune list
-
-列出内部调优参数（超时与上限）及当前值，按需通过 `alonabot run --args` 覆盖：
-
-```sh
-alonabot tune list
-alonabot run --args REQUEST_TIMEOUT=60s
-```

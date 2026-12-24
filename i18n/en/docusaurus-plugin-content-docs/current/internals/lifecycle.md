@@ -57,7 +57,7 @@ Before starting a candidate upgrade or restart-required config change, Core writ
 
 - **Pre-commit failure**: Discards the cloned database and restarts the previous generation; the original database is untouched.
 - **Core crash mid-update**: On restart, Core reads unfinished Journal records and cleans up orphaned clones automatically.
-- **Manual rollback**: `alonabot rollback <ID> <generationID>` creates a new generation using the target generation's program, **initial generation config**, and a fresh clone of its managed database. Data written to the managed DB after that target generation is not carried forward.
+- **Manual rollback**: `alonabot plugin rollback <ID> <generationID>` creates a new generation using the target generation's program, **initial generation config**, and a fresh clone of its managed database. Data written to the managed DB after that target generation is not carried forward.
 - **Boundary**: Generation protection covers **managed SQLite databases only**. Files written under `plugin_data/<ID>/` or external databases are not rolled back. Development runs (`alonabot run`) use a single database file without generation cloning.
 
 ## Idle hibernation and Suspended Hydration

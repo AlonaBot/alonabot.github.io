@@ -12,7 +12,7 @@ To test a platform from your own Go program, see [Embedding and standalone opera
 
 ## CLI setup
 
-Install the [CLI](../quick-start.md) and Go 1.27.1. Put the matching protocol 3 Telegram Adapter (`v0.6.0`) source next to the todo project, and use SDK `v0.6.0` in your todo plugin.
+Install the [CLI](../quick-start.md) and Go 1.27.1. Put the matching protocol 3 Telegram Adapter (`v0.7.0`) source next to the todo project, and use SDK `v0.7.0` in your todo plugin.
 
 Run from the todo project directory and keep using its `./data` directory.
 
@@ -124,8 +124,8 @@ Open terminal two in the same working directory, set the generated admin token, 
 export ALONABOT_ADMIN_TOKEN="token-from-this-core"
 
 # Inspect the initial trust prompt, then confirm installation
-alonabot install --source author/alonabot-adapter-qq --data-dir ./qq-dev-data
-alonabot install --source author/alonabot-adapter-qq --data-dir ./qq-dev-data --yes
+alonabot plugin install --source author/alonabot-adapter-qq --data-dir ./qq-dev-data
+alonabot plugin install --source author/alonabot-adapter-qq --data-dir ./qq-dev-data --yes
 
 # Creating an account binds the component, enables the Adapter, and starts the account
 alonabot adapter instance create alonabot-adapter-qq qq-main --config ./qq-account.json --data-dir ./qq-dev-data
@@ -138,8 +138,8 @@ alonabot adapter instance create alonabot-adapter-qq qq-main --config ./qq-accou
 $env:ALONABOT_ADMIN_TOKEN = "token-from-this-core"
 
 # Inspect the initial trust prompt, then confirm installation
-alonabot install --source author/alonabot-adapter-qq --data-dir ./qq-dev-data
-alonabot install --source author/alonabot-adapter-qq --data-dir ./qq-dev-data --yes
+alonabot plugin install --source author/alonabot-adapter-qq --data-dir ./qq-dev-data
+alonabot plugin install --source author/alonabot-adapter-qq --data-dir ./qq-dev-data --yes
 
 # Creating an account binds the component, enables the Adapter, and starts the account
 alonabot adapter instance create alonabot-adapter-qq qq-main --config ./qq-account.json --data-dir ./qq-dev-data

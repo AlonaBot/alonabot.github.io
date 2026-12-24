@@ -119,7 +119,7 @@ changelog/
 创建与组件版本对应的 Release（示例为 `v1.0.0`），上传 `bin/` 中的平台归档。
 
 ```sh
-alonabot install --source yourname/alonabot-plugin-todo --yes
+alonabot plugin install --source yourname/alonabot-plugin-todo --yes
 ```
 
 Core 选择本机平台的归档，读取包内声明并安装。之后这个组件只从同一个仓库更新；要用别的仓库的同类组件替换已安装的 Adapter、Agent 或 WebUI，加 `--replace`。
@@ -133,7 +133,7 @@ WebUI 商店的官方源是 [AlonaBot/plugin-store](https://github.com/AlonaBot/
 将对应平台的归档交给使用者，执行：
 
 ```sh
-alonabot install ./alonabot-plugin-todo-1.0.0-linux-amd64.tar.gz --yes
+alonabot plugin install ./alonabot-plugin-todo-1.0.0-linux-amd64.tar.gz --yes
 ```
 
 WebUI 的上传安装同样选择一个归档文件。

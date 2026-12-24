@@ -68,7 +68,6 @@ const sidebars: SidebarsConfig = {
         "advanced/llm",
         "advanced/tools",
         "advanced/agent-sdk",
-        "advanced/agent-goals",
         "advanced/agent-hooks",
       ],
     },
@@ -77,7 +76,6 @@ const sidebars: SidebarsConfig = {
       label: "插件进阶",
       items: [
         "advanced/services",
-        "advanced/history",
         "advanced/hooks",
         "advanced/config",
         "advanced/gorm",
@@ -132,6 +130,7 @@ const sidebars: SidebarsConfig = {
   referenceSidebar: [
     "reference/cli",
     "reference/admin-api",
+    "reference/plugin-manifest",
     "reference/config-schema",
     "reference/events",
     "reference/errors",

@@ -13,38 +13,38 @@ Every task on this page is also available in WebUI. Use these CLI workflows on h
 Management commands connect to the running Core and read `core_config.json` and `admin_token` from `./data` by default. Pass `--data-dir <path>` for another data directory, or `--admin-url http://127.0.0.1:7650` to specify a loopback connection URL explicitly.
 
 ```sh
-alonabot list --data-dir /var/lib/alonabot
+alonabot plugin list --data-dir /var/lib/alonabot
 ```
 
 ## Components
 
 ```sh
 # Install from GitHub Releases
-alonabot install --source yourname/alonabot-plugin-todo --yes
+alonabot plugin install --source yourname/alonabot-plugin-todo --yes
 
 # Install a local platform archive
-alonabot install ./alonabot-plugin-todo-1.0.0-linux-amd64.tar.gz --yes
+alonabot plugin install ./alonabot-plugin-todo-1.0.0-linux-amd64.tar.gz --yes
 
 # List installed components
-alonabot list
+alonabot plugin list
 
 # Disable, enable, restart, and reload config
-alonabot disable alonabot-plugin-todo --yes
-alonabot enable alonabot-plugin-todo
-alonabot restart alonabot-plugin-todo
-alonabot reload alonabot-plugin-todo
+alonabot plugin disable alonabot-plugin-todo --yes
+alonabot plugin enable alonabot-plugin-todo
+alonabot plugin restart alonabot-plugin-todo
+alonabot plugin reload alonabot-plugin-todo
 
 # Pin a version / update to the latest release
-alonabot pin alonabot-plugin-todo 1.0.0
-alonabot update alonabot-plugin-todo --yes
+alonabot plugin pin alonabot-plugin-todo 1.0.0
+alonabot plugin update alonabot-plugin-todo --yes
 
 # Roll back to a retained generation (restores binary, config, and managed DB)
-alonabot rollback alonabot-plugin-todo <generation-id> --yes
+alonabot plugin rollback alonabot-plugin-todo <generation-id> --yes
 
 # Uninstall (keep data / delete data / delete data and config)
-alonabot uninstall alonabot-plugin-todo --yes
-alonabot uninstall alonabot-plugin-todo --purge-data --yes
-alonabot uninstall alonabot-plugin-todo --purge --yes
+alonabot plugin uninstall alonabot-plugin-todo --yes
+alonabot plugin uninstall alonabot-plugin-todo --purge-data --yes
+alonabot plugin uninstall alonabot-plugin-todo --purge --yes
 ```
 
 Run without `--yes` first to preview affected resources, then re-run with `--yes` to confirm. Rollback discards data written after the target generation; find retained generation IDs on the component details page in WebUI.
@@ -83,15 +83,15 @@ When `sleep.mode` is set to `"component_idle"` in `core_config.json`, inspect or
 
 ```sh
 # Inspect global settings and every component's policy and runtime state
-alonabot sleep-policy
+alonabot plugin sleep
 
 # Inspect one component
-alonabot sleep-policy alonabot-plugin-todo
+alonabot plugin sleep alonabot-plugin-todo
 
 # Set never sleep, a custom idle duration, or automatic admission
-alonabot sleep-policy alonabot-plugin-todo never
-alonabot sleep-policy alonabot-plugin-todo 30m
-alonabot sleep-policy alonabot-plugin-todo auto
+alonabot plugin sleep alonabot-plugin-todo never
+alonabot plugin sleep alonabot-plugin-todo 30m
+alonabot plugin sleep alonabot-plugin-todo auto
 ```
 
 ## Logs
@@ -116,9 +116,9 @@ alonabot logs --trace 0123456789abcdef0123456789abcdef
 Log files live under `logs/` in the data directory. Adjust log levels at runtime:
 
 ```sh
-alonabot log-level
-alonabot log-level alonabot-plugin-todo debug
-alonabot log-level global info
+alonabot logs level
+alonabot logs level alonabot-plugin-todo debug
+alonabot logs level global info
 ```
 
 To query trace spans, correlated logs, and Agent execution records by trace ID, see [Admin API reference](../reference/admin-api.md#logs-traces-execution-records-and-model-usage).

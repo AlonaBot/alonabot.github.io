@@ -187,6 +187,7 @@ html[data-theme="dark"] {
 }
 
 .markdown table th {
+  word-break: keep-all;
   font-weight: 650;
   color: var(--alona-ink);
 }

@@ -1,9 +1,9 @@
 ---
 title: 消息发送、格式声明与命令菜单
-description: 实现整链发送、发送计划、格式策略、预检、历史补拉与平台命令菜单。
+description: 实现整链发送、发送计划、格式策略、预检与平台命令菜单。
 ---
 
-在[编写 Adapter](./adapter.md) 的单段 `SendText` 基础上，本页覆盖复杂消息投递、格式能力声明、历史补拉与命令菜单同步。
+在[编写 Adapter](./adapter.md) 的单段 `SendText` 基础上，本页覆盖复杂消息投递、格式能力声明与命令菜单同步。
 
 ## 发送消息
 
@@ -249,56 +249,9 @@ func buildQuotedMessage(account *adapter.Context, chatID, msgID, replyToID, repl
 }
 ```
 
-## 平台历史补拉
-
-支持[历史补拉](../advanced/history.md#平台补拉)的实例可实现 `adapter.HistoryReader`。对不支持的会话类型返回 `false`；`PullHistory` 按 `Session`、`[Since, Until)` 和 `Limit` 读取一页，把平台续页令牌放进 `NextToken` 并在下次从 `Token` 读取。仅在平台明确证明区间完整时设置 `Coverage.Complete = true`，部分成功时同时返回页面与错误：
-
-```go
-package component
-
-import (
-	"context"
-	"time"
-
-	"github.com/AlonaBot/AlonaBot/sdk/adapter"
-	"github.com/AlonaBot/AlonaBot/sdk/history"
-	"github.com/AlonaBot/AlonaBot/sdk/message"
-)
-
-var _ adapter.HistoryReader = (*historyInstance)(nil)
-
-type historyInstance struct {
-	adapter.Instance
-	fetchPage func(ctx context.Context, chatID string, since, until time.Time, limit uint32, token string) ([]history.Record, string, bool, error)
-}
-
-func (*historyInstance) SupportsHistory(chatType message.ChatType) bool {
-	return chatType == message.ChatGroup || chatType == message.ChatPrivate
-}
-
-func (i *historyInstance) PullHistory(ctx context.Context, req history.PullRequest) (*history.Page, error) {
-	target, err := adapter.ParseChatTarget(req.Session)
-	if err != nil {
-		return nil, err
-	}
-	records, nextToken, complete, fetchErr := i.fetchPage(ctx, target.ChatID, req.Since, req.Until, req.Limit, req.Token)
-	page := &history.Page{
-		Records:   records,
-		NextToken: nextToken,
-		Coverage: history.Coverage{
-			Since:    req.Since,
-			Until:    req.Until,
-			Complete: complete && fetchErr == nil,
-		},
-	}
-	// 部分成功时同时保留已读记录和错误。
-	return page, fetchErr
-}
-```
-
 ## 平台命令菜单
 
-平台支持命令菜单时，在实例上实现 `adapter.CommandMenuController`，SDK 冻结注册表时会自动声明 `commands.sync` 能力。Core 负责跨语言拆分、归属追踪及自动/手动模式；Adapter 每次只读写单个位置（范围加语言）的整份菜单，并完整返回平台错误：
+平台支持命令菜单时，在实例上实现 `menu.Controller`，SDK 冻结注册表时会自动声明 `commands.sync` 能力。Core 负责跨语言拆分、归属追踪及自动/手动模式；Adapter 每次只读写单个位置（范围加语言）的整份菜单，并完整返回平台错误：
 
 ```go
 package component
@@ -308,14 +261,14 @@ import (
 	"sync"
 
 	"github.com/AlonaBot/AlonaBot/sdk/adapter"
-	"github.com/AlonaBot/AlonaBot/sdk/command"
+	"github.com/AlonaBot/AlonaBot/sdk/command/menu"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 )
 
-var _ adapter.CommandMenuController = (*menuInstance)(nil)
+var _ menu.Controller = (*menuInstance)(nil)
 
 type menuKey struct {
-	scopeType command.MenuScopeType
+	scopeType menu.ScopeType
 	chatID    string
 	userID    string
 	lang      string
@@ -326,36 +279,36 @@ type menuInstance struct {
 	autoSync bool
 	clearOff bool
 	mu       sync.RWMutex
-	menus    map[menuKey][]adapter.CommandMenuEntry
+	menus    map[menuKey][]menu.Item
 }
 
-func (i *menuInstance) CommandMenuConfig() adapter.CommandMenuConfig {
-	return adapter.CommandMenuConfig{
+func (i *menuInstance) CommandMenuConfig() menu.Config {
+	return menu.Config{
 		AutoSyncCommands:       i.autoSync,
 		ClearCommandsOnDisable: i.clearOff,
 	}
 }
 
-func (i *menuInstance) SetCommandMenu(_ context.Context, menu adapter.CommandMenu) *errcode.Error {
-	if menu.Scope.Type != command.MenuDefault && menu.Scope.Type != command.MenuChat {
-		return errcode.Unsupported.Errorf("menu scope %q is not supported", menu.Scope.Type)
+func (i *menuInstance) SetCommandMenu(_ context.Context, spec menu.Spec) *errcode.Error {
+	if spec.Scope.Type != menu.Default && spec.Scope.Type != menu.Chat {
+		return errcode.Unsupported.Errorf("menu scope %q is not supported", spec.Scope.Type)
 	}
-	key := menuKey{menu.Scope.Type, menu.Scope.ChatID, menu.Scope.UserID, menu.LanguageCode}
+	key := menuKey{spec.Scope.Type, spec.Scope.ChatID, spec.Scope.UserID, spec.LanguageCode}
 	i.mu.Lock()
-	i.menus[key] = append([]adapter.CommandMenuEntry(nil), menu.Commands...)
+	i.menus[key] = append([]menu.Item(nil), spec.Commands...)
 	i.mu.Unlock()
 	return nil
 }
 
-func (i *menuInstance) GetCommandMenu(_ context.Context, scope adapter.CommandMenuScope, languageCode string) ([]adapter.CommandMenuEntry, *errcode.Error) {
+func (i *menuInstance) GetCommandMenu(_ context.Context, scope menu.Scope, languageCode string) ([]menu.Item, *errcode.Error) {
 	key := menuKey{scope.Type, scope.ChatID, scope.UserID, languageCode}
 	i.mu.RLock()
-	entries := append([]adapter.CommandMenuEntry(nil), i.menus[key]...)
+	entries := append([]menu.Item(nil), i.menus[key]...)
 	i.mu.RUnlock()
 	return entries, nil
 }
 
-func (i *menuInstance) DeleteCommandMenu(_ context.Context, scope adapter.CommandMenuScope, languageCode string) *errcode.Error {
+func (i *menuInstance) DeleteCommandMenu(_ context.Context, scope menu.Scope, languageCode string) *errcode.Error {
 	key := menuKey{scope.Type, scope.ChatID, scope.UserID, languageCode}
 	i.mu.Lock()
 	delete(i.menus, key)

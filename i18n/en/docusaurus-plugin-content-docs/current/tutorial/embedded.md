@@ -11,7 +11,7 @@ description: Start a bot from a Go main package or run Core inside an existing a
 
 ## Run a bot from main
 
-Use Go 1.27.1 or newer. Save this as `main.go` in a Go module and pin Core with `go get github.com/AlonaBot/AlonaBot@v0.6.0`.
+Use Go 1.27.1 or newer. Save this as `main.go` in a Go module and pin Core with `go get github.com/AlonaBot/AlonaBot@v0.7.0`.
 
 ```go title="main.go"
 package main
@@ -47,7 +47,7 @@ Check host dependencies before linking Core. Core uses `modernc.org/sqlite`. Lin
 Add this function to an existing HTTP service. It uses the official Telegram adapter. The host constructs `plugin` and supplies its configuration as `values` and its component ID as `pluginID`. Pass Telegram account settings as `account`, for example `map[string]any{"token": token}`. Set `BaseURL` to your public URL and `Admin` to your platform user ID. Start each bot account on only one node.
 
 ```sh
-go get github.com/AlonaBot/alonabot-adapter-telegram@v0.6.0 github.com/AlonaBot/AlonaBot@v0.6.0
+go get github.com/AlonaBot/alonabot-adapter-telegram@v0.7.0 github.com/AlonaBot/AlonaBot@v0.7.0
 ```
 
 ```go
@@ -79,7 +79,7 @@ func startBot(ctx context.Context, mux *http.ServeMux, plugin *sdk.Plugin,
 }
 ```
 
-- **HTTP.** Match the path in `BaseURL` to the mount prefix so Core can generate media and callback URLs. Preserve the public Host through any reverse proxy because Core checks the hostname. `Handler()` serves public plugin routes, platform callbacks, and media. Private pages return 401. For the management API or private plugin pages, open a management listener with `Listen("127.0.0.1:7650")` on the builder. Use the hostname from `BaseURL` for this listener too.
+- **HTTP.** Match the path in `BaseURL` to the mount prefix so Core can generate media and callback URLs. Preserve the public Host through any reverse proxy because Core checks the hostname. `Handler()` serves public plugin routes, platform callbacks, and media. Endpoints that require a management session return 401. For the management API or plugin pages, open a management listener with `Listen("127.0.0.1:7650")` on the builder. Use the hostname from `BaseURL` for this listener too.
 - **Shutdown.** Create the startup context with `context.WithCancel`. On shutdown, call `cancel()` and check the error returned by `core.Wait()`. Core cleans up resources that started if startup fails.
 - **Host and logs.** The host owns signals and terminal input with `Start`. Core leaves the default `slog`, environment, working directory, and process memory limit alone. With `Start(ctx)`, the host handles plain `slog` calls directly. Forwarded component logs retain the component ID and call association. Embedded startup disables file logs and call tracing. Component communication still uses random loopback ports. An uncaught panic in an in-process plugin exits the host. Install the plugin as a separate component for process isolation.
 - **Proxy.** Core's `proxy` setting applies to that Core and the component processes it launches. Each in-process component decides whether to read the host's proxy environment. The Telegram account above connects directly by default. To use the host proxy, set `"proxy_mode": "core"` in `account` and set `HTTPS_PROXY` before starting the host.
@@ -107,7 +107,7 @@ func registerNotifications(p *sdk.Plugin, sid string, notices <-chan string) {
 				if !ok {
 					return
 				}
-				if err := send.SendText(ctx, sid, text); err != nil {
+				if err := send.Text(ctx, sid, text); err != nil {
 					slog.Error("send notification", "error", err)
 				}
 			}
@@ -154,13 +154,13 @@ func startWithWebUI(ctx context.Context, plugin *sdk.Plugin) (*embedded.Core, er
   After Core starts, run these commands from the same working directory:
 
   ```sh
-  alonabot install ./webui.tar.gz --yes --data-dir ./bot-data --admin-url http://127.0.0.1:7650
-  alonabot enable alonabot-webui-admin --data-dir ./bot-data --admin-url http://127.0.0.1:7650
+  alonabot plugin install ./webui.tar.gz --yes --data-dir ./bot-data --admin-url http://127.0.0.1:7650
+  alonabot plugin enable alonabot-webui-admin --data-dir ./bot-data --admin-url http://127.0.0.1:7650
   ```
 
-Set up an HTTPS reverse proxy for `https://example.com/` that preserves the request Host and path. Route requests under `/bot/` to the host app, where the existing mount handles component routes and media. Forward the remaining WebUI paths to `http://127.0.0.1:7650`, including the root, static assets, `/api/`, and `/plugins/`. Browser login requires the scheme, host, and port from the `BaseURL` set in code.
+Set up an HTTPS reverse proxy for `https://example.com/` that preserves the request Host and path. Route requests under `/bot/` to the host app, where the existing mount handles component routes and media. Forward the remaining WebUI paths to `http://127.0.0.1:7650`, including the root, static assets, `/api/`, `/plugins/`, and `/plugin-pages/`. Browser login requires the scheme, host, and port from the `BaseURL` set in code.
 
-Once the proxy is ready, open WebUI at `https://example.com/`. Read the management token with `alonabot admin-token show --data-dir ./bot-data` and use it to sign in.
+Once the proxy is ready, open WebUI at `https://example.com/`. Read the management token with `alonabot admin token show --data-dir ./bot-data` and use it to sign in.
 
 ## Component resources in ordinary Go builds
 
@@ -218,5 +218,7 @@ func NewRegistry(accountSchema []byte) *adapter.Registry[*MyInstance] {
 	})
 }
 ```
+
+To ship [plugin pages](../advanced/http.md#plugin-pages-and-page-kit), use `component.FromFS` and embed the page directory with `plugin.yaml`, for example `//go:embed plugin.yaml web`.
 
 Ordinary Go builds infer RPC and tool schemas from Go types. Scalar command parameters default to names such as `arg1`. To fix the parameter name and capture the remaining text, declare a `Tail string` field tagged `arg:"tail,raw"` in the argument struct.

@@ -12,8 +12,8 @@ After configuring an account, Core installs and enables the official Telegram Ad
 Use `/help` to check the connection. First [configure the management token](../usage/manage.md#preparation) for the running Core, then install and enable the builtin plugin:
 
 ```sh
-alonabot install --source AlonaBot/alonabot-plugin-builtin --yes
-alonabot enable alonabot-plugin-builtin-official
+alonabot plugin install --source AlonaBot/alonabot-plugin-builtin --yes
+alonabot plugin enable alonabot-plugin-builtin-official
 ```
 
 1. Find [@BotFather](https://t.me/BotFather) on Telegram and send `/newbot` to create a bot and obtain a token.
@@ -41,7 +41,11 @@ alonabot enable alonabot-plugin-builtin-official
 | `token` | Required | Token from BotFather |
 | `proxy_mode` | `none` | `none`: direct; `core`: Core's `proxy`; `custom`: the `proxy` below |
 | `proxy` | Empty | Proxy for `custom` mode; supports `http`, `https`, and `socks5` |
-| `api_base_url` | `https://api.telegram.org` | Change for a self-hosted Bot API service |
+| `api_mode` | `official` | `official`: Telegram's service; `self_hosted`: your own Bot API service |
+| `api_base_url` | Empty | Service base URL; required when `api_mode` is `self_hosted` |
+| `file_base_url` | Empty | File download base URL for a self-hosted service; when empty, files are read from a shared directory |
+
+The official service accepts uploads up to 50 MB. For larger files, follow the adapter's [self-hosted Bot API guide](https://github.com/AlonaBot/alonabot-adapter-telegram/blob/main/docs/guide/en/usage.md#using-a-self-hosted-bot-api-server).
 
 If your network cannot reach Telegram:
 

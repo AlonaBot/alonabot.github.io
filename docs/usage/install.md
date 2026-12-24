@@ -6,7 +6,7 @@ description: 安装 AlonaBot，配置管理界面并长期运行。
 import Tabs from "@theme/Tabs";
 import TabItem from "@theme/TabItem";
 
-本页以 AlonaBot `v0.6.0` 为准。
+本页以 AlonaBot `v0.7.0` 为准。
 
 想直接部署机器人，建议使用 **Docker Compose**：首次启动预装并启用 WebUI、Agent 与 Builtin，打开管理界面后配置机器人账号，重启 Core 即可自动安装并启用对应的官方 Adapter。想开发插件，可以从[快速上手](../quick-start.md)开始。
 
@@ -28,7 +28,7 @@ import TabItem from "@theme/TabItem";
 ```sh
 curl --fail --location -o docker-compose.yml https://raw.githubusercontent.com/AlonaBot/AlonaBot/main/docker-compose.yml
 docker compose up -d
-docker compose exec alonabot alonabot admin-token show --data-dir /data
+docker compose exec alonabot alonabot admin token show --data-dir /data
 ```
 
 </TabItem>
@@ -37,7 +37,7 @@ docker compose exec alonabot alonabot admin-token show --data-dir /data
 ```powershell
 curl.exe --fail --location -o docker-compose.yml https://raw.githubusercontent.com/AlonaBot/AlonaBot/main/docker-compose.yml
 docker compose up -d
-docker compose exec alonabot alonabot admin-token show --data-dir /data
+docker compose exec alonabot alonabot admin token show --data-dir /data
 ```
 
 </TabItem>
@@ -75,7 +75,7 @@ sh install.sh
 | 数据位置 | `/var/lib/alonabot` | `~/Library/Application Support/AlonaBot/data` |
 | 服务 | `alonabot.service`，开机启动 | 当前用户的 launchd 服务，登录后启动 |
 
-凭据可通过 `alonabot admin-token show --data-dir <数据目录>` 读取。
+凭据可通过 `alonabot admin token show --data-dir <数据目录>` 读取。
 
 Core 启动后，在另一终端[安装官方组件](#安装官方组件)。
 
@@ -83,7 +83,7 @@ Core 启动后，在另一终端[安装官方组件](#安装官方组件)。
 
 ## 手动
 
-从 [`v0.6.0` Release](https://github.com/AlonaBot/AlonaBot/releases/tag/v0.6.0) 下载对应系统和架构的归档：
+从 [`v0.7.0` Release](https://github.com/AlonaBot/AlonaBot/releases/tag/v0.7.0) 下载对应系统和架构的归档：
 
 | 系统 | 架构 | 格式 |
 | --- | --- | --- |
@@ -121,33 +121,33 @@ Core 启动后，在另一终端[安装官方组件](#安装官方组件)。
 ```yaml title="docker-compose.yml"
 services:
   alonabot:
-    image: ghcr.io/alonabot/alonabot:0.6.0
+    image: ghcr.io/alonabot/alonabot:0.7.0
 ```
 
 - **安装脚本**：在安装命令后加 `--version <版本号>`（不带 `v`）：
 
 ```sh
 # Linux
-sudo sh install.sh --version 0.6.0
+sudo sh install.sh --version 0.7.0
 
 # macOS
-sh install.sh --version 0.6.0
+sh install.sh --version 0.7.0
 ```
 
 - **手动**：从[发行列表](https://github.com/AlonaBot/AlonaBot/releases)下载指定版本的归档。
 
 ## 安装官方组件
 
-Core `v0.6.0` 使用组件协议 3，需搭配同样支持协议 3 的官方组件发行版（不要混用旧版 `v0.5.0` 组件）：
+Core `v0.7.0` 使用组件协议 3，需搭配同样支持协议 3 的官方组件发行版（不能使用 `v0.6` 及更早版本的组件）：
 
 | 组件 | 官方仓库 | 配套版本 |
 | --- | --- | --- |
-| OneBot 11 | `AlonaBot/alonabot-adapter-onebot11` | `v0.6.0`（协议 3） |
-| Telegram | `AlonaBot/alonabot-adapter-telegram` | `v0.6.0`（协议 3） |
+| OneBot 11 | `AlonaBot/alonabot-adapter-onebot11` | `v0.7.0`（协议 3） |
+| Telegram | `AlonaBot/alonabot-adapter-telegram` | `v0.7.0`（协议 3） |
 | QQ | `AlonaBot/alonabot-adapter-qq` | 协议 3 兼容版（最新 Release） |
 | Builtin | `AlonaBot/alonabot-plugin-builtin` | 协议 3 兼容版（最新 Release） |
-| WebUI | `AlonaBot/alonabot-webui` | `v0.6.0`（协议 3） |
-| Agent | `AlonaBot/alonabot-agent` | `v0.6.0`（协议 3） |
+| WebUI | `AlonaBot/alonabot-webui` | `v0.7.0`（协议 3） |
+| Agent | `AlonaBot/alonabot-agent` | `v0.7.0`（协议 3） |
 
 官方 Telegram 和 OneBot 11 Adapter 支持按账号配置自动安装：在 `core_config.json` 的 `adapters` 中添加至少一个实例，启动或重启 Core，Core 会复用已安装的 Adapter；尚未安装时，从对应官方仓库的最新 Release 下载、安装并启用。首次下载需要联网。
 
@@ -156,8 +156,8 @@ Core `v0.6.0` 使用组件协议 3，需搭配同样支持协议 3 的官方组�
 归档安装后，在另一个终端安装并启用 WebUI：
 
 ```sh
-alonabot install --source AlonaBot/alonabot-webui --yes
-alonabot enable alonabot-webui-admin
+alonabot plugin install --source AlonaBot/alonabot-webui --yes
+alonabot plugin enable alonabot-webui-admin
 ```
 
 命令示例使用已加入 PATH 的 `alonabot`，并在启动 Core 的目录执行。手动安装使用默认 `data`；系统服务的管理命令追加该服务的数据目录。Docker Compose 已启用 WebUI，直接打开管理界面。
@@ -181,7 +181,7 @@ ssh -N -L 7650:127.0.0.1:7650 user@your-server
 停止 Core 后重新生成，旧 token 和现有管理会话随之失效：
 
 ```sh
-alonabot admin-token reset --data-dir <数据目录>
+alonabot admin token reset --data-dir <数据目录>
 ```
 
 ## 接下来

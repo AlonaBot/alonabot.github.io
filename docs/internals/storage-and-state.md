@@ -1,11 +1,11 @@
 ---
 title: 状态归属、存储与配置解析
-description: Core 四个数据库与插件目录的职责分工、数据所有权边界，以及生效配置与 Profile 的解析优先级。
+description: Core 三个数据库与插件目录的职责分工、数据所有权边界，以及生效配置与 Profile 的解析优先级。
 ---
 
-AlonaBot 严格划分每一份持久状态的所有者：Core 负责平台运行元数据、追踪、归档与代次管理，组件只读写自己的受管数据库或自管目录，彼此不越界。
+AlonaBot 严格划分每一份持久状态的所有者：Core 负责平台运行元数据、追踪与代次管理，组件只读写自己的受管数据库或自管目录，彼此不越界。
 
-## 数据目录与四库职责
+## 数据目录与数据库职责
 
 数据目录（缺省 `data/`）下的核心文件分工如下：
 
@@ -15,7 +15,6 @@ AlonaBot 严格划分每一份持久状态的所有者：Core 负责平台运行
 | `core.lock` | Core | 文件锁，确保同一数据目录同时只运行一个 Core 进程 | 启动获取、退出释放 |
 | `state.sqlite` | Core | 已安装组件清单、代次与候选 Journal、生效配置及修订号、Profile、权限与工具策略、Adapter 实例与接收游标 | 核心状态库，禁止组件直连 |
 | `trace.sqlite` | Core | 调用追踪（Trace / Span）、Agent 执行记录正文/预览与模型用量汇总 | 按分级保留天数自动清理正文与预览，用量汇总长期留存 |
-| `history.sqlite` | Core | 按 Profile 开启的共享消息归档与撤回墓碑（Recall Tombstone） | 按归档保留期清理正文；撤回墓碑独立留存 |
 | `runtime/reply.sqlite` | Core | 运行期消息引用与回复映射索引 | 运行期状态，可随清理策略回收 |
 | `plugins/<ID>/` | Core 代管结构 / 插件读写业务表 | 组件各代次的程序副本、配置快照与**受管 SQLite 数据库** | 随代次更新自动复制副本，支持 `rollback` |
 | `plugin_data/<ID>/` | 插件完全自管 | 插件自行创建的缓存、模型文件、附件或自定义文件 | **不受代次更新与回滚保护** |
@@ -24,7 +23,7 @@ AlonaBot 严格划分每一份持久状态的所有者：Core 负责平台运行
 ## 数据所有权边界
 
 - **Core 不碰插件业务表**：Core 负责创建、备份和复制 `plugins/<ID>/` 下的受管 SQLite 文件，但绝不解析或修改插件在其中建立的业务表。同一插件内 `sdk/sqlitedb` 与 `sdk/gormdb` 共享同一受管数据库连接。
-- **插件不碰 Core 数据库**：组件只能通过 Wire Session 调用 Core 提供的内置服务（如 `sdk/history`、`sdk/config`、`sdk/kv`）读取授权数据，不能直接打开 `state.sqlite`、`trace.sqlite` 或 `history.sqlite`。
+- **插件不碰 Core 数据库**：组件只能通过 Wire Session 调用 Core 提供的内置服务（如 `sdk/config`、`sdk/kv`）读取授权数据，不能直接打开 `state.sqlite`、`trace.sqlite` 或 `runtime/reply.sqlite`。
 - **多实例隔离**：不同 Adapter 实例的接收游标、会话 SID 与 Profile 绑定在 `state.sqlite` 中独立记录，互不串扰。
 
 ## 生效配置与修订号
@@ -41,7 +40,7 @@ Handler 执行过程中通过 `config.Config`（或结构体绑定）读取的�
 
 ## Profile（配置文件）解析优先级
 
-除了组件级基础配置外，会话行为（命令前缀、回复方式、会话访问白名单/黑名单、工具策略、消息归档开关、Agent 模型与人格等）通过 **Profile** 控制。
+除了组件级基础配置外，会话行为（命令前缀、回复方式、会话访问白名单/黑名单、工具策略、Agent 模型与人格等）通过 **Profile** 控制。
 
 当事件到达或出站发送发生时，Core 按从高到低的覆盖链解析最终生效值：
 

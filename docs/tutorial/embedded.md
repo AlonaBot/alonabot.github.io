@@ -11,7 +11,7 @@ description: 从 Go 主程序启动机器人，或在已有应用中运行 Core�
 
 ## 从 main 运行机器人
 
-使用 Go 1.27.1 或更新版本。将下面的代码保存为 Go module 中的 `main.go`，并用 `go get github.com/AlonaBot/AlonaBot@v0.6.0` 固定 Core 依赖。
+使用 Go 1.27.1 或更新版本。将下面的代码保存为 Go module 中的 `main.go`，并用 `go get github.com/AlonaBot/AlonaBot@v0.7.0` 固定 Core 依赖。
 
 ```go title="main.go"
 package main
@@ -47,7 +47,7 @@ go run .
 将下面的函数加入已有 HTTP 服务。使用官方 Telegram Adapter，`plugin` 是宿主构造的插件，`values` 是它的配置，`pluginID` 是它的组件 ID。`account` 包含 Telegram 账号配置，如 `map[string]any{"token": token}`。按应用的实际域名和管理员平台用户 ID 修改 `BaseURL`、`Admin`。每个机器人账号只在一个节点启动。
 
 ```sh
-go get github.com/AlonaBot/alonabot-adapter-telegram@v0.6.0 github.com/AlonaBot/AlonaBot@v0.6.0
+go get github.com/AlonaBot/alonabot-adapter-telegram@v0.7.0 github.com/AlonaBot/AlonaBot@v0.7.0
 ```
 
 ```go
@@ -79,7 +79,7 @@ func startBot(ctx context.Context, mux *http.ServeMux, plugin *sdk.Plugin,
 }
 ```
 
-- **HTTP**：`BaseURL` 的路径与挂载前缀一致，用于生成媒体和回调地址。反向代理须保留请求的公开 Host，Core 会校验主机名。`Handler()` 提供公开插件路由、平台回调和媒体，私有页面返回 401。需要管理 API 或私有插件页面时，在建造者上调用 `Listen("127.0.0.1:7650")` 开启管理监听。访问时同样使用 `BaseURL` 的主机名。
+- **HTTP**：`BaseURL` 的路径与挂载前缀一致，用于生成媒体和回调地址。反向代理须保留请求的公开 Host，Core 会校验主机名。`Handler()` 提供公开插件路由、平台回调和媒体，需要管理登录的接口返回 401。需要管理 API 或插件页面时，在建造者上调用 `Listen("127.0.0.1:7650")` 开启管理监听。访问时同样使用 `BaseURL` 的主机名。
 - **停止**：用 `context.WithCancel` 创建启动 context，宿主退出时先调用 `cancel()`，再检查 `core.Wait()` 的错误。启动失败会清理已启动的资源。
 - **宿主与日志**：`Start` 由宿主处理信号和终端；Core 不替换默认 `slog`，不改环境变量、工作目录或进程内存上限。使用 `Start(ctx)` 时，普通 `slog` 调用由宿主直接处理，组件转发的日志保留组件 ID 和调用关联。嵌入启动关闭文件日志和调用追踪。组件间仍使用回环地址的随机端口。同进程插件未捕获的 panic 会让宿主退出；需要进程隔离时，把插件作为安装组件运行。
 - **代理**：Core 的 `proxy` 作用于本 Core 和它启动的独立组件进程。同进程组件是否读取宿主的代理环境由组件决定。上例中的 Telegram 账号默认直连；需要走宿主代理时，在 `account` 中设置 `"proxy_mode": "core"`，并在启动宿主前设置 `HTTPS_PROXY`。
@@ -107,7 +107,7 @@ func registerNotifications(p *sdk.Plugin, sid string, notices <-chan string) {
 				if !ok {
 					return
 				}
-				if err := send.SendText(ctx, sid, text); err != nil {
+				if err := send.Text(ctx, sid, text); err != nil {
 					slog.Error("send notification", "error", err)
 				}
 			}
@@ -154,13 +154,13 @@ func startWithWebUI(ctx context.Context, plugin *sdk.Plugin) (*embedded.Core, er
   Core 启动后，在同一工作目录执行：
 
   ```sh
-  alonabot install ./webui.tar.gz --yes --data-dir ./bot-data --admin-url http://127.0.0.1:7650
-  alonabot enable alonabot-webui-admin --data-dir ./bot-data --admin-url http://127.0.0.1:7650
+  alonabot plugin install ./webui.tar.gz --yes --data-dir ./bot-data --admin-url http://127.0.0.1:7650
+  alonabot plugin enable alonabot-webui-admin --data-dir ./bot-data --admin-url http://127.0.0.1:7650
   ```
 
-为 `https://example.com/` 配置反向代理，保留请求的 Host 和路径。将 `/bot/` 下的请求交给宿主服务，由已有挂载处理组件路由和媒体。将 WebUI 的其余路径转发到 `http://127.0.0.1:7650`，包括根路径、静态资源、`/api/` 和 `/plugins/`。登录要求浏览器的协议、主机和端口与代码中的 `BaseURL` 一致。
+为 `https://example.com/` 配置反向代理，保留请求的 Host 和路径。将 `/bot/` 下的请求交给宿主服务，由已有挂载处理组件路由和媒体。将 WebUI 的其余路径转发到 `http://127.0.0.1:7650`，包括根路径、静态资源、`/api/`、`/plugins/` 和 `/plugin-pages/`。登录要求浏览器的协议、主机和端口与代码中的 `BaseURL` 一致。
 
-代理配置完成后，在 `https://example.com/` 打开 WebUI。用 `alonabot admin-token show --data-dir ./bot-data` 读取管理 token 并登录。
+代理配置完成后，在 `https://example.com/` 打开 WebUI。用 `alonabot admin token show --data-dir ./bot-data` 读取管理 token 并登录。
 
 ## 普通 Go 构建的组件资源
 
@@ -218,5 +218,7 @@ func NewRegistry(accountSchema []byte) *adapter.Registry[*MyInstance] {
 	})
 }
 ```
+
+声明了[插件页面](../advanced/http.md#插件页面与页面套件)时用 `component.FromFS`，将页面目录与 `plugin.yaml` 一起嵌入，例如 `//go:embed plugin.yaml web`。
 
 普通 Go 构建会从类型推导 RPC 和工具 Schema，命令的标量参数名缺省为 `arg1` 等。要固定参数名并接收剩余原文，在参数结构体中给 `Tail string` 字段标注 `arg:"tail,raw"`。

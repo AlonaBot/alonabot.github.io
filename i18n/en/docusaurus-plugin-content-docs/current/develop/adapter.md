@@ -12,13 +12,13 @@ This page covers project scaffolding, instance lifecycle, inbound events, resume
 
 ## Create a project
 
-Use Go 1.27.1 or later. Use the same component protocol 3 release for the CLI, adapter, and test plugin (`v0.6.0` below; replace `v0.6.0` with the matching commit hash when tracking an untagged commit). Start outside any Go module:
+Use Go 1.27.1 or later. Use the same component protocol 3 release for the CLI, adapter, and test plugin (`v0.7.0` below; replace `v0.7.0` with the matching commit hash when tracking an untagged commit). Start outside any Go module:
 
 ```sh
-go install github.com/AlonaBot/AlonaBot/cmd/alonabot@v0.6.0
+go install github.com/AlonaBot/AlonaBot/cmd/alonabot@v0.7.0
 alonabot init alonabot-adapter-demo --role adapter --adapter-id demo
 cd alonabot-adapter-demo
-go get github.com/AlonaBot/AlonaBot@v0.6.0
+go get github.com/AlonaBot/AlonaBot@v0.7.0
 go mod tidy
 ```
 
@@ -172,14 +172,14 @@ Prepare the [quick-start](../quick-start.md) `/hello` plugin in a sibling direct
 
 ```sh
 alonabot init ../alonabot-plugin-hello
-go -C ../alonabot-plugin-hello get github.com/AlonaBot/AlonaBot@v0.6.0
+go -C ../alonabot-plugin-hello get github.com/AlonaBot/AlonaBot@v0.7.0
 go -C ../alonabot-plugin-hello mod tidy
 alonabot run . ../alonabot-plugin-hello
 ```
 
 Every 10 seconds the log prints `private alice ← Hello AlonaBot`. Call flow: Adapter delivers `/hello` → Core routes it to the plugin → plugin replies → Core invokes `SendText`.
 
-For a standalone adapter process connected to Core, call `adapter.Run(demo.New())` or `adapter.New(Demo, Start).Run()`. For a host-owned Standalone Bot or in-process Core, see [Embedding and standalone operation](../tutorial/embedded.md).
+For a standalone adapter process connected to Core, call `adapter.Run(demo.New())` or `adapter.Run(adapter.New(Demo, Start))`. For a host-owned Standalone Bot or in-process Core, see [Embedding and standalone operation](../tutorial/embedded.md).
 
 ## Debug third-party source
 
@@ -372,7 +372,7 @@ func reportReceive(ctx context.Context, core adapter.Core, receiveErr error) err
 
 | Guide | Topics |
 | --- | --- |
-| [Outbound delivery, formats, and command menus](./adapter-messaging.md) | `ChainSender`, `SendPlanner`, media reading, format policies, preflight, history pulls, command menus |
+| [Outbound delivery, formats, and command menus](./adapter-messaging.md) | `ChainSender`, `SendPlanner`, media reading, format policies, preflight, command menus |
 | [Platform permissions, events, segments, and actions](./adapter-extensions.md) | Platform permissions, custom events, segment codecs, typed actions, capability discovery |
-| [Callbacks, account pages, testing, and publishing](./adapter-http.md) | Webhooks, WebUI account config page, `httptest` & `plugintest`, `sdk/debug`, publishing |
+| [Callbacks, sign-in pages, testing, and publishing](./adapter-http.md) | Webhooks, QR sign-in pages, `httptest` & `plugintest`, `sdk/debug`, publishing |
 | [Plugin conventions](./rules.md) | Memory, logging, naming, and pre-publish checks |

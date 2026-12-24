@@ -24,6 +24,14 @@ Use `Or` to accept either permission:
 todo.Command("purge").Permission(permission.Admin.Or(permission.ChatAdmin)).Handle(purge)
 ```
 
+Use `And` to require both. Conditions can be nested. This command requires a bot administrator who also administers the current group:
+
+```go
+todo.Command("wipe").Permission(permission.Admin.And(permission.ChatAdmin)).Handle(wipe)
+```
+
+`a.Or(b).And(c)` means (a or b) and c. **`permission.Anyone.Or(...)` admits everyone.** When you build a condition from a list, start with the first actual permission.
+
 A denied call skips the Handler without replying.
 
 ### Command group permissions
@@ -35,6 +43,18 @@ Commands inherit group permissions. A command's own declaration overrides the gr
 	admin.Command("purge").Handle(purge)                          // Administrators
 	admin.Command("stats").Permission(permission.User).Handle(stats)     // All users
 ```
+
+### Permissions on other entry points
+
+Every entry point uses `.Permission(...)`, with different conditions and defaults:
+
+| Entry point | Default | Conditions |
+| --- | --- | --- |
+| Commands, text matchers, Raw | `permission.User` | `sdk/permission` |
+| Buttons | `permission.Anyone` | `sdk/permission` |
+| RPC | `caller.Self` | `sdk/permission/caller`, optionally with user permissions; see [Plugin collaboration](services.md#access-control-and-caller-identity) |
+| AI tools | None; must be declared | `sdk/permission/caller`, optionally with user permissions; see [AI tools](tools.md#limit-who-can-call-a-tool) |
+| HTTP endpoints | `request.OwnPage` | `sdk/permission/request`; see [Pages and HTTP endpoints](http.md#urls-authentication-and-admin-grants) |
 
 For platform permissions, see [Telegram SDK](../platforms/telegram-sdk.md) and [OneBot 11 SDK](../platforms/onebot11-sdk.md).
 
@@ -62,7 +82,7 @@ To let everyone use `/compact` in private chats but only group administrators se
 ```go
 func registerCompact(p *sdk.Plugin) {
     p.Command("compact").Permission(permission.User).
-        AvailableWhen(func(c *sdk.AvailabilityContext) (bool, error) {
+        AvailableWhen(func(c *sdk.CheckContext) (bool, error) {
             return c.IsPrivate() || c.Has(permission.ChatAdmin), nil
         }).
         Handle(func(c *sdk.CommandContext) error {
@@ -73,7 +93,7 @@ func registerCompact(p *sdk.Plugin) {
 
 Core runs the check when listing commands for `/help` or a command query. A `false` result hides the command from that user. When a user types the command or an alias directly, Core checks again before dispatch. A `false` result denies execution without a reply.
 
-`AvailabilityContext` exposes only caller and session identity, with no event. Use `Rule` when you need the event: it filters events only at dispatch. Returning `false` silently skips the current Handler and lets other handlers continue, leaving the command list unchanged.
+`sdk.CheckContext` exposes only caller and session identity, with no event. Use `Rule` when you need the event: it filters events only at dispatch. Returning `false` silently skips the current Handler and lets other handlers continue, leaving the command list unchanged.
 
 Native platform menus cannot vary by session, so they omit commands with `AvailableWhen`. The WebUI command policy page marks these commands as dynamically available.
 

@@ -370,7 +370,7 @@ export const LifecycleGenerationsComposition: React.FC<{ lang: Lang }> = ({ lang
                     ? "退出前依次执行 OnSleep → OnStop"
                     : "Runs OnSleep → OnStop before process exit"
                   : zh
-                    ? "保留上一代次，随时可 alonabot rollback"
+                    ? "保留上一代次，随时可 alonabot plugin rollback"
                     : "Previous generation retained for rollback"}
             </text>
             <text x={840} y={414} fontSize={zh ? 12.5 : 11.8} fill={STAGE_COLORS.muted}>

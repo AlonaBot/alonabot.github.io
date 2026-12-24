@@ -35,7 +35,7 @@ type permInstance struct{ adapter.Instance }
 func buildOwnerMessage(account *adapter.Context, chatID, userID, name string, isOwner bool) *message.Event {
 	base := account.Chat(chatID, message.ChatGroup).Actor(userID, name).At(time.Now()).Base()
 	if isOwner {
-		base.Actor.Permissions = append(base.Actor.Permissions, GroupOwner.Names()...)
+		base.Actor.Permissions = append(base.Actor.Permissions, GroupOwner.Permission().Name())
 	}
 	return adapter.MessageCreated(base, message.CreatedPayload{
 		PlatformMessageID: "1",
@@ -122,15 +122,15 @@ func subscribePlatformEvents(p *sdk.Plugin) {
 
 ### 自定义消息片段与原生编解码
 
-在共享包用 `message.Define[T](ns)` 声明扩展片段，导出定义 `FaceDef` 与构造函数 `Face`。按发送模式选择注册方式：
+在共享包用 `format.Define[T](ns)` 声明扩展片段，导出定义 `FaceDef` 与构造函数 `Face`。按发送模式选择注册方式：
 
 | 方式 | 用途 |
 | --- | --- |
 | `FaceDef.Handle((*instance).SendFace)` | 独立单段发送（仅出站） |
 | `FaceDef.Directions(true, true)` | 现有 `ChainSender` / `SendPlanner` 声明收发方向 |
-| `FaceDef.Encode(enc).DecodeFrom("face", dec)` | 共享给 `Registry.Messages` 与 `message.Codec`；仅 `DecodeFrom` 时为只收不发 |
+| `FaceDef.Encode(enc).DecodeFrom("face", dec)` | 共享给 `Registry.Messages` 与 `format.Codec`；仅 `DecodeFrom` 时为只收不发 |
 
-使用 `message.NewCodec` 提供平台原生判别键。每项输入可映射为零、一或多个结果，SDK 保留输入下标。未登记的原生类型默认报错，可通过 `OnUnknown` 显式转换或保留原文（原文片段仍须在 `Registry.Messages` 声明方向）；嵌套的媒体、引用与按钮继续由 Core 校验和授权：
+使用 `format.NewCodec` 提供平台原生判别键。每项输入可映射为零、一或多个结果，SDK 保留输入下标。未登记的原生类型默认报错，可通过 `OnUnknown` 显式转换或保留原文（原文片段仍须在 `Registry.Messages` 声明方向）；嵌套的媒体、引用与按钮继续由 Core 校验和授权：
 
 ```go
 package component
@@ -139,6 +139,7 @@ import (
 	"context"
 
 	"github.com/AlonaBot/AlonaBot/sdk/adapter"
+	"github.com/AlonaBot/AlonaBot/sdk/adapter/format"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
 )
@@ -160,13 +161,13 @@ type NativePart struct {
 }
 
 var (
-	FaceDef, Face = message.Define[FacePayload](DemoNS).
+	FaceDef, Face = format.Define[FacePayload](DemoNS).
 			Name("face").
 			Description("Send a native platform emoji").
 			Example(FacePayload{ID: "76"}).
 			Export()
 
-	RawDef, Raw = message.Define[RawPayload](DemoNS).
+	RawDef, Raw = format.Define[RawPayload](DemoNS).
 			Name("raw").
 			Description("Preserve an unrecognized inbound segment").
 			Export()
@@ -189,11 +190,11 @@ func (*segmentInstance) SendFace(_ context.Context, _ string, p FacePayload) (*m
 // 单段发送注册：r.Messages(FaceDef.Handle((*segmentInstance).SendFace))
 // 整链收发声明：r.Messages(FaceDef.Directions(true, true))
 // 结合原生编解码器注册：
-func buildCodecAndRegister(r *adapter.Registry[*segmentInstance]) (*message.Codec[NativePart], error) {
+func buildCodecAndRegister(r *adapter.Registry[*segmentInstance]) (*format.Codec[NativePart], error) {
 	faceBinding := FaceDef.Encode(encodeFace).DecodeFrom("face", decodeFace)
 	r.Messages(faceBinding, RawDef.Directions(true, false))
 
-	codec := message.NewCodec(func(n NativePart) string { return n.Type })
+	codec := format.NewCodec(func(n NativePart) string { return n.Type })
 	if err := codec.Register(faceBinding); err != nil {
 		return nil, err
 	}

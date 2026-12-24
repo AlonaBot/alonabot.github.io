@@ -14,7 +14,7 @@ import TabItem from "@theme/TabItem";
 
 准备 [CLI](../quick-start.md) 与 Go 1.27.1，编译并运行插件。
 
-继续在待办插件工程目录操作，沿用该工程的 `./data`。在同级目录准备与 Core `v0.6.0` 配套（支持组件协议 3）的 Telegram Adapter `v0.6.0` 源码，待办插件同样使用 SDK `v0.6.0`。
+继续在待办插件工程目录操作，沿用该工程的 `./data`。在同级目录准备与 Core `v0.7.0` 配套（支持组件协议 3）的 Telegram Adapter `v0.7.0` 源码，待办插件同样使用 SDK `v0.7.0`。
 
 ## 1. 申请机器人
 
@@ -124,8 +124,8 @@ alonabot run ./my-plugin --data-dir ./qq-dev-data --log-level debug
 export ALONABOT_ADMIN_TOKEN="这次启动的管理 token"
 
 # 先查看首次信任提示，再确认安装
-alonabot install --source author/alonabot-adapter-qq --data-dir ./qq-dev-data
-alonabot install --source author/alonabot-adapter-qq --data-dir ./qq-dev-data --yes
+alonabot plugin install --source author/alonabot-adapter-qq --data-dir ./qq-dev-data
+alonabot plugin install --source author/alonabot-adapter-qq --data-dir ./qq-dev-data --yes
 
 # 创建账号时自动绑定组件、启用 Adapter 并启动账号
 alonabot adapter instance create alonabot-adapter-qq qq-main --config ./qq-account.json --data-dir ./qq-dev-data
@@ -138,8 +138,8 @@ alonabot adapter instance create alonabot-adapter-qq qq-main --config ./qq-accou
 $env:ALONABOT_ADMIN_TOKEN = "这次启动的管理 token"
 
 # 先查看首次信任提示，再确认安装
-alonabot install --source author/alonabot-adapter-qq --data-dir ./qq-dev-data
-alonabot install --source author/alonabot-adapter-qq --data-dir ./qq-dev-data --yes
+alonabot plugin install --source author/alonabot-adapter-qq --data-dir ./qq-dev-data
+alonabot plugin install --source author/alonabot-adapter-qq --data-dir ./qq-dev-data --yes
 
 # 创建账号时自动绑定组件、启用 Adapter 并启动账号
 alonabot adapter instance create alonabot-adapter-qq qq-main --config ./qq-account.json --data-dir ./qq-dev-data

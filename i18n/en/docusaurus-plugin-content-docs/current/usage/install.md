@@ -6,7 +6,7 @@ description: Install AlonaBot, set up management, and run it as a service.
 import Tabs from "@theme/Tabs";
 import TabItem from "@theme/TabItem";
 
-This guide covers AlonaBot `v0.6.0`.
+This guide covers AlonaBot `v0.7.0`.
 
 For deployment, use **Docker Compose**: WebUI, Agent, and Builtin are preinstalled and enabled on first startup. Configure bot accounts in WebUI, then restart Core to install and enable the official Adapter automatically. For plugin development, start with [Quick start](../quick-start.md).
 
@@ -28,7 +28,7 @@ Download the [official Compose file](https://github.com/AlonaBot/AlonaBot/blob/m
 ```sh
 curl --fail --location -o docker-compose.yml https://raw.githubusercontent.com/AlonaBot/AlonaBot/main/docker-compose.yml
 docker compose up -d
-docker compose exec alonabot alonabot admin-token show --data-dir /data
+docker compose exec alonabot alonabot admin token show --data-dir /data
 ```
 
 </TabItem>
@@ -37,7 +37,7 @@ docker compose exec alonabot alonabot admin-token show --data-dir /data
 ```powershell
 curl.exe --fail --location -o docker-compose.yml https://raw.githubusercontent.com/AlonaBot/AlonaBot/main/docker-compose.yml
 docker compose up -d
-docker compose exec alonabot alonabot admin-token show --data-dir /data
+docker compose exec alonabot alonabot admin token show --data-dir /data
 ```
 
 </TabItem>
@@ -75,7 +75,7 @@ The script downloads the latest stable release by default, verifies the archive,
 | Data | `/var/lib/alonabot` | `~/Library/Application Support/AlonaBot/data` |
 | Service | `alonabot.service`, starts at boot | Current user's launchd service, starts at login |
 
-Read credentials with `alonabot admin-token show --data-dir <data-directory>`.
+Read credentials with `alonabot admin token show --data-dir <data-directory>`.
 
 With Core running, [install official components](#install-official-components) in another terminal.
 
@@ -83,7 +83,7 @@ With Core running, [install official components](#install-official-components) i
 
 ## Manual
 
-Download the archive for your system and architecture from the [`v0.6.0` release](https://github.com/AlonaBot/AlonaBot/releases/tag/v0.6.0):
+Download the archive for your system and architecture from the [`v0.7.0` release](https://github.com/AlonaBot/AlonaBot/releases/tag/v0.7.0):
 
 | System | Architecture | Format |
 | --- | --- | --- |
@@ -121,33 +121,33 @@ For continuous operation, manage the process with your system's service manager.
 ```yaml title="docker-compose.yml"
 services:
   alonabot:
-    image: ghcr.io/alonabot/alonabot:0.6.0
+    image: ghcr.io/alonabot/alonabot:0.7.0
 ```
 
 - **Installation script**: append `--version <version>` (without a leading `v`):
 
 ```sh
 # Linux
-sudo sh install.sh --version 0.6.0
+sudo sh install.sh --version 0.7.0
 
 # macOS
-sh install.sh --version 0.6.0
+sh install.sh --version 0.7.0
 ```
 
 - **Manual**: download the target archive from the [release list](https://github.com/AlonaBot/AlonaBot/releases).
 
 ## Install official components
 
-Core `v0.6.0` uses component protocol 3 and requires matching protocol 3 official component releases (do not mix earlier `v0.5.0` components):
+Core `v0.7.0` uses component protocol 3 and requires matching protocol 3 official component releases (components from `v0.6` and earlier do not work):
 
 | Component | Official repository | Compatible release |
 | --- | --- | --- |
-| OneBot 11 | `AlonaBot/alonabot-adapter-onebot11` | `v0.6.0` (protocol 3) |
-| Telegram | `AlonaBot/alonabot-adapter-telegram` | `v0.6.0` (protocol 3) |
+| OneBot 11 | `AlonaBot/alonabot-adapter-onebot11` | `v0.7.0` (protocol 3) |
+| Telegram | `AlonaBot/alonabot-adapter-telegram` | `v0.7.0` (protocol 3) |
 | QQ | `AlonaBot/alonabot-adapter-qq` | Protocol 3 compatible (latest release) |
 | Builtin | `AlonaBot/alonabot-plugin-builtin` | Protocol 3 compatible (latest release) |
-| WebUI | `AlonaBot/alonabot-webui` | `v0.6.0` (protocol 3) |
-| Agent | `AlonaBot/alonabot-agent` | `v0.6.0` (protocol 3) |
+| WebUI | `AlonaBot/alonabot-webui` | `v0.7.0` (protocol 3) |
+| Agent | `AlonaBot/alonabot-agent` | `v0.7.0` (protocol 3) |
 
 Official Telegram and OneBot 11 Adapters support installation from account configuration. Add at least one instance under `adapters` in `core_config.json`, then start or restart Core. Core reuses an installed Adapter or downloads, installs, and enables its latest Release from the official repository. The first download requires internet access.
 
@@ -156,8 +156,8 @@ See [Platform connections](../platforms/index.md) for account creation and Adapt
 After installing an archive, install and enable WebUI in another terminal:
 
 ```sh
-alonabot install --source AlonaBot/alonabot-webui --yes
-alonabot enable alonabot-webui-admin
+alonabot plugin install --source AlonaBot/alonabot-webui --yes
+alonabot plugin enable alonabot-webui-admin
 ```
 
 Examples use `alonabot` on PATH and run from the directory where Core was started. Manual installation uses the default `data` directory; for a system service, append its data directory to management commands. Docker Compose enables WebUI automatically.
@@ -181,7 +181,7 @@ Then open `http://127.0.0.1:7650` on your computer. See [Settings](settings.md#d
 Stop Core before regenerating the token. The previous token and active management sessions will expire:
 
 ```sh
-alonabot admin-token reset --data-dir <data-directory>
+alonabot admin token reset --data-dir <data-directory>
 ```
 
 ## Next steps

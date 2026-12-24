@@ -12,8 +12,8 @@ description: 接入 Telegram 机器人。
 下面用 `/help` 检查接入结果。先在运行中的 Core 上[配置管理 token](../usage/manage.md#准备)，安装并启用 builtin 插件：
 
 ```sh
-alonabot install --source AlonaBot/alonabot-plugin-builtin --yes
-alonabot enable alonabot-plugin-builtin-official
+alonabot plugin install --source AlonaBot/alonabot-plugin-builtin --yes
+alonabot plugin enable alonabot-plugin-builtin-official
 ```
 
 1. 在 Telegram 里找 [@BotFather](https://t.me/BotFather)，发送 `/newbot` 创建机器人，得到 token。
@@ -41,7 +41,11 @@ alonabot enable alonabot-plugin-builtin-official
 | `token` | 必填 | BotFather 给的 token |
 | `proxy_mode` | `none` | `none` 直连；`core` 使用 Core 设置里的 `proxy`；`custom` 使用下面的 `proxy` |
 | `proxy` | 空 | `proxy_mode` 为 `custom` 时使用的代理地址，支持 `http`、`https`、`socks5` |
-| `api_base_url` | `https://api.telegram.org` | 使用自建的 Bot API 服务时修改 |
+| `api_mode` | `official` | `official` 使用 Telegram 官方服务，`self_hosted` 使用自建的 Bot API 服务 |
+| `api_base_url` | 空 | `api_mode` 为 `self_hosted` 时必填的服务根地址 |
+| `file_base_url` | 空 | 自建服务的文件下载根地址；留空时从共享目录读取 |
+
+官方服务上传文件最大 50 MB。需要更大的文件时，按适配器的[自建 Bot API 说明](https://github.com/AlonaBot/alonabot-adapter-telegram/blob/main/docs/guide/zh-CN/usage.md#使用自建-bot-api-服务)部署。
 
 网络访问不了 Telegram 时：
 

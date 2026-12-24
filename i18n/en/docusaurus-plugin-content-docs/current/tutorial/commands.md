@@ -180,16 +180,16 @@ p.Command("ping").Description("Check the bot").Menu().Handle(func(c *sdk.Command
 
 Core synchronizes menus according to account configuration. Menu descriptions use the language file translations.
 
-Menus include only single-word root commands marked with `.Menu()`, filtered for each chat by its profile, plugin switch, permissions and the `/` prefix. Command names must match `^[a-z0-9_]{1,32}$`, and descriptions are 1 to 256 characters.
+Menus include only single-word root commands marked with `.Menu()`, filtered for each chat by its profile, plugin switch, permissions and the `/` prefix. Command names must match `^[a-z0-9_]{1,32}$`, and descriptions must not be empty. The Adapter handles descriptions that exceed the platform limit.
 
 ### Manage menus yourself
 
-Among the official adapters, Telegram supports per-chat menus. Set `auto_sync_commands` to `false` on the Telegram account. When the plugin receives `event.CommandMenuReady` for a chat, it writes the whole menu with `sdk/command`:
+Among the official adapters, Telegram supports per-chat menus. Set `auto_sync_commands` to `false` on the Telegram account. When the plugin receives `event.CommandMenuReady` for a chat, it writes the whole menu with `sdk/command/menu`:
 
 ```go
 import (
 	"github.com/AlonaBot/AlonaBot/sdk"
-	"github.com/AlonaBot/AlonaBot/sdk/command"
+	"github.com/AlonaBot/AlonaBot/sdk/command/menu"
 	"github.com/AlonaBot/AlonaBot/sdk/event"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
 )
@@ -199,23 +199,23 @@ func registerCustomMenu(p *sdk.Plugin) {
 		if ready.ChatID == "" {
 			return nil
 		}
-		return command.SetMenu(c, ready.AdapterInstanceID, command.Menu{
-			Scope:    command.Scope{Type: command.MenuChat, ChatID: ready.ChatID},
-			Commands: []command.Item{{Name: "hello", Description: "Say hello"}},
+		return menu.Set(c, ready.AdapterInstanceID, menu.Spec{
+			Scope:    menu.Scope{Type: menu.Chat, ChatID: ready.ChatID},
+			Commands: []menu.Item{{Name: "hello", Description: "Say hello"}},
 		})
 	})
 }
 ```
 
-An empty `ready.ChatID` signals account-level readiness. To write a menu for a chat, pass the non-empty `ready.ChatID` directly as `Scope.ChatID`. It is a type-qualified chat ID such as `group:-100123456`. Topics in the same chat share a menu. Besides `command.MenuChat`, scopes include `command.MenuAdministrators` and `command.MenuMember` with a `UserID`. Each menu holds at most 100 entries. Set each language through `LanguageCode`, where an empty string is the default language.
+An empty `ready.ChatID` signals account-level readiness. To write a menu for a chat, pass the non-empty `ready.ChatID` directly as `Scope.ChatID`. It is a type-qualified chat ID such as `group:-100123456`. Topics in the same chat share a menu. Besides `menu.Chat`, scopes include `menu.Administrators` and `menu.Member` with a `UserID`. Each menu holds at most 100 entries. Set each language through `LanguageCode`, where an empty string is the default language.
 
 | Function | Purpose |
 | --- | --- |
-| `command.SetMenu` | Write the whole menu for one location |
-| `command.GetMenu` | Read the platform's current menu |
-| `command.DeleteMenu` | Delete the menu at one location |
-| `command.MenuStatus` | Mode, readiness and the latest error |
-| `command.SyncMenu` | Resynchronize; use it after external edits or a failed mode switch |
+| `menu.Set` | Write the whole menu for one location |
+| `menu.Get` | Read the platform's current menu |
+| `menu.Delete` | Delete the menu at one location |
+| `menu.Status` | Mode, readiness and the latest error |
+| `menu.Sync` | Resynchronize; use it after external edits or a failed mode switch |
 
 Reading, checking status, deleting, and resynchronizing a chat menu:
 
@@ -226,24 +226,24 @@ import (
 	"fmt"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
-	"github.com/AlonaBot/AlonaBot/sdk/command"
+	"github.com/AlonaBot/AlonaBot/sdk/command/menu"
 )
 
 func inspectAndResetMenu(c *sdk.CommandContext, instanceID, chatID string) error {
-	scope := command.Scope{Type: command.MenuChat, ChatID: chatID}
+	scope := menu.Scope{Type: menu.Chat, ChatID: chatID}
 
-	items, err := command.GetMenu(c, instanceID, scope, "")
+	items, err := menu.Get(c, instanceID, scope, "")
 	if err != nil {
 		return err
 	}
-	status, err := command.MenuStatus(c, instanceID)
+	status, err := menu.Status(c, instanceID)
 	if err != nil {
 		return err
 	}
-	if err := command.DeleteMenu(c, instanceID, scope, ""); err != nil {
+	if err := menu.Delete(c, instanceID, scope, ""); err != nil {
 		return err
 	}
-	if err := command.SyncMenu(c, instanceID); err != nil {
+	if err := menu.Sync(c, instanceID); err != nil {
 		return err
 	}
 	return c.Reply(fmt.Sprintf("had %d items, ready=%v", len(items), status.Ready))
