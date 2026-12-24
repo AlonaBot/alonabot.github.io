@@ -284,7 +284,9 @@ Core validates the entire batch, then commits conversation state and the cursor 
 
 ## Validate accounts at startup
 
-Validate credentials in `Start` using the startup `ctx` (for example by calling the platform identity endpoint) and return errors immediately so owners see the cause in WebUI or CLI. For an unrecoverable runtime failure (such as a revoked token), call `core.ReportFailure`:
+Validate credentials in `Start` using the startup `ctx` (for example by calling the platform identity endpoint) and return errors immediately so owners see the cause in WebUI or CLI. Return `errcode.Unavailable` when the platform cannot be reached: the account shows **Reconnecting** and Core calls `Start` again until the platform is back. Any other error marks the account as **Failed** and is not retried.
+
+For an unrecoverable runtime failure (such as a revoked token), call `core.ReportFailure`:
 
 ```go
 package component
@@ -292,7 +294,6 @@ package component
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
 
 	"github.com/AlonaBot/AlonaBot/sdk/adapter"
@@ -313,7 +314,7 @@ func verifyCredentials(ctx *adapter.Context, cfg accountConfig) (adapter.Account
 
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return adapter.Account{}, err
+		return adapter.Account{}, errcode.Unavailable.New("platform is unreachable")
 	}
 	defer resp.Body.Close()
 
@@ -321,7 +322,7 @@ func verifyCredentials(ctx *adapter.Context, cfg accountConfig) (adapter.Account
 		return adapter.Account{}, errcode.Unauthenticated.New("platform rejected account token")
 	}
 	if resp.StatusCode != http.StatusOK {
-		return adapter.Account{}, fmt.Errorf("platform /me returned %s", resp.Status)
+		return adapter.Account{}, errcode.Unavailable.New("platform /me returned " + resp.Status)
 	}
 
 	var me struct {
@@ -339,6 +340,33 @@ func handleTokenRevoked(ctx context.Context, core adapter.Core) error {
 	return core.ReportFailure(ctx, errcode.Unauthenticated.New("platform token was revoked"))
 }
 ```
+
+## Report lost and restored connections
+
+While the platform is unreachable and the adapter is reconnecting, call `core.ReportConnection` with the reason. Pass `nil` once the connection is back. The account shows **Reconnecting** with that reason, and can still be stopped or send messages:
+
+```go
+package component
+
+import (
+	"context"
+
+	"github.com/AlonaBot/AlonaBot/sdk/adapter"
+	"github.com/AlonaBot/AlonaBot/sdk/errcode"
+)
+
+func reportReceive(ctx context.Context, core adapter.Core, receiveErr error) error {
+	if receiveErr != nil {
+		// Administrators see this message, so leave out credentials.
+		return core.ReportConnection(ctx, errcode.Unavailable.New("platform connection lost"))
+	}
+	return core.ReportConnection(ctx, nil)
+}
+```
+
+- Report every failed attempt to keep the reason current. Passing `nil` again while connected sends no request.
+- A reason reported before `Start` returns takes effect with the account. Use this when the platform connects to the adapter.
+- An adapter that never calls this method always shows as online. Call `core.ReportFailure` when it gives up reconnecting.
 
 ## Next steps
 
