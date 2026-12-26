@@ -55,6 +55,17 @@ alonabot plugin uninstall alonabot-plugin-todo --purge --yes
 
 如需在本地使用第三方 Adapter 热开发插件或调试 Adapter 源码，见[第三方 Adapter 联调与开发](../platforms/development.md)。
 
+### 在聊天中安装和更新
+
+启用 Builtin 插件后，机器人管理员可以在聊天中发送：
+
+```text
+/plugin install yourname/alonabot-plugin-todo
+/plugin update todo
+```
+
+`update` 接受组件的名称或 ID。Builtin 不能用这条命令更新自己，请在 WebUI 或 CLI 中更新。管理员也可以直接让 Agent 安装或更新组件，但 Agent 和 Builtin 同样要在 WebUI 或 CLI 中更新。
+
 ## 机器人管理员
 
 ```sh

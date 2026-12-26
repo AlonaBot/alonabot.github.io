@@ -217,6 +217,10 @@ func buildCodecAndRegister(r *adapter.Registry[*segmentInstance]) (*format.Codec
 
 Use `action.Chat[P, R](ns)` for conversation-scoped actions and `action.Account[P, R](ns)` for account-scoped actions. The default local name is the parameter struct's snake_case name (keeping suffixes like `Params`); set `.Name(...)` for stability or shared types, and `.Version(2)` for breaking changes (no automatic fallback).
 
+Use `.Effect(...)` to state whether an action changes anything. Agent can run only `action.ReadOnly` actions by default. Write, destructive, and unlabeled actions stay disabled until an administrator enables them.
+
+Use `.Permission(...)` to declare which users can have Agent run the action, for example `.Permission(permission.ChatAdmin.Or(permission.Admin))`. Without it, any user can. Platform permissions such as `permission.ChatAdmin` count only in the conversation where the message was sent. Account actions do not belong to a conversation, so use `permission.Admin` to restrict them. An administrator can restrict an action further but cannot loosen it. The default policy and permissions apply only to Agent; direct calls from plugins are unaffected.
+
 Bind standard handlers with `.Handle(...)`. When the platform can return partial JSON alongside an error, bind with `.HandleResult(...)` and return `*action.Result[R]`:
 
 ```go

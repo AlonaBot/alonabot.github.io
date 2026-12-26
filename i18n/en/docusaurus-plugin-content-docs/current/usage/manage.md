@@ -55,6 +55,17 @@ Components run as ordinary processes with Core's system permissions and can acce
 
 For hot-reloading a plugin against a third-party Adapter or debugging Adapter source code locally, see [Third-party Adapter development](../platforms/development.md).
 
+### Install and update from chat
+
+With the Builtin plugin enabled, a bot administrator can send:
+
+```text
+/plugin install yourname/alonabot-plugin-todo
+/plugin update todo
+```
+
+`update` accepts a component name or ID. Builtin cannot update itself with this command; use WebUI or the CLI instead. Administrators can also ask Agent to install or update a component, but Agent and Builtin must be updated in WebUI or with the CLI.
+
 ## Bot administrators
 
 ```sh

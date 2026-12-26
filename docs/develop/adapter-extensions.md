@@ -217,6 +217,10 @@ func buildCodecAndRegister(r *adapter.Registry[*segmentInstance]) (*format.Codec
 
 用 `action.Chat[P, R](ns)` 声明会话动作，用 `action.Account[P, R](ns)` 声明账号动作。默认局部名称取参数类型的 snake_case（保留 `Params` 等后缀），复用参数类型或需稳定名称时显式写 `.Name(...)`；`.Version(2)` 声明新版本且不自动降级。
 
+用 `.Effect(...)` 标明动作是否改动内容。只有 `action.ReadOnly` 的动作默认允许 Agent 执行；写入、破坏性和未标注的动作默认禁用，由管理员按需启用。
+
+用 `.Permission(...)` 声明哪些用户能让 Agent 执行该动作，例如 `.Permission(permission.ChatAdmin.Or(permission.Admin))`。缺省时不限制用户。`permission.ChatAdmin` 等平台权限只在触发消息所在的会话内有效；账号动作不属于某个会话，要限制用户时使用 `permission.Admin`。管理员可以进一步收紧，但不能放宽。默认策略和权限只约束 Agent，插件直接调用不受影响。
+
 常规处理函数通过 `.Handle(...)` 绑定；平台在报错时仍可能返回部分数据时，改用 `.HandleResult(...)` 返回 `*action.Result[R]`：
 
 ```go

@@ -26,7 +26,7 @@ On first local access, copy the displayed token and confirm you have saved it. Y
 | Data | View and edit plugin data |
 | Settings | Core settings, download mirrors, render service status checks, and test rendering |
 
-The interface supports Chinese and English, with light and dark themes.
+The interface supports Chinese and English, with light and dark themes. Change the font size under **Settings → General**, where you can preview it before saving. These preferences are stored only in the current browser.
 
 Without a browser, manage components through the [CLI](manage.md) or automate operations via the [Admin API](../reference/admin-api.md).
 
