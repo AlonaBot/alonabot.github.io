@@ -100,6 +100,22 @@ func reportCorruption(ctx context.Context, err error) {
 
 Prefer pure Go for cross-platform packaging. When CGO is required, provide working packages for every declared platform.
 
+## Entry file and internal layout
+
+Name the single root Go file declaring `New()` after `role` in `plugin.yaml`, while keeping a semantic Go package name so embedded hosts can import multiple components without package name collisions:
+
+| `role` | Root entry file | Example root package names |
+| --- | --- | --- |
+| `plugin` | `plugin.go` | `builtin`, `websearch` |
+| `agent` | `agent.go` | `agent` |
+| `webui` | `webui.go` | `webui` |
+| `adapter` | `adapter.go` | `telegram`, `onebot11`, `qq` |
+
+Keep internal package layouts flat:
+
+- **Single-purpose components do not need `internal/`.** Keep implementation files flat alongside the entry file in the root package and export only the minimal public API.
+- **Multi-responsibility or stateful components flatten domain or message-flow packages directly under `internal/`** (such as `internal/store/`, `internal/stats/`, or `internal/inbound/`). Avoid single component-named wrapper directories (such as `internal/admin/`).
+
 ## Naming
 
 Public component IDs use a role prefix:
