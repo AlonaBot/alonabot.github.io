@@ -34,7 +34,7 @@ When a model invokes a plugin tool, MCP tool, or Adapter platform action, Core m
 
 | Policy | Core behavior |
 | --- | --- |
-| `allow` | Executes immediately (platform actions default to `allow`; tighten sensitive actions before enabling Agent) |
+| `allow` | Executes immediately (read-only platform actions default to `allow`; all others default to `deny`) |
 | `confirm` | Pauses the call and prompts the trusted actor or WebUI with a summary and effect level (`ReadOnly`, `Write`, `Destructive`) |
 | `deny` | Rejects the call with `PERMISSION_DENIED` |
 

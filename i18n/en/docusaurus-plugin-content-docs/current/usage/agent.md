@@ -242,8 +242,10 @@ Detected values come from the provider first, then models.dev.
 
 Alongside plugin and MCP tools, the model can discover and invoke actions declared by the current Adapter instance. With `tool_search` enabled, Agent starts with names and short descriptions and loads full schemas on demand; subsequent turns reuse discovered tools and message formats for the same conversation, instance, and Profile until `/new` clears the working set.
 
-:::caution Review platform action policies before enabling
-**Platform actions default to Allow**, including muting users, leaving groups, and account queries. The bot's platform privileges are not the requesting user's privileges. Before enabling Agent, open **Profiles → Tools** in WebUI to set forbidden actions to **Deny** and sensitive actions to **Confirm**, keyed by platform, action, and version.
+:::caution Enable only the platform actions you need
+By default, Agent can run only platform actions that read information. Actions that change something, such as muting or removing members, leaving groups, and sending likes, default to **Deny**. To use one, open **Profiles → Tools** in WebUI and set it to **Allow** or **Confirm**.
+
+Actions also check the requesting user's permissions. For example, the official adapters let Agent mute or remove members only for an admin of the current group or a bot administrator. A group admin's permission counts only in the group where the message was sent. You can view each action's requirement under **Permissions → Tools** in WebUI, and restrict it further.
 :::
 
 Background tasks without a trusted user cannot execute Confirm actions. Pending confirmations can be resolved by the requesting user via chat buttons, or by an administrator in WebUI or via the [Admin API](../reference/admin-api.md#live-tasks-and-tool-confirmations). For declaring tools, visibility, and confirmation behavior in plugins, see [Building tools](../advanced/tools.md).
