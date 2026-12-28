@@ -36,7 +36,7 @@ Inside the dispatch pipeline, Core evaluates stages in strict order:
 | Order | Stage | Behavior and short-circuit rules |
 | --- | --- | --- |
 | 1 | **Conversation access & Core roles** | Applies effective Profile access rules to decide if this conversation may trigger the bot, and computes `user` / `admin` roles from Core's `admins` settings. |
-| 2 | **PreEvent hooks** | Runs active plugins' inbound hooks ordered by ascending `Priority`. Hooks may rewrite the business payload or call `c.StopPropagation()` to halt dispatch. |
+| 2 | **BeforeEvent hooks** | Runs active plugins' inbound hooks ordered by ascending `Priority`. Hooks may rewrite the business payload or call `c.StopPropagation()` to halt dispatch. |
 | 3 | **Pending multi-turn `Wait`** | If a plugin is awaiting the next message from the same actor in the same conversation inside a continuation, matching messages are claimed here and skip command matching. |
 | 4 | **Command matching & argument binding** | Splits command paths using the conversation's effective prefixes, checks static permissions and dynamic `AvailableWhen`, and binds arguments from the Handler signature or struct tags. |
 | 5 | **Text, regex, and event routes** | Unconsumed messages continue to text, regex, Raw, and general event subscribers. |

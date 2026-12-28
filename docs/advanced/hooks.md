@@ -95,11 +95,11 @@ func New(notifySession string) *sdk.Plugin {
 
 Hook 在事件路由前和消息发送前后执行，用于过滤、审计或改写。同一阶段的多个 Hook 按 `Priority` 从小到大执行（缺省为 `0`）。Hook 会作用于每条消息，请勿在其中执行耗时操作。
 
-### 处理之前：PreEvent {#before-processing-preevent}
+### 处理之前：BeforeEvent {#before-processing-beforeevent}
 
 在所有 Handler 之前运行；返回非空副本可改写载荷，返回 `nil` 保持原样，调用 `c.StopPropagation()` 阻止后续路由：
 
-```go title="pre_event.go"
+```go title="before_event.go"
 package plugin
 
 import (
@@ -110,9 +110,9 @@ import (
 	"github.com/AlonaBot/AlonaBot/sdk/message"
 )
 
-func registerPreEvent(p *sdk.Plugin) {
-	p.PreEvent(event.MessageCreated).Priority(-100).
-		Handle(func(c *sdk.PreEventContext, e *message.CreatedPayload) (*message.CreatedPayload, error) {
+func registerBeforeEvent(p *sdk.Plugin) {
+	p.BeforeEvent(event.MessageCreated).Priority(-100).
+		Handle(func(c *sdk.BeforeEventContext, e *message.CreatedPayload) (*message.CreatedPayload, error) {
 			if strings.Contains(e.Chain.Text(), "spam") {
 				c.StopPropagation()
 				return nil, nil

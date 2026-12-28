@@ -215,7 +215,7 @@ func buildCodecAndRegister(r *adapter.Registry[*segmentInstance]) (*format.Codec
 
 ### 声明与注册
 
-用 `action.Chat[P, R](ns)` 声明会话动作，用 `action.Account[P, R](ns)` 声明账号动作。默认局部名称取参数类型的 snake_case（保留 `Params` 等后缀），复用参数类型或需稳定名称时显式写 `.Name(...)`；`.Version(2)` 声明新版本且不自动降级。
+用 `action.Chat[P, R](ns)` 声明会话动作，用 `action.Account[P, R](ns)` 声明账号动作。默认局部名称取参数类型的 snake_case（保留 `Params` 等后缀），复用参数类型或需稳定名称时显式写 `.Name(...)`；`.Version(2)` 声明新版本且不自动降级。会话动作可通过 `.ChatTypes(message.ChatPrivate, message.ChatGroup, ...)` 声明支持的会话类型（未声明时表示不限制，以兼容旧适配器）。
 
 常规处理函数通过 `.Handle(...)` 绑定；平台在报错时仍可能返回部分数据时，改用 `.HandleResult(...)` 返回 `*action.Result[R]`：
 
@@ -229,6 +229,7 @@ import (
 	"github.com/AlonaBot/AlonaBot/sdk/action"
 	"github.com/AlonaBot/AlonaBot/sdk/adapter"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
+	"github.com/AlonaBot/AlonaBot/sdk/message"
 )
 
 type Empty struct{}
@@ -254,6 +255,7 @@ var (
 				Description("Read the current chat ID and optional account name").
 				Example(InspectChat{IncludeName: true}).
 				Effect(action.ReadOnly).
+				ChatTypes(message.ChatPrivate, message.ChatGroup).
 				Export()
 
 	// 账号级动作不接收会话目标。
@@ -357,4 +359,9 @@ func inspectAvailable(c *sdk.CommandContext) (bool, error) {
 | `catalog.Permissions()` | 平台声明的权限及隐含关系 |
 | `catalog.Combinations()` | 组合发送限制规则 |
 
-可用性为 `unknown` 不代表已获授权；实际执行时 Core 仍会核对账号、目标、权限和最新 Agent 策略。实例重启后须重新获取客户端并发现。
+可用性为 `unknown` 不代表已获授权；实际执行时 Core 仍会核对账号、目标、权限、会话类型和最新 Agent 策略。实例重启后须重新获取客户端并发现。
+
+Core 在发现与执行两端同步实施动作可见性隔离：
+
+- **会话类型约束**：若会话动作声明了 `ChatTypes(...)` 且不包含目标会话类型（`private` / `group` / `channel`），`Discover` 会将该动作标记为 `unsupported`（并对 Agent 隐藏），直接执行也会被拒绝。
+- **Agent 在途单实例锁定**：由入站聊天事件触发的 Agent 调用中，Core 将可发现和可执行的平台动作严格锁定到触发该事件的原始 `AdapterInstanceID`；跨平台或跨账号强行调用都会被拒绝。无父事件的定时任务或后台任务按显式指定的目标实例执行策略检查。
