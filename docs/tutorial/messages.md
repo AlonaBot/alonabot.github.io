@@ -140,7 +140,7 @@ Added for console:local: buy milk
 | AI Hook | `AgentHookContext` |
 | 静态与动态任务 | `TaskContext` |
 | PubSub 订阅 | `SubscriptionContext` |
-| 入站 Hook | `PreEventContext`、`AccountPreEventContext` |
+| 入站 Hook | `BeforeEventContext`、`AccountBeforeEventContext` |
 | 出站 Hook | `BeforeSendContext`、`AfterSendContext` |
 | 延续 | `ContinuationContext`（可由消息、按钮或普通 RPC 的 `Continue` 启动） |
 

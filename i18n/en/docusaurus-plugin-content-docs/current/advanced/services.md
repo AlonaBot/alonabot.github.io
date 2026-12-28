@@ -295,7 +295,7 @@ type ItemDone struct {
 	Text string `json:"text"`
 }
 
-var Done = pubsub.Topic[ItemDone]("alonabot-plugin-todo/done")
+var Done = pubsub.New[ItemDone]("alonabot-plugin-todo/done")
 ```
 
 ```go title="alonabot-plugin-todo/publish.go"
