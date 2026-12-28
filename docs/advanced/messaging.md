@@ -132,7 +132,7 @@ func notifyInBackground(ctx context.Context, sid string) error {
 
 ## 发送 Markdown
 
-`message.Markdown` 支持 CommonMark 与删除线。平台不支持 Markdown 或内容包含图片、原始 HTML 时返回 `errcode.Unsupported`，此时可回退到 `md.PlainText()`：
+`message.Markdown` 支持 CommonMark 与删除线。目标实例支持 `message.markdown` 时，Core 将其渲染为平台富文本（内容含图片或原始 HTML 时返回 `errcode.Unsupported`）；目标实例不支持 `message.markdown` 时，Core 自动将其降级为普通纯文本发送。如需在组件侧显式取得纯文本，仍可调用 `md.PlainText()`：
 
 ```go
 package plugin
@@ -141,13 +141,15 @@ import (
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
+	"github.com/AlonaBot/AlonaBot/sdk/send"
 )
 
 func sendSummary(c *sdk.CommandContext) error {
 	md := message.Markdown("**Release v0.7.0**\nSee [changelog](https://example.com).")
-	_, err := c.Send(md)
+	_, err := c.Send(md, send.Options{ReplyConfig: true})
+	// 若内容包含图片或原始 HTML，在支持 Markdown 的平台仍可能返回 errcode.Unsupported。
 	if errcode.Of(err) == errcode.Unsupported {
-		_, err = c.Send(md.PlainText())
+		_, err = c.Send(md.PlainText(), send.Options{ReplyConfig: true})
 	}
 	return err
 }

@@ -25,15 +25,11 @@ import (
 func TestSimulatedBehaviorAndCapabilities(t *testing.T) {
 	p := sdk.NewPlugin()
 	p.Command("md").Handle(func(c *sdk.CommandContext) error {
-		md := message.Markdown("**Hello**")
-		_, err := c.Send(md)
-		if errcode.Of(err) == errcode.Unsupported {
-			return c.Reply(md.PlainText().Text)
-		}
+		_, err := c.Send(message.Markdown("**Hello**"))
 		return err
 	})
 
-	// Keep only message.send (omit message.markdown) to verify plain-text fallback.
+	// Keep only message.send (omit message.markdown) to verify automatic plain-text fallback in Core.
 	h := plugintest.New(t).Plugin(p).
 		Capabilities("message.send").
 		Operations(plugintest.Behavior{
