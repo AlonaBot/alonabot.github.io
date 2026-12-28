@@ -34,7 +34,7 @@ import ExecutionConfirmFlow from "@site/src/components/ExecutionConfirmFlow";
 
 | 策略 | Core 行为 |
 | --- | --- |
-| `allow` | 直接放行执行（平台动作缺省为 `allow`，启用 Agent 前应按需收紧敏感动作） |
+| `allow` | 直接放行执行（只读的平台动作缺省为 `allow`，其余平台动作缺省为 `deny`） |
 | `confirm` | 挂起工具调用并向可信发起人或 WebUI 发送确认请求，展示摘要与副作用级别（`ReadOnly` / `Write` / `Destructive`） |
 | `deny` | 拒绝执行，向调用方返回 `PERMISSION_DENIED` |
 

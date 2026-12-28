@@ -165,6 +165,8 @@ Theme-aware CSS classes supplied by WebUI:
 
 Plain `<button>`, `<input>`, `<textarea>`, `<select>`, `<table>`, and `<label>` elements get the same styles without a class.
 
+Use pixel font sizes as usual. When a user changes the font size in WebUI, WebUI scales the whole page, so you do not need to adapt it.
+
 Use these CSS variables in your own styles; they switch with the theme:
 
 | Purpose | Variables |
