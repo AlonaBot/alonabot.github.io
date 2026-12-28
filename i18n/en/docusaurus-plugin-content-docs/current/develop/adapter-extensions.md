@@ -215,7 +215,7 @@ func buildCodecAndRegister(r *adapter.Registry[*segmentInstance]) (*format.Codec
 
 ### Declare and register
 
-Use `action.Chat[P, R](ns)` for conversation-scoped actions and `action.Account[P, R](ns)` for account-scoped actions. The default local name is the parameter struct's snake_case name (keeping suffixes like `Params`); set `.Name(...)` for stability or shared types, and `.Version(2)` for breaking changes (no automatic fallback).
+Use `action.Chat[P, R](ns)` for conversation-scoped actions and `action.Account[P, R](ns)` for account-scoped actions. The default local name is the parameter struct's snake_case name (keeping suffixes like `Params`); set `.Name(...)` for stability or shared types, and `.Version(2)` for breaking changes (no automatic fallback). Conversation actions can declare supported chat types with `.ChatTypes(message.ChatPrivate, message.ChatGroup, ...)` (leaving it unset allows all chat types for backward compatibility).
 
 Bind standard handlers with `.Handle(...)`. When the platform can return partial JSON alongside an error, bind with `.HandleResult(...)` and return `*action.Result[R]`:
 
@@ -229,6 +229,7 @@ import (
 	"github.com/AlonaBot/AlonaBot/sdk/action"
 	"github.com/AlonaBot/AlonaBot/sdk/adapter"
 	"github.com/AlonaBot/AlonaBot/sdk/errcode"
+	"github.com/AlonaBot/AlonaBot/sdk/message"
 )
 
 type Empty struct{}
@@ -254,6 +255,7 @@ var (
 				Description("Read the current chat ID and optional account name").
 				Example(InspectChat{IncludeName: true}).
 				Effect(action.ReadOnly).
+				ChatTypes(message.ChatPrivate, message.ChatGroup).
 				Export()
 
 	// Account-scoped actions take no adapter.ChatTarget.
@@ -357,4 +359,9 @@ func inspectAvailable(c *sdk.CommandContext) (bool, error) {
 | `catalog.Permissions()` | Platform permission definitions and implications |
 | `catalog.Combinations()` | Outbound composition rules |
 
-Unknown availability does not grant permission; execution rechecks the instance, target, permissions, and current Agent policy. Obtain a new client and rediscover after an instance restarts.
+Unknown availability does not grant permission; execution rechecks the instance, target, permissions, chat type, and current Agent policy. Obtain a new client and rediscover after an instance restarts.
+
+Core enforces action visibility and execution isolation on both discovery and invocation:
+
+- **Chat-type scope**: when a conversation action declares `ChatTypes(...)` that exclude the target chat type (`private` / `group` / `channel`), `Discover` marks its availability as `unsupported` (and hides it from Agent), and direct invocations are rejected.
+- **In-flight Agent instance lock**: during an Agent turn triggered by an inbound chat event, Core locks action discovery and execution strictly to the originating `AdapterInstanceID`; cross-platform and cross-account calls are denied. Scheduled or background tasks without a parent chat event are evaluated against their explicit target's instance.

@@ -78,7 +78,7 @@ alonabot profile unset <ID> alonabot-plugin-todo limit
 
 ## 工具与操作策略
 
-在 `default` 上配置的工具与平台动作策略作为全局覆盖，其他 Profile 可保存各自的覆盖。平台动作在 WebUI 的**配置文件 → 工具**中按平台、动作和版本列出；启用 Agent 前的权限核对要求见 [Agent 工具调用与确认](agent.md#工具调用与确认)。
+在 `default` 上配置的工具与平台动作策略作为全局覆盖，其他 Profile 可保存各自的覆盖。平台动作在 WebUI 的**配置文件 → 工具**中按平台、动作和版本列出；对于已绑定到特定平台账号或会话的非 `default` Profile，界面会自动只展示已绑定平台的动作（若残留其他平台的历史覆盖，会提示一键清理）。运行时 Core 始终按当前会话所属的 Adapter 实例与会话类型隔离平台动作；启用 Agent 前的权限核对要求见 [Agent 工具调用与确认](agent.md#工具调用与确认)。
 
 ## 插件开发者
 

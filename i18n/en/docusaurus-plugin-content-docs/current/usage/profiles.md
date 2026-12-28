@@ -78,7 +78,7 @@ Rules apply to commands, Agent, events, and outbound sends. Lists match full SID
 
 ## Tool and operation policies
 
-Policies set on `default` act as global overrides; other Profiles can define their own overrides. Platform actions appear under **Profiles → Tools** in WebUI keyed by platform, action, and version. See [Tool calls and confirmation](agent.md#tool-calls-and-confirmation) before enabling Agent.
+Policies set on `default` act as global overrides; other Profiles can define their own overrides. Platform actions appear under **Profiles → Tools** in WebUI keyed by platform, action, and version; for non-`default` Profiles bound to specific platform accounts or conversations, the panel automatically hides actions from unrelated platforms (and offers a one-click cleanup banner if stale overrides remain). At runtime, Core always isolates platform actions to the active conversation's Adapter instance and chat type. See [Tool calls and confirmation](agent.md#tool-calls-and-confirmation) before enabling Agent.
 
 ## For plugin developers
 
