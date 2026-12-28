@@ -25,15 +25,11 @@ import (
 func TestSimulatedBehaviorAndCapabilities(t *testing.T) {
 	p := sdk.NewPlugin()
 	p.Command("md").Handle(func(c *sdk.CommandContext) error {
-		md := message.Markdown("**Hello**")
-		_, err := c.Send(md)
-		if errcode.Of(err) == errcode.Unsupported {
-			return c.Reply(md.PlainText().Text)
-		}
+		_, err := c.Send(message.Markdown("**Hello**"))
 		return err
 	})
 
-	// 只保留 message.send，不声明 message.markdown，验证自动降级为纯文本。
+	// 只保留 message.send，不声明 message.markdown，验证 Core 自动降级为纯文本。
 	h := plugintest.New(t).Plugin(p).
 		Capabilities("message.send").
 		Operations(plugintest.Behavior{

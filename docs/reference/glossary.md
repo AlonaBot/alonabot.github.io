@@ -44,7 +44,7 @@ description: AlonaBot v0.7.0 文档中使用的核心领域术语，与主仓库
 | **回执（Receipt）** | Core 按物理操作汇总的发送结果，明确区分平台已确认（`SendAccepted`）与结果未知（`SendUnknown`） |
 | **规则（Rule）** | 判断某条消息是否匹配当前 Handler 的断言函数 |
 | **命令动态可用性（`AvailableWhen`）** | 结合调用者可信身份、会话与业务状态动态决定命令是否显示与允许执行 |
-| **Hook** | 插入在消息收发（`PreEvent`/`BeforeSend`/`AfterSend`）或 AI 执行流程中的拦截与观察点 |
+| **Hook** | 插入在消息收发（`BeforeEvent`/`BeforeSend`/`AfterSend`）或 AI 执行流程中的拦截与观察点 |
 | **媒体 Grant** | Core 签发给接收方 Wire Session 的媒体读取权限（及可选指定目标发送权限） |
 
 ## 代次、配置与休眠

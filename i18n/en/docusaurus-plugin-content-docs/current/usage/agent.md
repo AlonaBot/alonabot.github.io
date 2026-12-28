@@ -173,7 +173,7 @@ Long conversations are compressed automatically when the model has an effective 
 | `compression_mode` | `summary` | ✓ | `summary` condenses earlier content; `truncate` drops earlier turns |
 | `compression_threshold` | `80` | ✓ | Input usage percentage that triggers compression, `51`–`99` |
 | `compression_model` | Empty | ✓ | Model that writes summaries; empty uses the current chat model |
-| `compression_prompt` | Empty | ✓ | Extra content to preserve in summaries |
+| `compression_prompt` | Empty | ✓ | Custom context compression prompt; replaces the built-in summary prompt when set, or uses the built-in prompt when empty |
 
 ### Memory
 
@@ -240,7 +240,7 @@ Detected values come from the provider first, then models.dev.
 
 ## Tool calls and confirmation {#tool-calls-and-confirmation}
 
-Alongside plugin and MCP tools, the model can discover and invoke actions declared by the current Adapter instance. With `tool_search` enabled, Agent starts with names and short descriptions and loads full schemas on demand; subsequent turns reuse discovered tools and message formats for the same conversation, instance, and Profile until `/new` clears the working set.
+Alongside plugin and MCP tools, the model can discover and invoke actions declared by the current Adapter instance. During an in-flight chat event, Core isolates platform action discovery and execution to the originating Adapter instance and matching chat type (private, group, or channel), preventing cross-platform, cross-account, or incompatible chat-type calls. With `tool_search` enabled, Agent starts with names and short descriptions and loads full schemas on demand; subsequent turns reuse discovered tools and message formats for the same conversation, instance, and Profile until `/new` clears the working set.
 
 :::caution Enable only the platform actions you need
 By default, Agent can run only platform actions that read information. Actions that change something, such as muting or removing members, leaving groups, and sending likes, default to **Deny**. To use one, open **Profiles → Tools** in WebUI and set it to **Allow** or **Confirm**.

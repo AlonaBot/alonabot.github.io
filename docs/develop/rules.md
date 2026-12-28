@@ -100,6 +100,22 @@ func reportCorruption(ctx context.Context, err error) {
 
 优先不用 CGO。纯 Go 的插件可以直接打出所有平台的安装包。确实需要 CGO 时，你要为声明支持的每个平台提供真正能运行的安装包。
 
+## 入口文件与内部目录
+
+根目录中唯一声明公开入口 `New()` 的 Go 文件按 `plugin.yaml` 的 `role` 固定命名，根包则保持体现组件语义的 Go 包名（避免嵌入式模式导入多个组件时包名冲突）：
+
+| `role` | 根入口文件 | 推荐根包名示例 |
+| --- | --- | --- |
+| `plugin` | `plugin.go` | `builtin`、`websearch` |
+| `agent` | `agent.go` | `agent` |
+| `webui` | `webui.go` | `webui` |
+| `adapter` | `adapter.go` | `telegram`、`onebot11`、`qq` |
+
+组织内部代码时遵循扁平分层：
+
+- **单一职责的轻量组件不建 `internal/`**：实现文件直接与入口文件平铺在根包，仅对外导出最小公开符号。
+- **多职责或含持久化的组件在 `internal/` 下直接按领域或消息流向平铺子包**（如 `internal/store/`、`internal/stats/`、`internal/inbound/`），不建与组件或角色同名的单层包裹目录（如禁止 `internal/admin/`）。
+
 ## 命名
 
 准备公开发布的组件，ID 按类型加前缀：

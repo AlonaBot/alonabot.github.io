@@ -95,11 +95,11 @@ func New(notifySession string) *sdk.Plugin {
 
 Hooks intercept inbound events and outbound messages for filtering, auditing, or rewriting. Multiple hooks in the same phase execute in ascending `Priority` order (default `0`). Keep hooks fast because they run on every message.
 
-### Before processing: PreEvent {#before-processing-preevent}
+### Before processing: BeforeEvent {#before-processing-beforeevent}
 
 Runs before any handler. Return a modified copy to rewrite the payload, `nil` to keep it unchanged, or call `c.StopPropagation()` to halt routing:
 
-```go title="pre_event.go"
+```go title="before_event.go"
 package plugin
 
 import (
@@ -110,9 +110,9 @@ import (
 	"github.com/AlonaBot/AlonaBot/sdk/message"
 )
 
-func registerPreEvent(p *sdk.Plugin) {
-	p.PreEvent(event.MessageCreated).Priority(-100).
-		Handle(func(c *sdk.PreEventContext, e *message.CreatedPayload) (*message.CreatedPayload, error) {
+func registerBeforeEvent(p *sdk.Plugin) {
+	p.BeforeEvent(event.MessageCreated).Priority(-100).
+		Handle(func(c *sdk.BeforeEventContext, e *message.CreatedPayload) (*message.CreatedPayload, error) {
 			if strings.Contains(e.Chain.Text(), "spam") {
 				c.StopPropagation()
 				return nil, nil
