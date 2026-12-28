@@ -44,7 +44,7 @@ This page defines AlonaBot's canonical domain terms and disambiguates commonly c
 | **Receipt** | Structured outbound result summarizing physical sends and logical status (`SendAccepted` vs `SendUnknown`) |
 | **Rule** | Predicate determining whether a Handler should process a message |
 | **Command availability (`AvailableWhen`)** | Dynamic predicate deciding whether a command is listed and callable for a given trusted actor and conversation |
-| **Hook** | Interception or observation point in message delivery (`PreEvent`/`BeforeSend`/`AfterSend`) or AI execution |
+| **Hook** | Interception or observation point in message delivery (`BeforeEvent`/`BeforeSend`/`AfterSend`) or AI execution |
 | **Media Grant** | Scoped token issued by Core authorizing a receiving Wire Session to read managed media (and optionally send to a specific target) |
 
 ## Generations, config, and hibernation

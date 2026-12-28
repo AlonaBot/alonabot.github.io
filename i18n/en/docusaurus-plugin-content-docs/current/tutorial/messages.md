@@ -140,7 +140,7 @@ Callback contexts implement `context.Context` and can be passed to SDK clients:
 | AI Hook | `AgentHookContext` |
 | Static and dynamic tasks | `TaskContext` |
 | PubSub subscriptions | `SubscriptionContext` |
-| Incoming Hook | `PreEventContext`, `AccountPreEventContext` |
+| Incoming Hook | `BeforeEventContext`, `AccountBeforeEventContext` |
 | Outgoing Hooks | `BeforeSendContext`, `AfterSendContext` |
 | Continuations | `ContinuationContext` (started from messages, buttons, or unary `RPCContext.Continue`) |
 
