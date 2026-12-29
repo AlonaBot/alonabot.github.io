@@ -209,7 +209,7 @@ alonabot profile delete <ID>
 | `alonabot profile set <ID> <plugin-ID> <field> <JSON-value>` | Set a field override |
 | `alonabot profile unset <ID> <plugin-ID> <field>` | Remove an override and restore base value |
 
-For a non-`default` Profile, `set` and `unset` edit the linked [preset](../usage/profiles.md#presets) for all Profiles sharing it. For `default`, these commands stage changes in the component’s pending configuration. Run `alonabot plugin reload <ID>` to apply them.
+`set` and `unset` edit the linked [preset](../usage/profiles.md#presets) for all Profiles sharing it, including `default`. Only an unbound `default` Profile stages edits in the pending base configuration. Run `alonabot plugin reload <ID>` to apply those edits.
 
 ## Development commands
 

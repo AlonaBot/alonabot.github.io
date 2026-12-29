@@ -6,7 +6,7 @@ description: 安装 AlonaBot，配置管理界面并长期运行。
 import Tabs from "@theme/Tabs";
 import TabItem from "@theme/TabItem";
 
-本页以 AlonaBot `v0.8.0` 为准。
+本页以 AlonaBot `v0.8.0` 为准。现有部署请先阅读 [v0.8 升级指南](https://github.com/AlonaBot/AlonaBot/blob/v0.8.0/docs/upgrading/upgrade-v0.8.md)。
 
 想直接部署机器人，建议使用 **Docker Compose**：首次启动预装并启用 WebUI、Agent、Builtin 与 WebSearch，打开管理界面后配置机器人账号，重启 Core 即可自动安装并启用对应的官方 Adapter。想开发插件，可以从[快速上手](../quick-start.md)开始。
 

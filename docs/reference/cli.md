@@ -209,7 +209,7 @@ alonabot profile delete <ID>
 | `alonabot profile set <ID> <插件ID> <配置项> <JSON值>` | 设置字段覆盖 |
 | `alonabot profile unset <ID> <插件ID> <配置项>` | 移除覆盖并恢复基础值 |
 
-对非 `default` Profile，`set` 和 `unset` 修改绑定的[配置方案](../usage/profiles.md#presets)，共用方案的 Profile 会一起生效。对 `default`，这两条命令写入组件待生效配置，再执行 `alonabot plugin reload <ID>` 应用。
+`set` 和 `unset` 修改已绑定的[配置方案](../usage/profiles.md#presets)，所有共用该方案的 Profile 都会受到影响，包括 `default`。只有 `default` 未绑定命名方案时，命令才写入基础配置的待生效区，随后执行 `alonabot plugin reload <ID>` 应用。
 
 ## 开发命令
 

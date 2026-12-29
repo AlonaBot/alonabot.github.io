@@ -127,7 +127,7 @@ func previewLimit(c *sdk.CommandContext) (int64, error) {
 }
 ```
 
-业务代码无需改动，Handler 中的 `c.Config()` 自动返回当前会话生效的覆盖值。运维侧创建、编辑和分配 Profile 的 CLI 与 WebUI 步骤见[配置文件与策略](../usage/profiles.md)。
+示例中的 `"reload": "hot"` 要求在插件启动前注册 `p.OnConfigChanged`，参见[热更新示例](../tutorial/config.md)。Handler 中的 `c.Config()` 自动返回当前会话生效的覆盖值。运维侧创建、编辑和分配 Profile 的 CLI 与 WebUI 步骤见[配置文件与策略](../usage/profiles.md)。
 
 | 读取方式 | 使用位置 | 返回值 |
 | --- | --- | --- |

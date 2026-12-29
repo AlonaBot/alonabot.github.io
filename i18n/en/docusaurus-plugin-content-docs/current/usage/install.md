@@ -6,7 +6,7 @@ description: Install AlonaBot, set up management, and run it as a service.
 import Tabs from "@theme/Tabs";
 import TabItem from "@theme/TabItem";
 
-This guide covers AlonaBot `v0.8.0`.
+This guide covers AlonaBot `v0.8.0`. For existing installations, see the [v0.8 upgrade guide (Chinese)](https://github.com/AlonaBot/AlonaBot/blob/v0.8.0/docs/upgrading/upgrade-v0.8.md).
 
 For deployment, use **Docker Compose**: WebUI, Agent, Builtin, and WebSearch are preinstalled and enabled on first startup. Configure bot accounts in WebUI, then restart Core to install and enable the official Adapter automatically. For plugin development, start with [Quick start](../quick-start.md).
 

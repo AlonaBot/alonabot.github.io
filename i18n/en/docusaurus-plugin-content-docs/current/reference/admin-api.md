@@ -290,7 +290,7 @@ For example, create `{"name":"office","overrides":{"limit":50}}` for the to-do p
 | `PATCH /api/v1/profiles/{id}` | Edit name or color |
 | `DELETE /api/v1/profiles/{id}` | Delete a non-default Profile |
 | `GET /api/v1/profiles/assignments` | List instance and conversation assignments |
-| `PUT /api/v1/profiles/assignments/instances/{instance}` | Send `{"profile":"work"}`. Set `profile` to `null` to remove the assignment |
+| `PUT /api/v1/profiles/assignments/instances/{instance}` | Use the `id` returned when creating the profile in `{"profile":"<id>"}`. Set `profile` to `null` to remove the assignment |
 | `PUT /api/v1/profiles/assignments/sessions` | Include `session` with the full SID alongside `profile` |
 | `GET /api/v1/profiles/{id}/plugins` | Read `plugin_id`, `enabled` and `preset_id` for each component |
 | `PATCH /api/v1/profiles/{id}/plugins/{plugin_id}` | Send `enabled` or `preset_id` or both. An empty `preset_id` selects the default preset |

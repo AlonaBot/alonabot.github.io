@@ -290,7 +290,7 @@ Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v1/plugins/alonabot-plugin-tod
 | `PATCH /api/v1/profiles/{id}` | 修改名称或颜色 |
 | `DELETE /api/v1/profiles/{id}` | 删除非默认 Profile |
 | `GET /api/v1/profiles/assignments` | 查询实例与会话指派 |
-| `PUT /api/v1/profiles/assignments/instances/{instance}` | 提交 `{"profile":"work"}`，传 `null` 作为 `profile` 值取消指派 |
+| `PUT /api/v1/profiles/assignments/instances/{instance}` | 将创建接口返回的 `id` 填入 `{"profile":"<id>"}`，传 `null` 作为 `profile` 值取消指派 |
 | `PUT /api/v1/profiles/assignments/sessions` | 另传 `session` 指定完整 SID |
 | `GET /api/v1/profiles/{id}/plugins` | 每个组件返回 `plugin_id`、`enabled`、`preset_id` |
 | `PATCH /api/v1/profiles/{id}/plugins/{plugin_id}` | 按需提交 `enabled`、`preset_id`。`preset_id` 传空字符串选择默认方案 |

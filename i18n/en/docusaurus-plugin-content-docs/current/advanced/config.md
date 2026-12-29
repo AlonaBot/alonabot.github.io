@@ -127,7 +127,7 @@ Mark non-secret fields that may vary by conversation with `"profile": true`:
 }
 ```
 
-Handler code does not change: `c.Config()` automatically returns the effective value for the active conversation's Profile. For creating and assigning Profiles in CLI or WebUI, see [Profiles and policies](../usage/profiles.md).
+The `"reload": "hot"` field requires registering `p.OnConfigChanged` before startup. See the [hot reload example](../tutorial/config.md). `c.Config()` automatically returns the effective value for the active conversation's Profile. For creating and assigning Profiles in CLI or WebUI, see [Profiles and policies](../usage/profiles.md).
 
 | Accessor | Where to use | Effective value |
 | --- | --- | --- |
