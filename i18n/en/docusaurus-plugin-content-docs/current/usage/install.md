@@ -149,11 +149,11 @@ Core `v0.8.0` uses component protocol 3. Use the following component versions.
 | Component | Official repository | Compatible release |
 | --- | --- | --- |
 | OneBot 11 | `AlonaBot/alonabot-adapter-onebot11` | `v0.7.0` (protocol 3) |
-| Telegram | `AlonaBot/alonabot-adapter-telegram` | `v0.7.0` (protocol 3) |
+| Telegram | `AlonaBot/alonabot-adapter-telegram` | `v0.7.1` (protocol 3) |
 | QQ | `AlonaBot/alonabot-adapter-qq` | `v0.3.1` (protocol 3) |
 | Builtin | `AlonaBot/alonabot-plugin-builtin` | `v0.4.0` (protocol 3) |
 | WebSearch | `AlonaBot/alonabot-plugin-websearch` | `v0.3.0` (protocol 3) |
-| WebUI | `AlonaBot/alonabot-webui` | `v0.7.0` (protocol 3) |
+| WebUI | `AlonaBot/alonabot-webui` | `v0.7.1` (protocol 3) |
 | Agent | `AlonaBot/alonabot-agent` | `v0.7.0` (protocol 3) |
 
 Official Telegram and OneBot 11 Adapters support installation from account configuration. Add at least one instance under `adapters` in `core_config.json`, then start or restart Core. Core reuses an installed Adapter or downloads, installs, and enables its latest Release from the official repository. The first download requires internet access.

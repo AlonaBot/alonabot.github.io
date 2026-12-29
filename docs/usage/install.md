@@ -149,11 +149,11 @@ Core `v0.8.0` 使用组件协议 3。下表列出配套版本。
 | 组件 | 官方仓库 | 配套版本 |
 | --- | --- | --- |
 | OneBot 11 | `AlonaBot/alonabot-adapter-onebot11` | `v0.7.0`（协议 3） |
-| Telegram | `AlonaBot/alonabot-adapter-telegram` | `v0.7.0`（协议 3） |
+| Telegram | `AlonaBot/alonabot-adapter-telegram` | `v0.7.1`（协议 3） |
 | QQ | `AlonaBot/alonabot-adapter-qq` | `v0.3.1`（协议 3） |
 | Builtin | `AlonaBot/alonabot-plugin-builtin` | `v0.4.0`（协议 3） |
 | WebSearch | `AlonaBot/alonabot-plugin-websearch` | `v0.3.0`（协议 3） |
-| WebUI | `AlonaBot/alonabot-webui` | `v0.7.0`（协议 3） |
+| WebUI | `AlonaBot/alonabot-webui` | `v0.7.1`（协议 3） |
 | Agent | `AlonaBot/alonabot-agent` | `v0.7.0`（协议 3） |
 
 官方 Telegram 和 OneBot 11 Adapter 支持按账号配置自动安装：在 `core_config.json` 的 `adapters` 中添加至少一个实例，启动或重启 Core，Core 会复用已安装的 Adapter；尚未安装时，从对应官方仓库的最新 Release 下载、安装并启用。首次下载需要联网。

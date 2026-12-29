@@ -47,7 +47,7 @@ go run .
 将下面的函数加入已有 HTTP 服务。使用官方 Telegram Adapter，`plugin` 是宿主构造的插件，`values` 是它的配置，`pluginID` 是它的组件 ID。`account` 包含 Telegram 账号配置，如 `map[string]any{"token": token}`。按应用的实际域名和管理员平台用户 ID 修改 `BaseURL`、`Admin`。每个机器人账号只在一个节点启动。
 
 ```sh
-go get github.com/AlonaBot/alonabot-adapter-telegram@v0.7.0 github.com/AlonaBot/AlonaBot@v0.8.0
+go get github.com/AlonaBot/alonabot-adapter-telegram@v0.7.1 github.com/AlonaBot/AlonaBot@v0.8.0
 ```
 
 ```go

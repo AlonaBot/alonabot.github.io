@@ -54,6 +54,8 @@ When you open a configuration form after signing in, WebUI automatically [fetche
 
 Each secret field has its own eye icon. Click it to show the value and click again to hide it. To replace a key, enter a new value and save.
 
+To clear an optional secret in a component or account, select **Restore default** next to the field, then **Save**. Resetting an entire key list removes all its keys when you save. Select **Discard** before saving to keep the original values.
+
 For example, open the **WebSearch** plugin settings, turn on **Enable web search**, and set **Web search provider** to **Firecrawl**. In the **Firecrawl API keys** list, clicking the eye icon in the second row shows or hides only that key. The other rows stay as they are. The same controls work for each key in a model provider’s API key list.
 
 ## Replace the interface

@@ -7,10 +7,10 @@ description: 在插件中使用 Telegram 权限、扩展事件、HTML 消息与�
 
 ## 导入平台包
 
-在插件工程中安装支持组件协议 3 的 Adapter `v0.7.0` 和 AlonaBot SDK `v0.8.0`。
+在插件工程中安装支持组件协议 3 的 Adapter `v0.7.1` 和 AlonaBot SDK `v0.8.0`。
 
 ```sh
-go get github.com/AlonaBot/alonabot-adapter-telegram@v0.7.0 github.com/AlonaBot/AlonaBot@v0.8.0
+go get github.com/AlonaBot/alonabot-adapter-telegram@v0.7.1 github.com/AlonaBot/AlonaBot@v0.8.0
 ```
 
 | 包 | 用途 |
