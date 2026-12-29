@@ -55,7 +55,7 @@ Core 的设置都在数据目录下的 `core_config.json` 里。第一次启动�
 | `log.execution_max_age_days` | `30` | 执行记录元数据保留天数 |
 | `log.body_max_age_days` | `7` | 执行记录正文保留天数 |
 | `log.preview_max_age_days` | `7` | 执行记录媒体预览保留天数 |
-| `sleep.mode` | `always_on` | 是否让空闲的插件暂时退出以节省内存，见[节省内存](#节省内存) |
+| `sleep.mode` | `component_idle` | 是否让空闲的插件暂时退出以节省内存，见[节省内存](#节省内存) |
 | `sleep.idle_timeout` | `15m` | 空闲多久后退出 |
 | `sleep.plugins` | 空 | 单独设置某个插件：`never` 表示不退出，或填写时长（如 `1h`） |
 
@@ -230,7 +230,7 @@ Agent 执行记录的采集开关和分级保留天数配置在 `log` 下：
 { "sleep": { "mode": "component_idle", "idle_timeout": "15m" } }
 ```
 
-设为 `component_idle` 后，一段时间没有被用到的插件会退出，下次有消息需要它时自动启动。第一条消息会慢一点。缺省是 `always_on`，所有插件一直运行。
+缺省的 `component_idle` 让一段时间没有被用到的插件退出，下次有消息需要它时自动启动，第一条消息会慢一点。设为 `always_on` 后，所有插件一直运行。
 
 不是所有插件都支持，有后台任务的插件会一直运行。想让某个插件永远不退出：
 

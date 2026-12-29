@@ -1,9 +1,9 @@
 ---
 title: 配置 SDK 进阶
-description: 结构体绑定、按会话覆盖、动态选项、回复预览 DSL 与启动配置迁移。
+description: 结构体绑定、按会话覆盖、在代码中保存配置、动态选项、回复预览 DSL 与启动配置迁移。
 ---
 
-本页说明在 Go 代码中读取、校验、覆盖和迁移配置的进阶用法。全部 Schema 字段类型、默认值和属性见[配置项参考](../reference/config-schema.md)；运维侧创建和分配配置文件见[配置文件与策略](../usage/profiles.md)。
+本页说明在 Go 代码中读取、校验、覆盖、保存和迁移配置的进阶用法。全部 Schema 字段类型、默认值和属性见[配置项参考](../reference/config-schema.md)；运维侧创建和分配配置文件见[配置文件与策略](../usage/profiles.md)。
 
 ## 结构体绑定 {#bind}
 
@@ -137,6 +137,50 @@ func previewLimit(c *sdk.CommandContext) (int64, error) {
 - **不适合标记**：在 `OnStart` 中通过 `p.Config()` 读取的启动参数（数据库连接、后台周期），以及 `"secret": true` 密钥字段（框架禁止覆盖）。
 - **单次调用稳定**：一次 Handler 调用内 `c.Config()` 保持不变；管理员修改配置后从下一条消息起生效。
 - **按会话停用插件**：Profile 中停用某插件后，对应会话的命令、文本匹配与事件 Handler 均不会触发，定时任务与被调用的 RPC 服务照常运行，插件无需额外处理。
+
+## 在代码中保存配置（`UpdateConfig`） {#update-config}
+
+插件可以用 `p.UpdateConfig(cfg)` 保存自己的基础配置，例如让管理员在聊天中修改上限。要保存的字段须声明 `"reload": "hot"`，保存后立即生效，不重启插件：
+
+```go
+package plugin
+
+import (
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/permission"
+)
+
+type LimitArgs struct {
+	Value int
+}
+
+func registerLimit(p *sdk.Plugin) {
+	p.Command("todo-limit").Permission(permission.Admin).
+		Handle(func(c *sdk.CommandContext, args LimitArgs) error {
+			var next struct{ Limit int }
+			next.Limit = args.Value
+			if err := p.UpdateConfig(next); err != nil {
+				return err
+			}
+			return c.Reply("Limit updated")
+		})
+}
+```
+
+先用 `.Permission(...)` 限制谁能修改。参数可以是结构体、结构体指针或 JSON 对象 Map，字段名规则与 [`Bind`](#bind) 相同。
+
+- **只声明要改的字段**：传入的字段全部写入，包括 `false`、`0` 和空字符串。
+- **从 `p.Config()` 读取原值**：`c.Config()` 含有当前会话的覆盖，写回会让覆盖变成全局配置。
+- **列表整表替换**：先绑定完整列表，修改后再保存。模板列表中的密钥用 `row.WithString("key", "")` 清除，再把返回的行放回列表。
+
+| 返回值 | 含义 |
+| --- | --- |
+| `nil` | 已生效并保存 |
+| `*config.SyncError`（用 `errors.As` 判断） | 已生效，但同步 `config.json` 失败 |
+| `errcode.InvalidArgument` | 字段未声明或值无效 |
+| `errcode.FailedPrecondition` | 改动需要重启、管理员有尚未应用的修改，或配置刚被其他操作更新 |
+
+`OnConfigLoad` 和 `OnConfigChanged` 在 `UpdateConfig` 返回前执行，调用前先释放这些回调需要的锁，也不要在回调中再次保存。当前 Handler 的 `c.Config()` 保持不变，用 `p.Config()` 读取新值。
 
 ## 动态选项 {#动态选项}
 

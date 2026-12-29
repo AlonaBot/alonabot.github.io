@@ -90,7 +90,7 @@ alonabot adapter instance delete main
 
 ## Sleep policy {#sleep-policy}
 
-When `sleep.mode` is set to `"component_idle"` in `core_config.json`, inspect or adjust individual plugin/Agent sleep policies at runtime with immediate effect (see [Save memory](settings.md#save-memory)):
+With the default `sleep.mode` of `component_idle`, inspect or adjust individual plugin/Agent sleep policies at runtime with immediate effect (see [Save memory](settings.md#save-memory)):
 
 ```sh
 # Inspect global settings and every component's policy and runtime state

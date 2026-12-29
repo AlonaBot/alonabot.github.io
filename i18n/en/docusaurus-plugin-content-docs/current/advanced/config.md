@@ -1,9 +1,9 @@
 ---
 title: Config SDK advanced
-description: Struct binding, per-conversation overrides, dynamic options, reply preview DSL, and startup config migration.
+description: Struct binding, per-conversation overrides, saving config from code, dynamic options, reply preview DSL, and startup config migration.
 ---
 
-This page covers reading, binding, overriding, and migrating plugin configuration in Go. For the full schema reference (types, defaults, and attributes), see [Configuration schema](../reference/config-schema.md). For operator CLI and WebUI profile management, see [Profiles and policies](../usage/profiles.md).
+This page covers reading, binding, overriding, saving, and migrating plugin configuration in Go. For the full schema reference (types, defaults, and attributes), see [Configuration schema](../reference/config-schema.md). For operator CLI and WebUI profile management, see [Profiles and policies](../usage/profiles.md).
 
 ## Struct binding {#bind}
 
@@ -137,6 +137,50 @@ Handler code does not change: `c.Config()` automatically returns the effective v
 - **Avoid marking**: Startup settings read via `p.Config()` in `OnStart` (database URLs, background intervals) and `"secret": true` fields (disallowed by Core).
 - **Per-call stability**: `c.Config()` stays constant throughout one handler call; administrator edits take effect on the next message.
 - **Disabling per conversation**: When a Profile disables a plugin, its commands, text matchers, and event handlers are skipped in matching conversations while scheduled tasks and incoming RPC services keep running.
+
+## Save config from code (`UpdateConfig`) {#update-config}
+
+A plugin can save its own base config with `p.UpdateConfig(cfg)`, for example to let administrators change a limit in chat. Declare each field you save with `"reload": "hot"`. The change takes effect immediately without restarting the plugin:
+
+```go
+package plugin
+
+import (
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/permission"
+)
+
+type LimitArgs struct {
+	Value int
+}
+
+func registerLimit(p *sdk.Plugin) {
+	p.Command("todo-limit").Permission(permission.Admin).
+		Handle(func(c *sdk.CommandContext, args LimitArgs) error {
+			var next struct{ Limit int }
+			next.Limit = args.Value
+			if err := p.UpdateConfig(next); err != nil {
+				return err
+			}
+			return c.Reply("Limit updated")
+		})
+}
+```
+
+Restrict who can make the change with `.Permission(...)`. Pass a struct, a struct pointer, or a JSON object map. Field names follow the same rules as [`Bind`](#bind).
+
+- **Declare only the fields you change**: Every supplied field is written, including `false`, `0`, and empty strings.
+- **Read current values from `p.Config()`**: `c.Config()` includes the conversation's overrides, and saving them would make them global.
+- **Lists are replaced as a whole**: Bind the full list, edit it, then save. To clear a secret in a template list, call `row.WithString("key", "")` and put the returned row back into the list.
+
+| Return value | Meaning |
+| --- | --- |
+| `nil` | Applied and saved |
+| `*config.SyncError` (check with `errors.As`) | Applied, but syncing `config.json` failed |
+| `errcode.InvalidArgument` | A field is undeclared or its value is invalid |
+| `errcode.FailedPrecondition` | The change needs a restart, an administrator has unapplied edits, or another operation just updated the config |
+
+`OnConfigLoad` and `OnConfigChanged` run before `UpdateConfig` returns. Release any locks they need before calling it, and do not save again from inside them. The current handler's `c.Config()` stays unchanged; read the new values from `p.Config()`.
 
 ## Dynamic options {#dynamic-options}
 

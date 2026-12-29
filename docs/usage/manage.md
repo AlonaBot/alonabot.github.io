@@ -90,7 +90,7 @@ alonabot adapter instance delete main
 
 ## 休眠策略 {#休眠策略}
 
-在 `core_config.json` 中开启 `sleep.mode: "component_idle"` 后，可以在运行中随时查看或调整单个插件/Agent 的休眠策略，立即生效（详见[节省内存](settings.md#节省内存)）：
+`sleep.mode` 为缺省的 `component_idle` 时，可以在运行中随时查看或调整单个插件/Agent 的休眠策略，立即生效（详见[节省内存](settings.md#节省内存)）：
 
 ```sh
 # 查看全局设置与各组件当前休眠策略及运行态

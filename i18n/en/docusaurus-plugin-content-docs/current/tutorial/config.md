@@ -170,4 +170,6 @@ For dynamic options, custom config pages, and advanced binding, see [Advanced co
 
 The default policy is `restart`. WebUI applies edits when you click Save. If all fields in a submission are `hot`, Core invokes one hot callback. Mixed changes take effect together through a restart. Explicit `alonabot plugin reload` still uses a candidate generation.
 
+To save config from the plugin itself, such as changing the limit with a command, see [Save config from code](../advanced/config.md#update-config).
+
 Next: [Storing data](storage.md).

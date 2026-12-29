@@ -55,7 +55,7 @@ Restart Core after manual edits.
 | `log.execution_max_age_days` | `30` | Execution record metadata retention in days |
 | `log.body_max_age_days` | `7` | Execution body retention in days |
 | `log.preview_max_age_days` | `7` | Media preview retention in days |
-| `sleep.mode` | `always_on` | Let idle plugins exit to save memory; see [Save memory](#save-memory) |
+| `sleep.mode` | `component_idle` | Let idle plugins exit to save memory; see [Save memory](#save-memory) |
 | `sleep.idle_timeout` | `15m` | Idle time before exiting |
 | `sleep.plugins` | Empty | Per-plugin setting: `never` to stay running, or a duration such as `1h` |
 
@@ -230,7 +230,7 @@ Management listens locally by default. To expose it through a domain, place an H
 { "sleep": { "mode": "component_idle", "idle_timeout": "15m" } }
 ```
 
-With `component_idle`, unused plugins exit after an idle period and restart when needed. The first message may take longer. The default `always_on` keeps all plugins running.
+With the default `component_idle`, unused plugins exit after an idle period and restart when needed. The first message may take longer. Set `always_on` to keep all plugins running.
 
 Plugins with background tasks stay running. To keep a particular plugin active:
 
