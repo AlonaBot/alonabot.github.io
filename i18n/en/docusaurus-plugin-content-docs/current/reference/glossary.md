@@ -1,6 +1,6 @@
 ---
 title: Glossary
-description: Canonical domain terminology used across AlonaBot v0.7.0 documentation, aligned with the Core glossary.
+description: Canonical domain terminology used across AlonaBot v0.8.0 documentation, aligned with the Core glossary.
 ---
 
 This page defines AlonaBot's canonical domain terms and disambiguates commonly confused pairs such as **Wire Session** vs **Conversation (SID)** and **Generation** vs **Config Revision**.
@@ -57,8 +57,9 @@ This page defines AlonaBot's canonical domain terms and disambiguates commonly c
 | **Config Revision** | Monotonic version number for Active Config concurrency checks and hot-reload publications, independent of Generations |
 | **Journal** | Transaction record in `state.sqlite` tracking an in-flight Candidate for crash cleanup and recovery |
 | **Suspended Hydration** | Core verifying packages and committed route snapshots on restart to restore copy, operation catalogs, and timers while keeping components `SUSPENDED` until needed |
-| **Profile** | Named overrides (access rules, prefixes, reply mode, tool policies, Agent settings) resolved across global, instance, and conversation scopes |
-| **Config field / Secret** | Settings declared in `plugin_config_schema.json`; `secret` fields are masked in UI |
+| **Profile** | Access, reply and tool policies, component switches and preset selections assigned to an instance or conversation |
+| **Preset** | Overrides for one component, shareable across Profiles. The default preset uses the component’s base configuration |
+| **Config field / Secret** | Settings declared in `plugin_config_schema.json`; WebUI [masks `secret` fields by default](../usage/webui.md#saved-secrets) |
 
 ## Collaboration, Agent, and observability
 

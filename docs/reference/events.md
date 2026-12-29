@@ -39,6 +39,8 @@ p.On(event.CommandInvoked).ID("command.audit").
 
 会话事件用 `On` 登记，新消息可用 `OnMessage`。账号事件用 `OnAccount`，签发的按钮动作用 `OnButton`。用法见[文本匹配与事件](../advanced/matching.md)。平台专属事件见 [Telegram SDK](../platforms/telegram-sdk.md) 与 [OneBot 11 SDK](../platforms/onebot11-sdk.md)。
 
+`message.Event.Source` 的类型是 `message.EventSource`。`message.SourceAdapter` 表示平台入站事件，`message.SourceScheduler` 表示调度器触发的事件。
+
 ### 新消息的内容
 
 ```go

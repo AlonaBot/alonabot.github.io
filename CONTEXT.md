@@ -1,6 +1,6 @@
 # AlonaBot Documentation
 
-Canonical domain vocabulary for AlonaBot v0.7.0 documentation, diagrams, and interactive walkthroughs.
+Canonical domain vocabulary for AlonaBot v0.8.0 documentation, diagrams, and interactive walkthroughs.
 
 ## Language
 
@@ -79,8 +79,10 @@ Core's ability on restart to validate installed packages and committed route sna
 _Avoid_: Cold boot, lazy install
 
 **Profile**:
-A named set of configuration overrides (access rules, prefixes, reply mode, tool policies, Agent settings) resolved across global, instance, and conversation scopes.
-_Avoid_: Preset, template
+A policy set selected by conversation SID, Adapter instance, or the global default. It controls access, reply behavior, tools, component switches and the preset selected for each component.
+
+**Preset**:
+A named set of overrides for one component. Multiple Profiles can reference the same preset. The default preset uses the component’s base configuration.
 
 ### Messaging
 

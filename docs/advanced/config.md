@@ -121,17 +121,19 @@ func previewLimit(c *sdk.CommandContext) (int64, error) {
     "type": "int",
     "description": "Maximum items per user",
     "default": 20,
+    "reload": "hot",
     "profile": true
   }
 }
 ```
 
-业务代码无需改动，Handler 中的 `c.Config()` 自动返回当前会话生效的覆盖值。运维侧创建、编辑和分配 Profile 的 CLI 与 WebUI 步骤见[配置文件与策略](../usage/profiles.md)。
+示例中的 `"reload": "hot"` 要求在插件启动前注册 `p.OnConfigChanged`，参见[热更新示例](../tutorial/config.md)。Handler 中的 `c.Config()` 自动返回当前会话生效的覆盖值。运维侧创建、编辑和分配 Profile 的 CLI 与 WebUI 步骤见[配置文件与策略](../usage/profiles.md)。
 
 | 读取方式 | 使用位置 | 返回值 |
 | --- | --- | --- |
-| `c.Config()` | Handler 内 | 叠加当前会话 Profile 覆盖后的生效值 |
-| `p.Config()` | 启动回调、后台协程 | 基础配置值，不受 Profile 影响 |
+| `c.Config()`、`p.Config(c)` | Handler 内 | 调用开始时的快照，包含当前组件方案的覆盖 |
+| `p.Config()` | 启动回调、后台协程 | 组件基础配置 |
+| `p.Config(presetID)` | 指定命名方案 | 按组件方案 ID 读取当前值，找不到时返回基础配置 |
 
 - **适合标记**：处理消息时才读取的上限、开关、回复风格、模型选择。
 - **不适合标记**：在 `OnStart` 中通过 `p.Config()` 读取的启动参数（数据库连接、后台周期），以及 `"secret": true` 密钥字段（框架禁止覆盖）。
@@ -140,7 +142,7 @@ func previewLimit(c *sdk.CommandContext) (int64, error) {
 
 ## 在代码中保存配置（`UpdateConfig`） {#update-config}
 
-插件可以用 `p.UpdateConfig(cfg)` 保存自己的基础配置，例如让管理员在聊天中修改上限。要保存的字段须声明 `"reload": "hot"`，保存后立即生效，不重启插件：
+用 `UpdateConfig` 选择目标，链式调用 `Set` 或 `Reset`，最后执行一次 `Apply()` 并检查错误。下面的管理员命令修改当前会话为本组件选用的方案，所有共用该方案的 Profile 都会受到影响。
 
 ```go
 package plugin
@@ -157,9 +159,7 @@ type LimitArgs struct {
 func registerLimit(p *sdk.Plugin) {
 	p.Command("todo-limit").Permission(permission.Admin).
 		Handle(func(c *sdk.CommandContext, args LimitArgs) error {
-			var next struct{ Limit int }
-			next.Limit = args.Value
-			if err := p.UpdateConfig(next); err != nil {
+			if err := p.UpdateConfig(c).Set("limit", args.Value).Apply(); err != nil {
 				return err
 			}
 			return c.Reply("Limit updated")
@@ -167,20 +167,20 @@ func registerLimit(p *sdk.Plugin) {
 }
 ```
 
-先用 `.Permission(...)` 限制谁能修改。参数可以是结构体、结构体指针或 JSON 对象 Map，字段名规则与 [`Bind`](#bind) 相同。
-
-- **只声明要改的字段**：传入的字段全部写入，包括 `false`、`0` 和空字符串。
-- **从 `p.Config()` 读取原值**：`c.Config()` 含有当前会话的覆盖，写回会让覆盖变成全局配置。
+- `p.UpdateConfig(c)` 使用调用上下文中的组件方案并沿用取消信号和截止时间。未绑定命名方案时写入基础配置。
+- `p.UpdateConfig(presetID)` 接受本组件已有的**方案 ID**。用 `p.UpdateConfig()`、`nil`、空字符串或 `"default"` 选择基础配置。
+- 针对命名方案，Core 将 `"profile": true` 的字段写入该方案，其余字段写入基础配置。基础配置的改动须支持热更新。混合提交时先写基础配置，再写方案。
+- `Set("limits.per_user", 0)` 写入零值。`Reset("limit")` 在命名方案中移除覆盖，在基础配置中恢复 Schema 默认值。
 - **列表整表替换**：先绑定完整列表，修改后再保存。模板列表中的密钥用 `row.WithString("key", "")` 清除，再把返回的行放回列表。
 
 | 返回值 | 含义 |
 | --- | --- |
 | `nil` | 已生效并保存 |
-| `*config.SyncError`（用 `errors.As` 判断） | 已生效，但同步 `config.json` 失败 |
+| `*config.SyncError`（用 `errors.As` 判断） | 至少部分改动已提交。重试前检查 `ChangedPaths` 中已保存的字段和 `Revision` 所示的基础配置修订号。仅写入方案时，基础修订号保持不变 |
 | `errcode.InvalidArgument` | 字段未声明或值无效 |
 | `errcode.FailedPrecondition` | 改动需要重启、管理员有尚未应用的修改，或配置刚被其他操作更新 |
 
-`OnConfigLoad` 和 `OnConfigChanged` 在 `UpdateConfig` 返回前执行，调用前先释放这些回调需要的锁，也不要在回调中再次保存。当前 Handler 的 `c.Config()` 保持不变，用 `p.Config()` 读取新值。
+基础配置热更新可能在 `Apply()` 返回前调用 `OnConfigLoad` 与 `OnConfigChanged`。调用前释放回调需要的锁，避免在回调内再次保存。当前 Handler 的 `c.Config()` 和 `p.Config(c)` 保持原快照。
 
 ## 动态选项 {#动态选项}
 

@@ -14,12 +14,15 @@ description: 声明配置项，在代码里读取，保存密钥。
   "limit": {
     "type": "int",
     "description": "Maximum items per user",
-    "default": 20
+    "default": 20,
+    "profile": true
   }
 }
 ```
 
 `description` 显示在管理界面的表单里，用英文写；`default` 是没有设置时的值。
+
+`"profile": true` 允许在[配置方案](../usage/profiles.md#presets)中设置不同上限。两个群分别绑定上限为 20 和 50 的方案时，同一段 `c.Config().Int("limit")` 会读到各自的值。
 
 ## 读取
 
@@ -110,12 +113,12 @@ API 密钥这类不能泄露的值，加上 `"secret": true`：
 
 ```json title="plugin_config_schema.json"
 {
-  "limit": { "type": "int", "description": "Maximum items per user", "default": 20 },
+  "limit": { "type": "int", "description": "Maximum items per user", "default": 20, "profile": true },
   "api_key": { "type": "string", "description": "API key", "secret": true }
 }
 ```
 
-读取方法不变，`c.Config().String("api_key")` 拿到的就是原值。区别在于管理界面不会把它显示出来，导出诊断信息时也会被遮盖。密钥项不能写 `default`。
+`c.Config().String("api_key")` 读取原值。WebUI 默认遮挡密钥，已登录的用户可以[在表单中查看原值](../usage/webui.md#saved-secrets)。诊断信息导出时默认遮盖密钥。密钥项不能写 `default`。
 
 不要把密钥写进日志或错误信息。
 
@@ -148,7 +151,7 @@ Handler 之外（比如启动时要用配置建立连接），用 `p.Config()`�
 Handler 直接读取的字段可以声明 `"reload":"hot"`，并在 `New` 中登记 `OnConfigChanged`。以下沿用已创建的插件 `p`，Go 代码导入 `sdk/config`：
 
 ```json title="plugin_config_schema.json"
-{ "limit": { "type": "int", "default": 20, "reload": "hot" } }
+{ "limit": { "type": "int", "default": 20, "profile": true, "reload": "hot" } }
 ```
 
 ```go
@@ -170,6 +173,6 @@ p.OnConfigChanged(func(ctx context.Context, change config.Change) error {
 
 字段默认策略为 `restart`。在 WebUI 点击保存后立即应用。一次提交的字段全为 `hot` 时执行一次热更新回调；混合变化通过重启共同生效。显式 `alonabot plugin reload` 仍走候选代次流程。
 
-要让插件自己保存配置，例如通过命令修改上限，见[在代码中保存配置](../advanced/config.md#update-config)。
+管理员命令可用 `p.UpdateConfig(c).Set("limit", 50).Apply()` 修改当前方案，调用方需要处理返回的错误。示例见[在代码中保存配置](../advanced/config.md#update-config)。
 
 下一页：[存储数据](storage.md)。

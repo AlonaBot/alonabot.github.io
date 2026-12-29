@@ -37,7 +37,6 @@ Core 的设置都在数据目录下的 `core_config.json` 里。第一次启动�
 | `proxy` | 空 | 访问外网用的代理 |
 | `adapters` | 空 | 平台账号，见下 |
 | `reply` | 见下 | 回复的方式 |
-| `direct_secret_reveal` | `false` | 在 WebUI 查看密钥原值时，是否省去再次输入管理 token。开启后，任何已登录管理界面的人都能看到全部密钥 |
 | `render.enabled` | `false` | 是否启用 HTML 渲染服务，见下 |
 | `render.endpoint` | 空 | 渲染服务 HTTP(S) 基址 |
 | `render.token` | 空 | 渲染服务 Bearer 令牌，支持 `${变量名}` |
@@ -67,7 +66,7 @@ Core 的设置都在数据目录下的 `core_config.json` 里。第一次启动�
 
 每一项是「平台:用户 ID」。不知道自己的 ID 时，给机器人发 `/whoami`，把它回复的内容填进来。
 
-管理员能使用插件里限定管理员的命令。这和登录 WebUI 用的管理 token 是两回事。
+`admins` 中的用户可以使用插件里限定管理员的命令。登录 WebUI 需要单独的管理令牌。任何已登录 WebUI 的人都可以[查看已保存的密钥](webui.md#saved-secrets)。
 
 ## 命令前缀
 
@@ -113,6 +112,8 @@ Core 的设置都在数据目录下的 `core_config.json` 里。第一次启动�
 
 ## 回复方式
 
+`mention_sender`、`quote` 和 `prefix` 只作用于命令的首条配置回复。普通 Agent 对话、消息事件回复和流式输出仍按 `forward_threshold` 处理长消息。
+
 ```json
 {
   "reply": {
@@ -129,7 +130,7 @@ Core 的设置都在数据目录下的 `core_config.json` 里。第一次启动�
 | --- | --- |
 | `mention_sender` | 回复时 @ 发消息的人 |
 | `quote` | 回复时引用原消息 |
-| `prefix` | 每条回复前面加的文字 |
+| `prefix` | 命令首条回复前的文字 |
 | `forward_threshold` | 回复超过多少字时改用合并转发，0 表示不用 |
 | `command_denied` | 命令因权限不足或已停用而没有执行时，是否回复提示。群聊中可能刷屏 |
 
@@ -200,6 +201,18 @@ Agent 执行记录的采集开关和分级保留天数配置在 `log` 下：
 - 正文和预览到期后仅清空内容，执行记录本身保留至 `execution_max_age_days` 到期。
 - 通过[管理 API](../reference/admin-api.md#日志追踪执行记录与模型用量)修改时，采集开关和保留天数立即生效，缩短保留天数会立即清理过期内容，清理后无法恢复。直接改文件则重启后生效。
 
+## 清理日志与缓存 {#storage}
+
+打开 WebUI 的**系统设置 → 日志与缓存存储**，查看每项占用。先备份需要保留的诊断资料，再点击**清理**并确认。
+
+| 项目 | 清理范围 |
+| --- | --- |
+| 运行日志文件 | 按日轮转的日志及追踪库中的日志索引 |
+| 调用追踪与执行记录库 | 已结束的调用及执行记录，保留运行中的调用 |
+| 构建缓存 | Core 数据目录中的构建缓存和安装暂存文件。待构建或安装结束后再操作 |
+
+清理结果显示释放的空间。自动化脚本见[存储管理 API](../reference/admin-api.md#storage)。
+
 ## 代理
 
 ```json
@@ -265,4 +278,4 @@ Agent 执行记录的采集开关和分级保留天数配置在 `log` 下：
 | `go_download_base` | `https://go.dev/dl/` | 源码构建下载 Go 工具链的 HTTPS 基址，须以 `/` 结尾 |
 | `goproxy` | `https://proxy.golang.org,direct` | 源码构建使用的 Go module 代理 |
 
-从 GitHub 源码安装时选择分支、标签或提交，Core 自动下载工具链、构建并安装组件；下载的工具链与缓存保存在数据目录。
+从 GitHub 源码安装时选择分支、标签或提交。Core 优先使用 `PATH` 中的 Go 1.21 或更高版本和已有缓存。找不到可用的 Go 时，Core 将工具链下载到数据目录。

@@ -7,10 +7,10 @@ For account setup, see [OneBot 11](onebot11.md). Platform packages live in `gith
 
 ## Platform packages
 
-Use the adapter and Core releases built for component protocol 3 (`v0.7.0` below; replace `v0.7.0` with matching commit hashes when tracking an untagged revision):
+In the plugin project, install Adapter `v0.7.0` and AlonaBot SDK `v0.8.0`. Both use component protocol 3.
 
 ```sh
-go get github.com/AlonaBot/alonabot-adapter-onebot11@v0.7.0 github.com/AlonaBot/AlonaBot@v0.7.0
+go get github.com/AlonaBot/alonabot-adapter-onebot11@v0.7.0 github.com/AlonaBot/AlonaBot@v0.8.0
 ```
 
 | Package | Purpose |

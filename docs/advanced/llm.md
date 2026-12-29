@@ -7,7 +7,7 @@ description: 通过 sdk/ai 复用 Agent 托管的模型与密钥，进行文本�
 
 ## 生成文本 {#generate-text}
 
-调用 `llm.Generate` 向缺省模型发送消息并获取完整回复；未安装 Agent 或未配置模型时返回 `errcode.Unavailable`，插件不在允许名单时返回 `errcode.PermissionDenied`：
+插件通过 `llm.Generate` 请求缺省模型，调用身份由 Core 认证。缺少 Agent 或可用模型时返回 `errcode.Unavailable`。当前 Profile 须启用 Agent，单独关闭用户对话服务仍可调用模型。
 
 ```go title="generate.go"
 package plugin

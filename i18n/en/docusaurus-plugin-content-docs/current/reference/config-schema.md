@@ -63,7 +63,7 @@ WebUI displays and edits `datetime` in the browser timezone and saves the corres
 | `items` | `object`, `list` | Child field declarations |
 | `templates` | `template`, `template_list` | Template map (each entry has `name`, `items`, optional `hint`, `display_item`, `hide_hint_in_list`) |
 | `reload` | All | `"hot"` or `"restart"` (default); see [Hot configuration](../tutorial/config.md#apply-changes-without-restarting) |
-| `profile` | Non-secret fields | Allow per-conversation overrides in [Profiles](../usage/profiles.md) |
+| `profile` | Non-secret fields | `true` allows this field to be overridden in a component [preset](../usage/profiles.md#presets) shared by one or more Profiles |
 | `example` | All | Live form reply preview declaration; see [Advanced configuration](../advanced/config.md) |
 
 ## Defaults

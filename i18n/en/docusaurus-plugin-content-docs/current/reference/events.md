@@ -39,6 +39,8 @@ p.On(event.CommandInvoked).ID("command.audit").
 
 Use `On` for session events, `OnMessage` for new messages, `OnAccount` for account events, and `OnButton` for issued button actions. See [Text matching and events](../advanced/matching.md). Platform events are covered in [Telegram SDK](../platforms/telegram-sdk.md) and [OneBot 11 SDK](../platforms/onebot11-sdk.md).
 
+`message.Event.Source` has type `message.EventSource`. `message.SourceAdapter` identifies platform events and `message.SourceScheduler` identifies scheduler events.
+
 ### New message payload
 
 ```go

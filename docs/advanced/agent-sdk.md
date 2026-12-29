@@ -13,6 +13,8 @@ description: 调用 Agent 工具循环、主动对话轮次与只读会话上下
 
 ## 工具循环
 
+读取 `agent.RunStep.Kind`（`agent.StepPhase`）区分 `agent.ModelStep` 和 `agent.ToolStep`。流式回调按 `agent.RunEvent.Kind`（`agent.EventName`）选择要读取的事件载荷。
+
 `agent.Run` 执行多步模型与工具调用并返回 `agent.RunResult`（`RunID`、`Text`、`Steps` 及各请求上报的 Token 合计）。`RunRequest.Tools` 为 `nil` 时使用开放给 Agent 的工具，指定 `Names` 限定为完整工具名列表，空切片 `&agent.ToolSelection{}` 禁用工具。
 
 需要实时接收输出与工具进度时使用 `agent.RunStream(ctx, req, onEvent)`，事件按 `Kind` 分为 `agent.TextDelta`（`Text`）、`agent.ToolStarted`（`Call`）与 `agent.ToolFinished`（`Result`）；回调返回错误会取消调用，传入 `nil` 返回 `errcode.InvalidArgument`：
@@ -80,7 +82,7 @@ func streamAnalysis(c *sdk.CommandContext, prompt string) error {
 
 `turn.Run` 在指定会话 SID 中排队执行一轮对话并自动向平台发送回复，返回仅保存 `run_id` 的 **Turn 句柄**（`turn.Handle`）。重载后可用保存的 `handle.ID()` 通过 `turn.Get(ctx, id)` 重新连接（仅限原创建插件）。
 
-`turn.Request` 包含 `Session`（聊天 Handler 中可留空，后台任务必填）、`Input`（`message.Chain`，自动授予媒体权限）、`Instruction`（单轮指令）与 `Metadata`（传给 `BeforeRun` Hook 的注解）。
+`turn.Request` 包含 `Session`（聊天 Handler 中可留空，后台任务必填）、`Input`（`message.Chain`，自动授予媒体权限）、`Instruction`（单轮指令）与 `Metadata`（传给 `BeforeAgentRun` Hook 的注解）。
 
 | 方法 | 说明 |
 | --- | --- |
@@ -196,7 +198,7 @@ func cancelActiveTurn(c *sdk.CommandContext) error {
 
 ## 读取会话上下文：GetContext
 
-`agent.GetContext(ctx, agent.ContextRequest{Session: ...})` 只读返回会话状态，不触发运行或写入历史（聊天 Handler 中省略 `Session` 继承当前会话，后台任务必填；受 `hook_allowed_plugins` 控制）。
+插件可用 `agent.GetContext(ctx, agent.ContextRequest{Session: ...})` 读取会话状态。聊天 Handler 省略 `Session` 时继承当前会话，后台任务须传入 SID。跨会话查询仅支持群聊，历史记录仅在查询自身会话时可读。
 
 | 字段 | 说明 |
 | --- | --- |

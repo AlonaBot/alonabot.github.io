@@ -7,7 +7,7 @@ Bot owners configure models and credentials in [Agent](../usage/agent.md); all p
 
 ## Generate text {#generate-text}
 
-Call `llm.Generate` to get a complete response from the default model. Missing or unconfigured Agents return `errcode.Unavailable`; disallowed plugins receive `errcode.PermissionDenied`:
+Use `llm.Generate` to call the default model with the plugin identity authenticated by Core. A missing Agent or unavailable model returns `errcode.Unavailable`. Enable Agent in the current Profile. Turning off user chat alone leaves model calls available.
 
 ```go title="generate.go"
 package plugin

@@ -13,6 +13,8 @@ When single-shot generation ([`sdk/ai/llm`](llm.md)) is not enough, `sdk/agent` 
 
 ## Tool loop
 
+Use `agent.RunStep.Kind` (`agent.StepPhase`) to distinguish `agent.ModelStep` from `agent.ToolStep`. In a stream callback, use `agent.RunEvent.Kind` (`agent.EventName`) to select the event payload.
+
 `agent.Run` executes a multi-step model and tool loop and returns `agent.RunResult` (`RunID`, `Text`, `Steps`, and reported token totals). Set `RunRequest.Tools` to `nil` to use the tools open to the Agent, specify `Names` to restrict by full `plugin_id/name`, or pass `&agent.ToolSelection{}` to disable tools.
 
 Use `agent.RunStream(ctx, req, onEvent)` for live progress across `agent.TextDelta` (`Text`), `agent.ToolStarted` (`Call`), and `agent.ToolFinished` (`Result`). Returning an error from `onEvent` cancels the call; a `nil` callback returns `errcode.InvalidArgument`:
@@ -80,7 +82,7 @@ func streamAnalysis(c *sdk.CommandContext, prompt string) error {
 
 `turn.Run` queues an automatically delivered conversation turn in a chat SID and returns a **Turn Handle** (`turn.Handle`) storing only the `run_id`. After a reload, reconnect from the owning plugin with `turn.Get(ctx, id)`.
 
-`turn.Request` accepts `Session` (omit in chat handlers, required in background tasks), `Input` (`message.Chain` with automatic media grants), `Instruction` (one-turn direction), and `Metadata` (annotations passed to `BeforeRun`).
+`turn.Request` accepts `Session` (omit in chat handlers, required in background tasks), `Input` (`message.Chain` with automatic media grants), `Instruction` (one-turn direction), and `Metadata` (annotations passed to `BeforeAgentRun`).
 
 | Method | Purpose |
 | --- | --- |
@@ -196,7 +198,7 @@ func cancelActiveTurn(c *sdk.CommandContext) error {
 
 ## Read session context: GetContext
 
-`agent.GetContext(ctx, agent.ContextRequest{Session: ...})` reads session state without starting a run or writing history (omit `Session` in chat handlers; required in background jobs; gated by `hook_allowed_plugins`).
+Plugins can read conversation state with `agent.GetContext(ctx, agent.ContextRequest{Session: ...})`. Chat handlers inherit the current session when `Session` is omitted. Background tasks must supply a SID. Only group chats support cross-session queries, and history is available only for the caller’s own session.
 
 | Field | Meaning |
 | --- | --- |

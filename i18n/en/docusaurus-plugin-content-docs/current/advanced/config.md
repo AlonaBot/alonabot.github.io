@@ -121,17 +121,19 @@ Mark non-secret fields that may vary by conversation with `"profile": true`:
     "type": "int",
     "description": "Maximum items per user",
     "default": 20,
+    "reload": "hot",
     "profile": true
   }
 }
 ```
 
-Handler code does not change: `c.Config()` automatically returns the effective value for the active conversation's Profile. For creating and assigning Profiles in CLI or WebUI, see [Profiles and policies](../usage/profiles.md).
+The `"reload": "hot"` field requires registering `p.OnConfigChanged` before startup. See the [hot reload example](../tutorial/config.md). `c.Config()` automatically returns the effective value for the active conversation's Profile. For creating and assigning Profiles in CLI or WebUI, see [Profiles and policies](../usage/profiles.md).
 
 | Accessor | Where to use | Effective value |
 | --- | --- | --- |
-| `c.Config()` | Inside handlers | Base config with the conversation's Profile overrides applied |
-| `p.Config()` | Startup hooks and background goroutines | Base config only, unaffected by Profiles |
+| `c.Config()`, `p.Config(c)` | Inside a handler | Snapshot taken at invocation start, including this component’s preset overrides |
+| `p.Config()` | Startup and background tasks | Component base configuration |
+| `p.Config(presetID)` | Named preset | Current values by component preset ID, falling back to base values if absent |
 
 - **Good candidates**: Per-message limits, feature flags, reply styles, and model choices.
 - **Avoid marking**: Startup settings read via `p.Config()` in `OnStart` (database URLs, background intervals) and `"secret": true` fields (disallowed by Core).
@@ -140,7 +142,7 @@ Handler code does not change: `c.Config()` automatically returns the effective v
 
 ## Save config from code (`UpdateConfig`) {#update-config}
 
-A plugin can save its own base config with `p.UpdateConfig(cfg)`, for example to let administrators change a limit in chat. Declare each field you save with `"reload": "hot"`. The change takes effect immediately without restarting the plugin:
+Choose a target with `UpdateConfig`, chain `Set` or `Reset`, then call `Apply()` once and check the error. This admin command edits the preset selected for this component in the current conversation. It affects every Profile sharing that preset.
 
 ```go
 package plugin
@@ -157,9 +159,7 @@ type LimitArgs struct {
 func registerLimit(p *sdk.Plugin) {
 	p.Command("todo-limit").Permission(permission.Admin).
 		Handle(func(c *sdk.CommandContext, args LimitArgs) error {
-			var next struct{ Limit int }
-			next.Limit = args.Value
-			if err := p.UpdateConfig(next); err != nil {
+			if err := p.UpdateConfig(c).Set("limit", args.Value).Apply(); err != nil {
 				return err
 			}
 			return c.Reply("Limit updated")
@@ -167,20 +167,20 @@ func registerLimit(p *sdk.Plugin) {
 }
 ```
 
-Restrict who can make the change with `.Permission(...)`. Pass a struct, a struct pointer, or a JSON object map. Field names follow the same rules as [`Bind`](#bind).
-
-- **Declare only the fields you change**: Every supplied field is written, including `false`, `0`, and empty strings.
-- **Read current values from `p.Config()`**: `c.Config()` includes the conversation's overrides, and saving them would make them global.
+- `p.UpdateConfig(c)` targets the component preset in the invocation context and preserves cancellation and deadlines. With no named preset, it writes to the base configuration.
+- `p.UpdateConfig(presetID)` accepts an existing **preset ID** for this component. Use `p.UpdateConfig()`, `nil`, an empty string or `"default"` for base configuration.
+- For a named preset, Core writes fields marked `"profile": true` to that preset and routes global fields to base configuration. Base changes must support hot reload. In a mixed update, Core applies base changes first.
+- `Set("limits.per_user", 0)` writes zero. `Reset("limit")` removes a preset override or restores the schema default in base configuration.
 - **Lists are replaced as a whole**: Bind the full list, edit it, then save. To clear a secret in a template list, call `row.WithString("key", "")` and put the returned row back into the list.
 
 | Return value | Meaning |
 | --- | --- |
 | `nil` | Applied and saved |
-| `*config.SyncError` (check with `errors.As`) | Applied, but syncing `config.json` failed |
+| `*config.SyncError` (check with `errors.As`) | At least one change was committed. Before retrying, check `ChangedPaths` for saved fields and `Revision` for the active base revision. Preset-only writes leave the base revision unchanged |
 | `errcode.InvalidArgument` | A field is undeclared or its value is invalid |
 | `errcode.FailedPrecondition` | The change needs a restart, an administrator has unapplied edits, or another operation just updated the config |
 
-`OnConfigLoad` and `OnConfigChanged` run before `UpdateConfig` returns. Release any locks they need before calling it, and do not save again from inside them. The current handler's `c.Config()` stays unchanged; read the new values from `p.Config()`.
+A base configuration update can run `OnConfigLoad` and `OnConfigChanged` before `Apply()` returns. Release locks needed by those callbacks first and avoid saving from inside them. Both `c.Config()` and `p.Config(c)` keep the current handler’s original snapshot.
 
 ## Dynamic options {#dynamic-options}
 

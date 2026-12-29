@@ -20,6 +20,10 @@ description: 使用 Plugin / SubPlugin 上的 10 个独立阶段方法在 Agent 
 
 ## 运行与请求阶段：`BeforeAgentRun` 与 `BeforeAgentRequest`
 
+`InjectionChange.Scope` 控制有效期，`Position` 决定插入位置。稳定指令使用默认的 `hook.System`，随轮次变化的资料可用 `hook.Turn` 放在当前输入后、工具交互前，实时信息可用 `hook.RequestEnd` 放在最新工具结果后。后两种位置能保持系统提示稳定，便于模型服务复用缓存。
+
+使用后两种位置前检查 `in.Meta.InjectionPositions`。Agent 未声明支持时，SDK 对指定这两种位置的 `hook.Upsert` 返回 `errcode.FailedPrecondition`。
+
 `BeforeAgentRun` 可读取来自 `turn.Run` 的 `in.Metadata`，返回 `Skip: true` 可在调用模型前静默结束本轮对话。`RunPatch.Request` 是 `*hook.RunRequestPatch`，只设置要替换的字段，其余保留原值；例如 `&hook.RunRequestPatch{Fallback: new(false)}` 只关闭模型回退。`BeforeAgentRequest` 的 `in.Request.Persona` 是当前人格，`in.Injection(pluginID, key)` 读取指定插件的注入段，`in.SystemText()` 返回拼接后的完整系统提示；`RequestPatch.Persona` 仅替换本次请求的人格，`Injections` 支持 `hook.Upsert`/`hook.Delete` 及 `hook.Request`（单次请求）或 `hook.Run`（整次运行）作用域：
 
 ```go title="run_and_request.go"
@@ -49,7 +53,7 @@ func registerRunAndRequestHooks(p *sdk.Plugin) {
 		},
 	)
 
-	p.BeforeAgentRequest().Handle(
+	p.BeforeAgentRequest().ID("group_style").Handle(
 		func(c *sdk.AgentHookContext, in hook.RequestInput) (hook.RequestPatch, error) {
 			if prev, ok := in.Injection("alonabot-plugin-memory", "profile"); ok {
 				slog.Debug("found memory injection", "len", len(prev.Text))

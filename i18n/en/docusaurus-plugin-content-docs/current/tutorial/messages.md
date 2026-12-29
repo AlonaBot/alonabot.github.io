@@ -52,7 +52,9 @@ func add(c *sdk.CommandContext, args AddArgs) error {
 }
 ```
 
-`Reply`, return-value replies, and `Stream` follow the profile's [reply behavior](../usage/settings.md#reply-behavior) (mentions, quotes, and prefixes decorate only the first configured reply in a call). `Send` and `SendTo` send directly by default; pass `send.Options{ReplyConfig: true}` to opt `c.Send` into reply settings, and inspect `receipt` when a multipart send returns both a receipt and an error:
+`Reply` and return-value replies follow the [reply settings](../usage/settings.md#reply-behavior). Only the first configured command reply receives automatic mentions, quotes and prefixes. Event replies, regular Agent conversations and `Stream` still use long-message forwarding.
+
+`Send` and `SendTo` send directly by default. For `c.Send` to the current conversation, `send.Options{ForwardConfig: true}` uses only the platform forwarding threshold. `ReplyConfig: true` also enables command reply settings. Use `send.Options{Mention: true, Quote: true}` for an explicit mention and quote. Check both the receipt and error for a partial multipart send.
 
 ```go
 package plugin
@@ -130,7 +132,7 @@ Callback contexts implement `context.Context` and can be passed to SDK clients:
 | Callback | Context |
 | --- | --- |
 | Path commands | `CommandContext` |
-| Text matchers, Raw, and new-message subscriptions | `MessageContext` |
+| Text matchers and new-message subscriptions | `MessageContext` |
 | Regular expressions | `RegexContext` |
 | Session events | `EventContext` |
 | Account events | `AccountContext` |

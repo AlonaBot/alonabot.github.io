@@ -39,7 +39,8 @@ Inside the dispatch pipeline, Core evaluates stages in strict order:
 | 2 | **BeforeEvent hooks** | Runs active plugins' inbound hooks ordered by ascending `Priority`. Hooks may rewrite the business payload or call `c.StopPropagation()` to halt dispatch. |
 | 3 | **Pending multi-turn `Wait`** | If a plugin is awaiting the next message from the same actor in the same conversation inside a continuation, matching messages are claimed here and skip command matching. |
 | 4 | **Command matching & argument binding** | Splits command paths using the conversation's effective prefixes, checks static permissions and dynamic `AvailableWhen`, and binds arguments from the Handler signature or struct tags. |
-| 5 | **Text, regex, and event routes** | Unconsumed messages continue to text, regex, Raw, and general event subscribers. |
+| 5 | **Text and regex matchers** | Run only if no command path matched. |
+| 6 | **Message events** | If propagation continues, Agent runs first, followed by the other `OnMessage` subscribers. |
 
 If the matched plugin is `SUSPENDED`, Core's Waker starts its process and waits for `ACTIVATED`, **re-checks generation, route snapshot, and command permissions** (in case state changed while waking), issues scoped media read grants for the receiving Wire Session, and invokes the Handler.
 
@@ -47,7 +48,7 @@ If the matched plugin is `SUSPENDED`, Core's Waker starts its process and waits 
 
 Calls to `c.Reply`, `c.Send`, `c.SendTo`, and `c.Stream` all flow through Core's message service:
 
-1. **Send policy & target check**: Verifies the caller may send to the target conversation. For default replies (`Reply`, return values, `Stream`, or `ReplyConfig: true`), applies the Profile's mention, quote, and prefix rules to the first configured reply in the invocation.
+1. **Check the target and apply delivery settings.** Core verifies send permissions. Only the first configured command reply receives automatic mentions, quotes and prefixes. Event replies and `Stream` still use the long-message forwarding threshold.
 2. **`BeforeSend` hooks**: Runs outbound hooks in priority order to inspect or rewrite the message chain.
 3. **Capability & format preflight**: Uses the target instance's declared capabilities, Format Policy, and text limits to split independent segments and attach dependent segments (quotes, buttons) or degrade unsupported formats.
 4. **Capacity reservation & single send**: Reserves `AfterSend` queue capacity before touching the Adapter—if reservation fails, Core returns an error with zero platform side effects. Once reserved, Core invokes the Adapter **once** and never auto-retries.

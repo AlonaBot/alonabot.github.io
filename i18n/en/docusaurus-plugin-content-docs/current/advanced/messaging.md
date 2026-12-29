@@ -132,7 +132,7 @@ Store and reuse `c.Session()` to message an existing conversation later. Adminis
 
 ## Send Markdown
 
-`message.Markdown` accepts CommonMark plus strikethrough. When the target instance supports `message.markdown`, Core renders it to platform rich text and returns `errcode.Unsupported` if the content contains images or raw HTML. When the target instance does not support `message.markdown`, Core automatically degrades it to plain text. Call `md.PlainText()` when you need explicit plain-text conversion in component code:
+`message.Markdown` supports CommonMark and strikethrough. When sending or editing on an instance without `message.markdown` support, such as OneBot 11, Core converts the content to plain text and strips heading and quote markers. Markdown-capable targets render rich text and reject images or raw HTML with `errcode.Unsupported`. Use `md.PlainText()` for explicit conversion.
 
 ```go
 package plugin
@@ -145,7 +145,7 @@ import (
 )
 
 func sendSummary(c *sdk.CommandContext) error {
-	md := message.Markdown("**Release v0.7.0**\nSee [changelog](https://example.com).")
+	md := message.Markdown("**Release v0.8.0**\nSee [changelog](https://example.com).")
 	_, err := c.Send(md, send.Options{ReplyConfig: true})
 	// Markdown containing images or raw HTML still returns errcode.Unsupported on Markdown-capable targets.
 	if errcode.Of(err) == errcode.Unsupported {

@@ -281,6 +281,8 @@ func listVisibleRPCs(c *sdk.CommandContext) error {
 
 ## Broadcasts {#broadcasts}
 
+Declare a `pubsub.Topic[T]` with `pubsub.New[T](name)` and share the declaration between publishers and subscribers.
+
 ### Declare and publish
 
 Topic names follow `publisher_plugin_id/event_name`; a plugin may only publish under its own ID:

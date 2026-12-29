@@ -97,6 +97,8 @@ Hooks intercept inbound events and outbound messages for filtering, auditing, or
 
 ### Before processing: BeforeEvent {#before-processing-beforeevent}
 
+Register `p.BeforeEvent(...)` to intercept events before dispatch. Conversation handlers receive `*sdk.BeforeEventContext`. Account handlers such as those for `event.BotOnline` receive `*sdk.AccountBeforeEventContext`.
+
 Runs before any handler. Return a modified copy to rewrite the payload, `nil` to keep it unchanged, or call `c.StopPropagation()` to halt routing:
 
 ```go title="before_event.go"

@@ -52,7 +52,9 @@ func add(c *sdk.CommandContext, args AddArgs) error {
 }
 ```
 
-`Reply`、返回值自动回复和 `Stream` 使用配置文件的[回复方式](../usage/settings.md#回复方式)。提及、引用和前缀只装饰本次调用的第一条配置回复。`Send` 和 `SendTo` 缺省直接发送；需要让 `c.Send` 遵循回复方式时传入 `send.Options{ReplyConfig: true}`，多段消息部分成功时会同时返回回执与错误：
+`Reply` 和返回值自动回复遵循[回复方式](../usage/settings.md#回复方式)。只有命令的第一条配置回复会自动添加提及、引用和前缀。事件回复、Agent 普通对话和 `Stream` 保留长消息合并转发规则。
+
+`Send` 和 `SendTo` 默认直接发送。对当前会话使用 `c.Send` 时，`send.Options{ForwardConfig: true}` 只启用平台合并转发阈值，`ReplyConfig: true` 同时启用命令回复规则。可用 `send.Options{Mention: true, Quote: true}` 显式提及和引用。多段发送部分成功时，请同时检查回执和错误。
 
 ```go
 package plugin
@@ -130,7 +132,7 @@ Added for console:local: buy milk
 | 回调 | Context |
 | --- | --- |
 | 路径命令 | `CommandContext` |
-| 文本匹配、Raw、新消息订阅 | `MessageContext` |
+| 文本匹配、新消息订阅 | `MessageContext` |
 | 正则匹配 | `RegexContext` |
 | 会话事件 | `EventContext` |
 | 账号事件 | `AccountContext` |

@@ -12,13 +12,13 @@ Adapter 负责和一个聊天平台通信：把平台上的消息转成统一格
 
 ## 创建工程
 
-使用 Go 1.27.1 或更高版本。CLI、Adapter 和测试插件使用同一套组件协议 3 版本（下方以 `v0.7.0` 为例；如跟踪未打标签的提交，替换为对应的提交哈希）。在已有 Go module 之外创建工程：
+使用 Go 1.27.5 或更高版本。CLI、Adapter 和测试插件使用同一套组件协议 3 版本（下方以 `v0.8.0` 为例；如跟踪未打标签的提交，替换为对应的提交哈希）。在已有 Go module 之外创建工程：
 
 ```sh
-go install github.com/AlonaBot/AlonaBot/cmd/alonabot@v0.7.0
+go install github.com/AlonaBot/AlonaBot/cmd/alonabot@v0.8.0
 alonabot init alonabot-adapter-demo --role adapter --adapter-id demo
 cd alonabot-adapter-demo
-go get github.com/AlonaBot/AlonaBot@v0.7.0
+go get github.com/AlonaBot/AlonaBot@v0.8.0
 go mod tidy
 ```
 
@@ -172,7 +172,7 @@ Adapter 需要至少一个实例才会启动。在 `data/core_config.json` 中�
 
 ```sh
 alonabot init ../alonabot-plugin-hello
-go -C ../alonabot-plugin-hello get github.com/AlonaBot/AlonaBot@v0.7.0
+go -C ../alonabot-plugin-hello get github.com/AlonaBot/AlonaBot@v0.8.0
 go -C ../alonabot-plugin-hello mod tidy
 alonabot run . ../alonabot-plugin-hello
 ```
