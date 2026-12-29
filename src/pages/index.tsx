@@ -127,7 +127,7 @@ function TrackIcon({ id }: { id: TrackId }): ReactNode {
   );
 }
 
-const INSTALL_CMD = "go install github.com/AlonaBot/AlonaBot/cmd/alonabot@v0.7.0";
+const INSTALL_CMD = "go install github.com/AlonaBot/AlonaBot/cmd/alonabot@v0.8.0";
 
 export default function Home(): ReactNode {
   const { siteConfig, i18n } = useDocusaurusContext();
@@ -174,7 +174,7 @@ export default function Home(): ReactNode {
                 {siteConfig.customFields?.currentVersion as string}
               </span>
               <span className={styles.metaText}>
-                <Translate id="home.protocol">组件协议 3.0 · Go 1.27+</Translate>
+                <Translate id="home.protocol">组件协议 3.0 · Go 1.27.5+</Translate>
               </span>
             </div>
             <BrandWordmark />

@@ -1,6 +1,6 @@
 ---
 title: Admin API reference
-description: AlonaBot v0.7.0 Core management HTTP API endpoints, authentication, and request examples.
+description: AlonaBot v0.8.0 Core management HTTP API endpoints, authentication, and request examples.
 ---
 
 import Tabs from "@theme/Tabs";
@@ -54,7 +54,7 @@ Query `GET /api/v1/core/lifecycle` first and inspect `can_restart`, `can_shutdow
 | `POST /api/v1/core/lifecycle/restart` | Empty or `{}` | Request a graceful restart; returns `202` when accepted |
 | `POST /api/v1/core/lifecycle/shutdown` | `{"confirm":true}` | Request a graceful shutdown; returns `202` when accepted |
 | `GET /api/v1/core/update/status` | None | Read the current or most recent self-update stage and download progress |
-| `POST /api/v1/core/update/apply` | `{}` or `{"target_version":"0.7.1"}` | Download, verify, and atomically replace Core (keeping a `.bak` backup); returns `202` |
+| `POST /api/v1/core/update/apply` | `{}` or `{"target_version":"0.8.0"}` | Download, verify, and atomically replace Core (keeping a `.bak` backup); returns `202` |
 
 :::note Environment constraints
 Containers upgrade by pulling a new image and recreating the container with the existing volume, Windows installations replace the release archive on the host, and development builds or development component mode disable self-update. In those environments `can_self_update` is `false` and `update/apply` returns `412`. Concurrent component management tasks reject Core lifecycle requests with `409`.
@@ -83,7 +83,7 @@ curl -sS -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
   http://127.0.0.1:7650/api/v1/core/update/status
 
 curl -sS -X POST -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
-  -H "Content-Type: application/json" -d '{"target_version":"0.7.1"}' \
+  -H "Content-Type: application/json" -d '{"target_version":"0.8.0"}' \
   http://127.0.0.1:7650/api/v1/core/update/apply
 ```
 
@@ -106,7 +106,7 @@ Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:7650/api/v1/core/lifecycle
 Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v1/core/update/status" -Headers $headers
 
 Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:7650/api/v1/core/update/apply" `
-  -Headers $headers -ContentType "application/json" -Body '{"target_version":"0.7.1"}'
+  -Headers $headers -ContentType "application/json" -Body '{"target_version":"0.8.0"}'
 ```
 
 </TabItem>
@@ -124,6 +124,25 @@ Sample `GET /api/v1/core/lifecycle` response:
   "unavailable_reason": ""
 }
 ```
+
+## Build environment and storage {#storage}
+
+| Endpoint | Usage |
+| --- | --- |
+| `GET /api/v1/core/build-environment` | Read `go_version`, `toolchain_bytes` and `cache_bytes`. `go_source` is `host`, `downloaded` or an empty string when no toolchain is available |
+| `GET /api/v1/core/storage` | Read `id`, `bytes`, `clearable` and optional `busy`, `item_count` and `attributes` from each entry in `items` |
+| `DELETE /api/v1/core/storage/{id}` | Clear one item and read `id` and `freed_bytes` from the response |
+
+Check `clearable` and `busy` first. See [Logs and caches](../usage/settings.md#storage) for what clearing `logs`, `trace_db` or `build_cache` removes. If cleanup fails partway through, read `result.id` and `result.freed_bytes` from the error response, then check disk usage again.
+
+## Component management
+
+| Endpoint | Usage |
+| --- | --- |
+| `GET /api/v1/packages` | List installed components |
+| `POST /api/v1/packages/update` | Send `{"id":"alonabot-plugin-todo"}` to update a component. A source build returns a task ID |
+| `GET /api/v1/plugins/{id}/sleep-policy` | Inspect `eligible` and `reason`. Development components running in separate processes report `development` |
+| `POST /api/v1/plugins/{id}/wake` | Wake a sleeping component. An already running component returns 200, a disabled one 412 and a missing one 404 |
 
 ## Resource telemetry
 
@@ -260,6 +279,28 @@ Request body for creating an account:
 
 If another component already provides the platform, the response lists the affected accounts. Submitting again with `"confirm": true` switches to the new component **and clears the existing account configurations**.
 
+## Profiles and component presets {#presets}
+
+For example, create `{"name":"office","overrides":{"limit":50}}` for the to-do plugin, then use the returned `id` as `preset_id` in the target Profile’s component binding. Check `profile_ids` before editing a shared preset because changes affect every linked Profile.
+
+| Endpoint | Usage |
+| --- | --- |
+| `GET /api/v1/profiles` | Each item contains `id`, `name` and `color`. Color can be empty or up to 32 characters |
+| `POST /api/v1/profiles` | Send `name` and optionally `color` and `copy_from`. Returns `id` |
+| `PATCH /api/v1/profiles/{id}` | Edit name or color |
+| `DELETE /api/v1/profiles/{id}` | Delete a non-default Profile |
+| `GET /api/v1/profiles/assignments` | List instance and conversation assignments |
+| `PUT /api/v1/profiles/assignments/instances/{instance}` | Send `{"profile":"work"}`. Set `profile` to `null` to remove the assignment |
+| `PUT /api/v1/profiles/assignments/sessions` | Include `session` with the full SID alongside `profile` |
+| `GET /api/v1/profiles/{id}/plugins` | Read `plugin_id`, `enabled` and `preset_id` for each component |
+| `PATCH /api/v1/profiles/{id}/plugins/{plugin_id}` | Send `enabled` or `preset_id` or both. An empty `preset_id` selects the default preset |
+| `GET /api/v1/presets` | List named presets for all installed components |
+| `GET /api/v1/plugins/{plugin_id}/presets` | List component presets with referencing `profile_ids` and `invalid` entries |
+| `POST /api/v1/plugins/{plugin_id}/presets` | Send `name` and optionally `copy_from` and `overrides`. Returns `id` and `name` |
+| `PATCH /api/v1/plugins/{plugin_id}/presets/{preset_id}` | Edit `name` or `overrides`. `{"overrides":{"limit":null}}` clears a field override |
+| `POST /api/v1/plugins/{plugin_id}/presets/{preset_id}/prune` | Remove invalid overrides and read the affected paths from `removed` |
+| `DELETE /api/v1/plugins/{plugin_id}/presets/{preset_id}` | Delete a named preset and switch linked Profiles to the default preset |
+
 ## Command policies
 
 `GET` / `PUT /api/v1/plugins/{id}/policies` reads or changes a plugin's command policies. Each command returns the permission declared by the component and the one in effect after overrides. `all` requires every child and `any` requires one:
@@ -286,7 +327,9 @@ A command open to everyone returns `{"anyone":true}`. `overrides` lists override
 
 Query parameters for `GET /api/v1/usage`:
 
-- **Required**: `from`, `to` (Unix milliseconds, half-open `[from, to)`), `bucket` (`hour` or `day`).
+- Supply `from` and `to` as Unix milliseconds for the half-open interval `[from, to)`. These two parameters alone return `totals`.
+- Use `bucket=hour`, `day` or `month` for `trend`. Set `trend=false` to suppress it.
+- `group_by` accepts `model`, `user`, `chat`, `plugin` and `key`. Comma-separated dimensions produce separate lists. For example, `group_by=model,user` returns `groups.model` and `groups.user`.
 - **Optional**: `timezone` (IANA name, defaulting to Core's local timezone) and exact filters `instance`, `user`, `chat`, `plugin`, `provider`, `model`.
 
 <Tabs groupId="shell">
@@ -319,7 +362,7 @@ curl -sS -X PUT -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
 
 # Query model usage statistics
 curl -sS -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
-  "http://127.0.0.1:7650/api/v1/usage?from=1766188800000&to=1766275200000&bucket=hour&timezone=UTC"
+  "http://127.0.0.1:7650/api/v1/usage?from=1766188800000&to=1766275200000&bucket=hour&group_by=model,user&timezone=UTC"
 ```
 
 </TabItem>
@@ -343,7 +386,7 @@ Invoke-RestMethod -Method Put -Uri "http://127.0.0.1:7650/api/v1/logs/execution-
   -Body '{"capture_context":true,"capture_response":true,"capture_tools":true,"execution_max_age_days":30,"body_max_age_days":7,"preview_max_age_days":7}'
 
 # Query model usage statistics
-Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v1/usage?from=1766188800000&to=1766275200000&bucket=hour&timezone=UTC" -Headers $headers
+Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v1/usage?from=1766188800000&to=1766275200000&bucket=hour&group_by=model,user&timezone=UTC" -Headers $headers
 ```
 
 </TabItem>
@@ -365,12 +408,11 @@ Sample `GET /api/v1/usage` response (abbreviated):
     "duration_ms": 1850.2,
     "tokens": { "input": 128000, "output": 16400, "reasoning": 0, "cache_read": 32000, "cache_write": 0 }
   },
-  "trend": [],
-  "models": [],
-  "users": [],
-  "chats": [],
-  "plugins": [],
-  "keys": []
+  "trend": [{ "from": 1766188800000, "to": 1766192400000, "requests": 7 }],
+  "groups": {
+    "model": [{ "provider": "example", "model": "example-chat", "requests": 42 }],
+    "user": [{ "user_id": "telegram:123456789", "requests": 42 }]
+  }
 }
 ```
 

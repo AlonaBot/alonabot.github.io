@@ -132,7 +132,7 @@ func notifyInBackground(ctx context.Context, sid string) error {
 
 ## 发送 Markdown
 
-`message.Markdown` 支持 CommonMark 与删除线。目标实例支持 `message.markdown` 时，Core 将其渲染为平台富文本（内容含图片或原始 HTML 时返回 `errcode.Unsupported`）；目标实例不支持 `message.markdown` 时，Core 自动将其降级为普通纯文本发送。如需在组件侧显式取得纯文本，仍可调用 `md.PlainText()`：
+`message.Markdown` 支持 CommonMark 与删除线。发送或编辑消息时，如果目标实例缺少 `message.markdown` 能力（如 OneBot 11），Core 自动转为纯文本，去掉标题和引用标记。支持 Markdown 的平台会将内容渲染为富文本，遇到图片或原始 HTML 返回 `errcode.Unsupported`。插件可用 `md.PlainText()` 显式转换。
 
 ```go
 package plugin
@@ -145,7 +145,7 @@ import (
 )
 
 func sendSummary(c *sdk.CommandContext) error {
-	md := message.Markdown("**Release v0.7.0**\nSee [changelog](https://example.com).")
+	md := message.Markdown("**Release v0.8.0**\nSee [changelog](https://example.com).")
 	_, err := c.Send(md, send.Options{ReplyConfig: true})
 	// 若内容包含图片或原始 HTML，在支持 Markdown 的平台仍可能返回 errcode.Unsupported。
 	if errcode.Of(err) == errcode.Unsupported {

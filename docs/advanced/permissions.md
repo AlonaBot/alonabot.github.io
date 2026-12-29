@@ -50,7 +50,7 @@ todo.Command("wipe").Permission(permission.Admin.And(permission.ChatAdmin)).Hand
 
 | 入口 | 缺省 | 可用条件 |
 | --- | --- | --- |
-| 命令、文本匹配、Raw | `permission.User` | `sdk/permission` |
+| 命令、文本匹配 | `permission.User` | `sdk/permission` |
 | 按钮 | `permission.Anyone` | `sdk/permission` |
 | RPC | `caller.Self` | `sdk/permission/caller`，可追加用户权限，见[插件之间协作](services.md#访问控制与调用方身份) |
 | AI 工具 | 无，必须声明 | `sdk/permission/caller`，可追加用户权限，见 [AI 工具](tools.md#限制谁能调用) |
@@ -138,7 +138,7 @@ func registerRollCall(p *sdk.Plugin, rollcall func(*sdk.CommandContext) error) {
 
 ## 处理顺序
 
-Core 依次处理路径命令、文本匹配、Agent 消息事件、Raw 和其他消息事件。命中路径命令时跳过文本匹配和 Raw。同一阶段按 `Priority` 从小到大执行，缺省为 0：
+Core 先匹配路径命令，未命中时再尝试文本匹配。消息继续传播时，先执行 Agent 消息事件，再执行其余消息订阅。同一阶段按 `Priority` 从小到大执行，缺省为 0。
 
 ```go
 	p.OnMessage().Priority(-10).Handle(first)

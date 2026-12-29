@@ -20,6 +20,10 @@ description: Intercept or observe 10 Agent execution stages—runs, model reques
 
 ## Run and request stages: `BeforeAgentRun` and `BeforeAgentRequest`
 
+`InjectionChange.Scope` controls lifetime and `Position` controls placement. Keep stable instructions in the default `hook.System`. Use `hook.Turn` for references after the current input and before tool exchanges, or `hook.RequestEnd` for live data after the latest tool results. Both keep the system prompt stable for prompt caching.
+
+Check `in.Meta.InjectionPositions` before using either placement. If Agent lacks support, the SDK returns `errcode.FailedPrecondition` for a `hook.Upsert` targeting either position.
+
 `BeforeAgentRun` can inspect `in.Metadata` from `turn.Run` and return `Skip: true` to end a conversation turn before any model call. `RunPatch.Request` is a `*hook.RunRequestPatch`: set only the fields to replace and the rest keep their values. For example, `&hook.RunRequestPatch{Fallback: new(false)}` only disables model fallback. In `BeforeAgentRequest`, `in.Request.Persona` holds the current persona, `in.Injection(pluginID, key)` looks up a specific injection, and `in.SystemText()` returns the assembled system prompt. `RequestPatch.Persona` overrides the persona for this request only, while `Injections` applies `hook.Upsert` or `hook.Delete` at `hook.Request` or `hook.Run` scope:
 
 ```go title="run_and_request.go"
@@ -49,7 +53,7 @@ func registerRunAndRequestHooks(p *sdk.Plugin) {
 		},
 	)
 
-	p.BeforeAgentRequest().Handle(
+	p.BeforeAgentRequest().ID("group_style").Handle(
 		func(c *sdk.AgentHookContext, in hook.RequestInput) (hook.RequestPatch, error) {
 			if prev, ok := in.Injection("alonabot-plugin-memory", "profile"); ok {
 				slog.Debug("found memory injection", "len", len(prev.Text))

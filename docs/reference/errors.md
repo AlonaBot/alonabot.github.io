@@ -34,7 +34,7 @@ return out, errcode.NotFound.New("city not found")
 | --- | --- | --- |
 | `InvalidArgument` | 参数不合法 | 发送空消息；会话标识格式不对；按钮数据超过 1024 字节 |
 | `Unauthenticated` | 没有通过身份验证 | |
-| `PermissionDenied` | 没有权限 | 机器人主人没有允许插件往这个账号主动发消息；插件不在允许调用大模型的名单里；调用了别的插件的私有服务 |
+| `PermissionDenied` | 没有权限 | 插件未获准向该账号主动发送消息，或调用了其他插件的私有服务 |
 | `NotFound` | 目标不存在 | 调用的服务不存在；要取消的任务不存在 |
 | `AlreadyExists` | 已经存在 | 同一个用户在同一个会话里已经有一个 `Wait` 在等 |
 | `FailedPrecondition` | 前置条件未满足 | 在 `OnStart` 里发消息；在 Handler 返回之后继续用 `c`；在后台协程里调用需要当前消息的函数 |

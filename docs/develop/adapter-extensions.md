@@ -215,7 +215,7 @@ func buildCodecAndRegister(r *adapter.Registry[*segmentInstance]) (*format.Codec
 
 ### 声明与注册
 
-用 `action.Chat[P, R](ns)` 声明会话动作，用 `action.Account[P, R](ns)` 声明账号动作。默认局部名称取参数类型的 snake_case（保留 `Params` 等后缀），复用参数类型或需稳定名称时显式写 `.Name(...)`；`.Version(2)` 声明新版本且不自动降级。会话动作可通过 `.ChatTypes(message.ChatPrivate, message.ChatGroup, ...)` 声明支持的会话类型（未声明时表示不限制，以兼容旧适配器）。
+用 `action.Chat[P, R](ns)` 声明会话动作，用 `action.Account[P, R](ns)` 声明账号动作。默认局部名称取参数类型的 snake_case（保留 `Params` 等后缀），复用参数类型或需稳定名称时显式写 `.Name(...)`；`.Version(2)` 声明新版本且不自动降级。会话动作可通过 `.ChatTypes(message.ChatPrivate, message.ChatGroup)` 声明支持的会话类型，未声明时允许所有类型。
 
 用 `.Effect(...)` 标明动作是否改动内容。只有 `action.ReadOnly` 的动作默认允许 Agent 执行；写入、破坏性和未标注的动作默认禁用，由管理员按需启用。
 

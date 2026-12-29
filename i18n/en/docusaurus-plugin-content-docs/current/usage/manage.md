@@ -66,6 +66,8 @@ With the Builtin plugin enabled, a bot administrator can send:
 
 `update` accepts a component name or ID. Builtin cannot update itself with this command; use WebUI or the CLI instead. Administrators can also ask Agent to install or update a component, but Agent and Builtin must be updated in WebUI or with the CLI.
 
+Chat updates use the latest GitHub Release from the component’s repository. An up-to-date component keeps running. Core declines the update if the release is older, the target is handling this call, or dependent components would be affected. See the [component management example](../advanced/packages.md).
+
 ## Bot administrators
 
 ```sh

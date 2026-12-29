@@ -14,12 +14,15 @@ Declare each configuration field as a key in `plugin_config_schema.json`:
   "limit": {
     "type": "int",
     "description": "Maximum items per user",
-    "default": 20
+    "default": 20,
+    "profile": true
   }
 }
 ```
 
 `description` appears in the management form; write it in English. `default` supplies the value when unset.
+
+`"profile": true` lets you set different limits in [presets](../usage/profiles.md#presets). If two groups use presets with limits of 20 and 50, the same `c.Config().Int("limit")` call reads the appropriate value in each group.
 
 ## Read values
 
@@ -110,7 +113,7 @@ Mark sensitive fields such as API keys with `"secret": true`:
 
 ```json title="plugin_config_schema.json"
 {
-  "limit": { "type": "int", "description": "Maximum items per user", "default": 20 },
+  "limit": { "type": "int", "description": "Maximum items per user", "default": 20, "profile": true },
   "api_key": { "type": "string", "description": "API key", "secret": true }
 }
 ```
@@ -148,7 +151,7 @@ Outside a Handler, use `p.Config()`, for example to establish a connection durin
 For fields read directly by handlers, declare `"reload":"hot"` and register `OnConfigChanged` in `New`. This example adds to the existing plugin `p` and imports `sdk/config`:
 
 ```json title="plugin_config_schema.json"
-{ "limit": { "type": "int", "default": 20, "reload": "hot" } }
+{ "limit": { "type": "int", "default": 20, "profile": true, "reload": "hot" } }
 ```
 
 ```go
@@ -170,6 +173,6 @@ For dynamic options, custom config pages, and advanced binding, see [Advanced co
 
 The default policy is `restart`. WebUI applies edits when you click Save. If all fields in a submission are `hot`, Core invokes one hot callback. Mixed changes take effect together through a restart. Explicit `alonabot plugin reload` still uses a candidate generation.
 
-To save config from the plugin itself, such as changing the limit with a command, see [Save config from code](../advanced/config.md#update-config).
+An admin command can call `p.UpdateConfig(c).Set("limit", 50).Apply()` to edit the current preset. Handle the returned error as shown in [Save config from code](../advanced/config.md#update-config).
 
 Next: [Storing data](storage.md).

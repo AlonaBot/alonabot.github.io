@@ -3,7 +3,7 @@ title: Profiles
 description: Override plugin settings, conversation access, and tool policies per bot account or conversation.
 ---
 
-A **Profile** stores a set of configuration overrides that can be assigned to an Adapter instance or an individual conversation. Unassigned conversations use `default`.
+A **Profile** controls conversation access, reply settings, tool policies and component switches. It selects a **preset** for each component. For example, two groups can share the same Agent model and persona while keeping separate tool policies.
 
 ## Create and assign
 
@@ -31,6 +31,14 @@ alonabot profile unassign "main:group:-100123456"
 alonabot profile unset <ID> alonabot-plugin-todo limit
 ```
 
+## Share or separate presets {#presets}
+
+1. Open the component settings under **Plugins** in WebUI. Under **Preset**, create a preset or copy an existing one. Name it, edit the overridable fields and save. Edit global fields in the default preset.
+2. Under **Profiles**, select the target Profile and choose the saved preset for this component. Select the same preset in other Profiles to share its settings.
+3. Check which Profiles use the preset before editing it. To change just one Profile, copy the preset and switch that Profile to the copy first. Deleting a named preset switches every linked Profile to the default preset.
+
+For a non-`default` Profile, `profile set` edits the linked preset. Core creates and binds one if needed. `profile unset` removes a field override so that it inherits its base value.
+
 ## Resolution precedence
 
 When an event arrives or Core sends a message, it resolves the effective Profile in descending priority. Changes take effect on the next invocation without restarting components:
@@ -38,7 +46,8 @@ When an event arrives or Core sends a message, it resolves the effective Profile
 1. Profile assigned to the specific conversation SID.
 2. Profile assigned to the Adapter instance.
 3. Global `default` Profile.
-4. Core and component built-in defaults.
+
+After selecting one Profile, Core looks up each component’s preset. The default preset uses the base configuration. A named preset overrides only fields marked `"profile": true` in the schema. All other values come from the base configuration.
 
 See [State ownership, storage, and config resolution](../internals/storage-and-state.md) for full resolution and storage details.
 

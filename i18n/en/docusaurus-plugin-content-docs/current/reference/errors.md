@@ -34,7 +34,7 @@ Write error messages in English and exclude secrets.
 | --- | --- | --- |
 | `InvalidArgument` | Invalid argument | Empty message; malformed session ID; button data over 1024 bytes |
 | `Unauthenticated` | Authentication required | |
-| `PermissionDenied` | Access denied | Proactive sending disallowed; model access denied; private service call |
+| `PermissionDenied` | Access denied | The plugin lacks proactive sending permission for this account or called another plugin’s private service |
 | `NotFound` | Target absent | Unknown service or task |
 | `AlreadyExists` | Duplicate resource | Another `Wait` for this user in this session |
 | `FailedPrecondition` | Unmet precondition | Sending in `OnStart`; using `c` after the Handler returns; calling a message-specific API from a background goroutine |

@@ -7,10 +7,10 @@ description: 在插件中使用 OneBot 11 权限、扩展事件、专有消息�
 
 ## 平台包
 
-选择同一套组件协议 3 的 Adapter 与主仓版本（下方以 `v0.7.0` 为例；如跟踪开发提交，替换为配套提交哈希），在插件工程执行：
+在插件工程中安装支持组件协议 3 的 Adapter `v0.7.0` 和 AlonaBot SDK `v0.8.0`。
 
 ```sh
-go get github.com/AlonaBot/alonabot-adapter-onebot11@v0.7.0 github.com/AlonaBot/AlonaBot@v0.7.0
+go get github.com/AlonaBot/alonabot-adapter-onebot11@v0.7.0 github.com/AlonaBot/AlonaBot@v0.8.0
 ```
 
 | 包 | 用途 |

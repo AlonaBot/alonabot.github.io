@@ -380,7 +380,7 @@
     "message": "Core internals"
   },
   "home.protocol": {
-    "message": "Protocol 3.0 · Go 1.27+"
+    "message": "Protocol 3.0 · Go 1.27.5+"
   },
   "home.copy": {
     "message": "Copy"

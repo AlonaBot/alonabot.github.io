@@ -113,6 +113,8 @@ An undefined environment variable is treated as an unset field.
 
 ## Reply behavior
 
+`mention_sender`, `quote` and `prefix` apply only to the first configured command reply. Regular Agent conversations, event replies and streams still use `forward_threshold` for long messages.
+
 ```json
 {
   "reply": {
@@ -129,7 +131,7 @@ An undefined environment variable is treated as an unset field.
 | --- | --- |
 | `mention_sender` | Mention the sender in replies |
 | `quote` | Quote the original message |
-| `prefix` | Text prepended to every reply |
+| `prefix` | Text prepended to the first command reply |
 | `forward_threshold` | Reply length that triggers merged forwarding; `0` disables it |
 | `command_denied` | Reply with a notice when a command is refused for lack of permission or because it is disabled. This can be noisy in groups |
 
@@ -200,6 +202,18 @@ Control Agent execution body capture and tiered retention under `log`:
 - When body or preview retention expires, only the content is cleared while execution metadata remains until `execution_max_age_days`.
 - Updates through the [Admin API](../reference/admin-api.md#logs-traces-execution-records-and-model-usage) apply capture toggles and retention days immediately. Shortening retention clears expired content at once, and it cannot be recovered. Direct file edits take effect after a restart.
 
+## Clear logs and caches {#storage}
+
+Open **System settings → Logs & cache storage** in WebUI to check disk usage. Back up diagnostics you need to keep, select **Clear** and confirm.
+
+| Item | What gets cleared |
+| --- | --- |
+| Runtime logs | Daily logs and their index in the trace database |
+| Trace and execution database | Completed traces and execution records. Running calls are preserved |
+| Build cache | Build caches and installation staging files in the Core data directory. Wait for builds and installs to finish first |
+
+The result shows the space released. For automation, see the [storage API](../reference/admin-api.md#storage).
+
 ## Proxy
 
 ```json
@@ -265,4 +279,4 @@ Configure component and source-build download endpoints at the top level of `cor
 | `go_download_base` | `https://go.dev/dl/` | HTTPS base URL for downloading the Go toolchain during source builds; must end with `/` |
 | `goproxy` | `https://proxy.golang.org,direct` | Go module proxy used during source builds |
 
-For GitHub source installs, select a branch, tag, or commit. Core downloads the toolchain, builds, and installs the component; toolchains and caches are stored in the data directory.
+Select a branch, tag or commit for a GitHub source install. Core uses Go 1.21 or later on `PATH` and reuses its caches. If no suitable Go is available, Core downloads a toolchain into its data directory.

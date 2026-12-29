@@ -281,6 +281,8 @@ func listVisibleRPCs(c *sdk.CommandContext) error {
 
 ## 广播 {#broadcasts}
 
+用 `pubsub.New[T](name)` 声明 `pubsub.Topic[T]`，发布方和订阅方共用这份声明。
+
 ### 声明与发布
 
 事件主题格式为 `发布方插件 ID/事件名`，插件只能发布以自己 ID 开头的主题：

@@ -22,7 +22,7 @@ Declare accepted media inputs in `models[].input_modalities`:
 
 - `[]` (empty): sync capabilities automatically from the provider or `models.dev`.
 - `["text"]`: explicitly text-only (`text` is ignored when combined with other modalities).
-- `["image"]` (or any combination of `image`, `file`, `video`, `audio`): declare multimodal inputs (text is implicit). Legacy `image_input: true` is automatically migrated to `["image"]` on load.
+- `["image"]` (or any combination of `image`, `file`, `video`, `audio`): declare multimodal inputs (text is implicit).
 
 ```json
 {
@@ -81,11 +81,23 @@ Once applied and enabled, verify by sending `/ask Explain a to-do list in one se
 
 | Trigger | Behavior |
 | --- | --- |
-| `/ask <prompt>` | Available at any time |
+| `/ask <prompt>` | Available when the conversation service is enabled |
 | Free conversation | Responds without a command according to **Free conversation triggers** (`private`, `mention`, `wake_word`) |
 | Wake words | Responds when a message contains a word from **Wake words** |
 
 In groups, prefer `mention` or `wake_word` so the bot does not reply to every message.
+
+### Control access to Agent
+
+- To turn off user chat only, disable **Conversation service** (`conversation_service_enabled`) in the selected AI preset. Plugins retain access to model services and proactive turns.
+- To disable Agent services for the whole Profile, an administrator can send `/agent off`. Core also blocks plugins from calling Agent on behalf of those conversations. Use `/agent on` to restore access.
+- `/persona` and `/provider` edit the selected Agent preset. Check which Profiles share it first. Editing the default preset changes base settings. `/busy` and `/usage` are open to everyone by default. Adjust command access under **Permissions** in WebUI.
+
+:::warning Upgrading Agent with plugin allowlists
+
+Agent automatically removes each legacy list (`llm_service_allowed_plugins` or `hook_allowed_plugins`) that contains `"*"`. If either list is present without `"*"`, even when empty, migration stops. Review which installed plugins may call models, run hooks, or read conversations. Remove the restricted key and retry only if you accept opening that access to all plugins. The conversation service switch controls user chat only.
+
+:::
 
 ## Chat commands
 
@@ -94,7 +106,7 @@ In groups, prefer `mention` or `wake_word` so the bot does not reply to every me
 | `/ask <prompt>` | Everyone | Ask a question |
 | `/new` (alias `/reset`) | Bot admins in shared groups; users in personal sessions | Clear conversation entries and compression checkpoints |
 | `/compact [focus]` | Bot admins in shared groups; users in personal sessions | Compact context manually, e.g. `/compact preserve file paths` |
-| `/agent on`, `/agent off` | Bot admins | Toggle free conversation |
+| `/agent on`, `/agent off` | Bot admins | Enable or disable Agent for all conversations using the current Profile |
 | `/persona [name]` | Bot admins | View or switch persona |
 | `/provider [name]` | Bot admins | View or switch model |
 | `/profile [name]` | Bot admins | View or switch the current conversation's Profile |
@@ -104,14 +116,14 @@ In groups, prefer `mention` or `wake_word` so the bot does not reply to every me
 | `/queue [text]` | Everyone | View your queue size, or start a separate turn after the current task |
 | `/steer <text>` | The task owner | Redirect the running task |
 | `/interrupt <text>` | The task owner | Before the model starts replying, cancel and resubmit with the added text |
-| `/busy [policy\|reset]` | Bot admins; everyone when `advanced_controls` is on | View or set your busy policy in this conversation |
-| `/usage [today\|7d\|30d]` | Everyone when `usage_enabled` is on | View your own model usage |
+| `/busy [policy\|reset]` | Everyone | View or set your busy policy in this conversation |
+| `/usage [today\|7d\|30d]` | Everyone | View your own model usage |
 
 Before using `/compact`, ensure the active chat model has an effective `context_window` larger than `max_output_tokens`. `summary` mode accepts an optional focus; `truncate` mode takes no focus argument. Groups share one conversation by default (`member_sessions: false`), so even group owners and moderators need bot admin privileges to reset or compact a shared group conversation.
 
 ## All settings {#common-settings}
 
-"Profile" marks settings that can be overridden per conversation in [Profiles](profiles.md). Manage the contents of personas, MCP servers, and skills on the Agent pages in WebUI.
+The Profile column marks fields you can override in an [Agent preset](profiles.md#presets). Manage personas, MCP servers and skills on the Agent pages in WebUI.
 
 ### Models and fallback
 
@@ -125,7 +137,7 @@ Before using `/compact`, ensure the active chat model has an effective `context_
 | `proxy_url` | Empty | | Default proxy for model services; supports HTTP, HTTPS, and SOCKS5. Empty uses the environment |
 | `embedding_model` | Empty | | Embedding model used when a plugin requests vectors without naming one |
 | `image_caption_model` | Empty | ✓ | Model that describes images when the chat model cannot read them. Empty keeps an image placeholder |
-| `image_caption_prompt` | Describe visible content only | | Prompt used to describe images |
+| `image_caption_prompt` | Describe visible content only | ✓ | Prompt used to describe images |
 
 ### Triggers and replies
 
@@ -144,7 +156,6 @@ Before using `/compact`, ensure the active chat model has an effective `context_
 | `merge_quiet_seconds` | `2` | ✓ | Start after this many quiet seconds; each new message restarts the timer |
 | `merge_max_seconds` | `10` | ✓ | Longest wait from the first message |
 | `busy_policy` | `auto` | ✓ | What to do with messages that arrive during a task; see below |
-| `advanced_controls` | `false` | ✓ | Let regular users set their own policy with `/busy` |
 
 | `busy_policy` | Behavior |
 | --- | --- |
@@ -157,7 +168,7 @@ Before using `/compact`, ensure the active chat model has an effective `context_
 
 | Setting | Default | Profile | Meaning |
 | --- | --- | --- | --- |
-| `history_entries` | `20` | | Number of history entries included, `0`–`500` |
+| `history_entries` | `20` | ✓ | Number of history entries included, `0`–`500` |
 | `member_sessions` | `false` | ✓ | Give each group member a separate conversation. When off, the group shares one |
 | `default_persona` | Empty | ✓ | Default persona |
 | `show_group_name` | `false` | ✓ | Tell the model the group name |
@@ -179,7 +190,7 @@ Long conversations are compressed automatically when the model has an effective 
 
 | Setting | Default | Profile | Meaning |
 | --- | --- | --- | --- |
-| `memory_enabled` | `true` | ✓ | Enable built-in cross-conversation memory |
+| `memory_enabled` | `false` | ✓ | Enable built-in cross-conversation memory |
 | `memory_profile_scope` | `global` | | Scope of user memory. `global` shares it across chats; `per_chat` limits groups to what was recorded there, while the user's own private chat still sees everything |
 
 ### Tools, skills, and plugins
@@ -188,9 +199,7 @@ Long conversations are compressed automatically when the model has an effective 
 | --- | --- | --- | --- |
 | `tool_search` | `true` | ✓ | Let the model look up plugin and MCP tools on demand. When off, every request includes all tool definitions |
 | `skills` | `{}` | ✓ | Whether each skill is on; unlisted skills are on. Set it in **Profiles → AI → Skills** |
-| `llm_service_allowed_plugins` | `["*"]` | | IDs of plugins allowed to call model services or submit conversation input; `*` means all |
-| `hook_allowed_plugins` | `["*"]` | | IDs of plugins allowed to take part in conversations through [AI hooks](../advanced/agent-hooks.md) |
-| `usage_enabled` | `false` | ✓ | Let users view their own usage with `/usage` |
+| `conversation_service_enabled` | `true` | ✓ | Enable user chat, including `/ask`, free conversation, group follow-ups and choice buttons |
 | `turn_result_retention_seconds` | `3600` | | How long results of plugin-started turns are kept after they end |
 
 ### Provider fields
@@ -243,7 +252,7 @@ Detected values come from the provider first, then models.dev.
 Alongside plugin and MCP tools, the model can discover and invoke actions declared by the current Adapter instance. During an in-flight chat event, Core isolates platform action discovery and execution to the originating Adapter instance and matching chat type (private, group, or channel), preventing cross-platform, cross-account, or incompatible chat-type calls. With `tool_search` enabled, Agent starts with names and short descriptions and loads full schemas on demand; subsequent turns reuse discovered tools and message formats for the same conversation, instance, and Profile until `/new` clears the working set.
 
 :::caution Enable only the platform actions you need
-By default, Agent can run only platform actions that read information. Actions that change something, such as muting or removing members, leaving groups, and sending likes, default to **Deny**. To use one, open **Profiles → Tools** in WebUI and set it to **Allow** or **Confirm**.
+Agent allows only platform actions marked read-only by default. Write, destructive and unclassified actions default to **Deny**. To enable an action such as muting, set its execution policy to **Allow** or **Confirm** under **Profiles → Tools**. Changing user permissions alone leaves the execution policy intact.
 
 Actions also check the requesting user's permissions. For example, the official adapters let Agent mute or remove members only for an admin of the current group or a bot administrator. A group admin's permission counts only in the group where the message was sent. You can view each action's requirement under **Permissions → Tools** in WebUI, and restrict it further.
 :::

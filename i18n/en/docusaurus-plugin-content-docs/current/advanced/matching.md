@@ -37,7 +37,9 @@ Chain `.IgnoreCase()` for case-insensitive matching; read the message text with 
 
 ## Handle every message
 
-`p.OnMessage()` subscribes to all new messages. Pair it with `rule.NotCommand()` to skip commands and `event.MessageFilter{ToMe: true}` to handle only private messages, mentions, and replies to the bot:
+Use `p.OnMessage()` or `s.OnMessage()` to subscribe to new messages. Set `.Permission(...)` and `.Priority(...)` on the event route. `rule.NotCommand()` skips consumed commands, `ChatTypes` filters by chat type, and `ToMe` selects private messages, mentions and replies to the bot.
+
+Listeners receive messages that reach the event stage. `OnMessage` subscriptions do not emit `command.invoked` or increment command counts in WebUI. Use [BeforeEvent](hooks.md#before-processing-beforeevent) to process content before commands and Agent.
 
 ```go
 package plugin
@@ -45,11 +47,15 @@ package plugin
 import (
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/event"
+	"github.com/AlonaBot/AlonaBot/sdk/message"
+	"github.com/AlonaBot/AlonaBot/sdk/permission"
 	"github.com/AlonaBot/AlonaBot/sdk/rule"
 )
 
 func registerMessageHandlers(p *sdk.Plugin) {
-	p.OnMessage().ID("echo").Rule(rule.NotCommand()).
+	p.OnMessage().ID("echo").Permission(permission.User).Priority(10).
+		Filter(event.MessageFilter{ChatTypes: []message.ChatType{message.ChatGroup}}).
+		Rule(rule.NotCommand()).
 		Handle(func(c *sdk.MessageContext) error {
 			return c.Reply("You said: " + c.Text())
 		})

@@ -12,13 +12,13 @@ This page covers project scaffolding, instance lifecycle, inbound events, resume
 
 ## Create a project
 
-Use Go 1.27.1 or later. Use the same component protocol 3 release for the CLI, adapter, and test plugin (`v0.7.0` below; replace `v0.7.0` with the matching commit hash when tracking an untagged commit). Start outside any Go module:
+Use Go 1.27.5 or later. Use the same component protocol 3 release for the CLI, adapter, and test plugin (`v0.8.0` below; replace `v0.8.0` with the matching commit hash when tracking an untagged commit). Start outside any Go module:
 
 ```sh
-go install github.com/AlonaBot/AlonaBot/cmd/alonabot@v0.7.0
+go install github.com/AlonaBot/AlonaBot/cmd/alonabot@v0.8.0
 alonabot init alonabot-adapter-demo --role adapter --adapter-id demo
 cd alonabot-adapter-demo
-go get github.com/AlonaBot/AlonaBot@v0.7.0
+go get github.com/AlonaBot/AlonaBot@v0.8.0
 go mod tidy
 ```
 
@@ -172,7 +172,7 @@ Prepare the [quick-start](../quick-start.md) `/hello` plugin in a sibling direct
 
 ```sh
 alonabot init ../alonabot-plugin-hello
-go -C ../alonabot-plugin-hello get github.com/AlonaBot/AlonaBot@v0.7.0
+go -C ../alonabot-plugin-hello get github.com/AlonaBot/AlonaBot@v0.8.0
 go -C ../alonabot-plugin-hello mod tidy
 alonabot run . ../alonabot-plugin-hello
 ```

@@ -125,12 +125,12 @@ A subplugin reads the group with the same name in `plugin_config_schema.json`:
 ```go title="internal/items/items.go"
 func Register(s *sdk.SubPlugin) {
 	s.Command("limit").Handle(func(c *sdk.CommandContext) error {
-		return c.Reply(fmt.Sprint(s.Config().Int("limit")))
+		return c.Reply(fmt.Sprint(s.Config(c).Int("limit")))
 	})
 }
 ```
 
-`s.Config()` accesses `items` fields; `remind` has its own scope.
+`s.Config(c)` reads the invocation snapshot under `items`. Use `s.Config()` for base values or `s.Config(presetID)` for the selected component preset, both scoped to `items`.
 
 ## Subplugin permissions
 
@@ -140,4 +140,4 @@ admin.OnButton(clear).Handle(clearItems)
 admin.OnButton(help).Permission(permission.Anyone).Handle(showHelp)
 ```
 
-The default applies to the subplugin's commands, text matchers, Raw, buttons, and their continuations. Explicit route permissions take precedence. The clear button requires an administrator. Anyone can click the help button.
+The default applies to the subplugin's commands, text matchers, buttons, and their continuations. Explicit route permissions take precedence. The clear button requires an administrator. Anyone can click the help button.

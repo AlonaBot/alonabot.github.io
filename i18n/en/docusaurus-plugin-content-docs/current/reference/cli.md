@@ -39,7 +39,7 @@ Run on the host or inside the container running Core. `--data-dir` selects the d
 ```sh
 alonabot status
 alonabot update --wait
-alonabot update 0.7.0 --wait
+alonabot update 0.8.0 --wait
 alonabot update --status
 alonabot restart
 alonabot shutdown --yes
@@ -200,7 +200,7 @@ alonabot profile delete <ID>
 
 | Command | Action |
 | --- | --- |
-| `alonabot profile list` | List profiles and session counts |
+| `alonabot profile list` | List Profile IDs, names and colors |
 | `alonabot profile create <name> [--from ID]` | Create a profile, optionally copying an existing one |
 | `alonabot profile rename <ID> <name>` | Rename a profile |
 | `alonabot profile delete <ID>` | Delete a profile |
@@ -208,6 +208,8 @@ alonabot profile delete <ID>
 | `alonabot profile unassign <instance-or-SID>` | Remove an assignment |
 | `alonabot profile set <ID> <plugin-ID> <field> <JSON-value>` | Set a field override |
 | `alonabot profile unset <ID> <plugin-ID> <field>` | Remove an override and restore base value |
+
+For a non-`default` Profile, `set` and `unset` edit the linked [preset](../usage/profiles.md#presets) for all Profiles sharing it. For `default`, these commands stage changes in the component’s pending configuration. Run `alonabot plugin reload <ID>` to apply them.
 
 ## Development commands
 
@@ -217,6 +219,7 @@ Create a component project in an empty directory (defaults to the current direct
 
 ```sh
 alonabot init my-plugin
+alonabot init my-agent --role agent
 alonabot init my-adapter --role adapter --adapter-id demo --module github.com/acme/my-adapter
 ```
 
@@ -226,6 +229,8 @@ alonabot init my-adapter --role adapter --adapter-id demo --module github.com/ac
 | `--id` | Directory name | Component ID |
 | `--adapter-id` | Component ID | Platform identifier (Adapters only) |
 | `--module` | Directory name | Go module path; reuses an existing `go.mod` when inside a module |
+
+`--role agent` generates the Agent entry point in `agent.go`.
 
 A CLI installed from a version tag writes its own version as the SDK dependency and runs `go mod tidy`. A CLI built from an untagged checkout prompts you to choose an SDK version; see [Quick start](../quick-start.md).
 

@@ -215,7 +215,7 @@ func buildCodecAndRegister(r *adapter.Registry[*segmentInstance]) (*format.Codec
 
 ### Declare and register
 
-Use `action.Chat[P, R](ns)` for conversation-scoped actions and `action.Account[P, R](ns)` for account-scoped actions. The default local name is the parameter struct's snake_case name (keeping suffixes like `Params`); set `.Name(...)` for stability or shared types, and `.Version(2)` for breaking changes (no automatic fallback). Conversation actions can declare supported chat types with `.ChatTypes(message.ChatPrivate, message.ChatGroup, ...)` (leaving it unset allows all chat types for backward compatibility).
+Use `action.Chat[P, R](ns)` for conversation-scoped actions and `action.Account[P, R](ns)` for account-scoped actions. The default local name is the parameter struct's snake_case name (keeping suffixes like `Params`); set `.Name(...)` for stability or shared types, and `.Version(2)` for breaking changes (no automatic fallback). Conversation actions can declare supported chat types with `.ChatTypes(message.ChatPrivate, message.ChatGroup)` (all chat types are allowed by default).
 
 Use `.Effect(...)` to state whether an action changes anything. Agent can run only `action.ReadOnly` actions by default. Write, destructive, and unlabeled actions stay disabled until an administrator enables them.
 

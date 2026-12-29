@@ -13,7 +13,7 @@ Use `sdk/adapter` to start one account for receiving and sending messages. For c
 This example uses the protocol 3 Telegram Adapter (`v0.7.0`). Pass account settings such as `map[string]any{"token": token}`. This example stores data in `./bot-data`. If you omit `DataDir`, the bot stores its receive cursor and adapter files in a temporary directory that it removes on shutdown.
 
 ```sh
-go get github.com/AlonaBot/alonabot-adapter-telegram@v0.7.0 github.com/AlonaBot/AlonaBot@v0.7.0
+go get github.com/AlonaBot/alonabot-adapter-telegram@v0.7.0 github.com/AlonaBot/AlonaBot@v0.8.0
 ```
 
 ```go

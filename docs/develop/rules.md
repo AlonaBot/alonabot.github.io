@@ -14,7 +14,7 @@ description: 发布插件前要对照的要求。
 - **启动时不做重活**。包级变量和 `init` 函数里不加载大文件、不建连接，放到生命周期回调或第一次用到时再做。
 - **内存里的缓存要有上限**。大的数据放数据库或文件，不要整个读进内存。
 - **数据库优先用 `sdk/sqlitedb`**。它比 `sdk/gormdb` 少占约 1.5 MiB 内存。
-- **SDK 按功能分包**。根包 `sdk` 提供插件对象、Handler 上下文和注册方法；未导入的子包不会链接进程序。v0.7.0 公开子包如下：
+- **SDK 按功能分包**。根包 `sdk` 提供插件对象、Handler 上下文和注册方法；未导入的子包不会链接进程序。v0.8.0 公开子包如下：
   - 基础与运行时：`sdk/component`、`sdk/config`、`sdk/errcode`、`sdk/i18n`、`sdk/options`、`sdk/packages`、`sdk/debug`
   - 消息、路由与交互：`sdk/message`、`sdk/event`、`sdk/send`、`sdk/rule`、`sdk/permission`、`sdk/permission/caller`、`sdk/permission/request`、`sdk/button`、`sdk/command`、`sdk/command/menu`、`sdk/media`、`sdk/render`
   - 协作、定时与页面：`sdk/rpc`、`sdk/pubsub`、`sdk/task`、`sdk/web`

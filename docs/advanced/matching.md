@@ -37,7 +37,9 @@ func registerMatchers(p *sdk.Plugin) {
 
 ## 处理所有消息
 
-`p.OnMessage()` 订阅全部新消息；配合 `rule.NotCommand()` 可跳过已作为命令处理的消息，配合 `event.MessageFilter{ToMe: true}` 只处理私聊、被 @ 或回复机器人的消息：
+`p.OnMessage()` 和 `s.OnMessage()` 订阅新消息。在事件路由上用 `.Permission(...)` 和 `.Priority(...)` 设置权限和顺序。`rule.NotCommand()` 跳过已消费的命令，`ChatTypes` 按会话类型过滤，`ToMe` 只接收私聊、提及或回复机器人的消息。
+
+监听器只接收传播到该阶段的消息。`OnMessage` 只订阅事件，不触发 `command.invoked`，也不计入 WebUI 的命令次数。需要在命令与 Agent 之前处理内容时，使用 [BeforeEvent](hooks.md#before-processing-beforeevent)。
 
 ```go
 package plugin
@@ -45,11 +47,15 @@ package plugin
 import (
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/event"
+	"github.com/AlonaBot/AlonaBot/sdk/message"
+	"github.com/AlonaBot/AlonaBot/sdk/permission"
 	"github.com/AlonaBot/AlonaBot/sdk/rule"
 )
 
 func registerMessageHandlers(p *sdk.Plugin) {
-	p.OnMessage().ID("echo").Rule(rule.NotCommand()).
+	p.OnMessage().ID("echo").Permission(permission.User).Priority(10).
+		Filter(event.MessageFilter{ChatTypes: []message.ChatType{message.ChatGroup}}).
+		Rule(rule.NotCommand()).
 		Handle(func(c *sdk.MessageContext) error {
 			return c.Reply("You said: " + c.Text())
 		})

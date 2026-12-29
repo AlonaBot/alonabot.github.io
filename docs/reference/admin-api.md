@@ -1,6 +1,6 @@
 ---
 title: 管理 API 参考
-description: AlonaBot v0.7.0 Core 管理 HTTP API 端点、认证方式与请求示例。
+description: AlonaBot v0.8.0 Core 管理 HTTP API 端点、认证方式与请求示例。
 ---
 
 import Tabs from "@theme/Tabs";
@@ -54,7 +54,7 @@ $headers = @{ Authorization = "Bearer $env:ALONABOT_ADMIN_TOKEN" }
 | `POST /api/v1/core/lifecycle/restart` | 空或 `{}` | 触发优雅重启，接纳后返回 `202` |
 | `POST /api/v1/core/lifecycle/shutdown` | `{"confirm":true}` | 触发优雅停机，接纳后返回 `202` |
 | `GET /api/v1/core/update/status` | 无 | 查询当前或最近一次自更新阶段与下载字节数 |
-| `POST /api/v1/core/update/apply` | `{}` 或 `{"target_version":"0.7.1"}` | 下载、校验并原子替换 Core（保留 `.bak`），接纳后返回 `202` |
+| `POST /api/v1/core/update/apply` | `{}` 或 `{"target_version":"0.8.0"}` | 下载、校验并原子替换 Core（保留 `.bak`），接纳后返回 `202` |
 
 :::note 环境限制
 容器环境通过拉取新镜像并沿用原数据卷重建升级，Windows 在宿主机替换发行归档，开发构建与开发组件模式禁用自更新；上述场景 `can_self_update` 为 `false`，`update/apply` 返回 `412`。组件管理任务执行期间发起 Core 生命周期操作返回 `409`。
@@ -83,7 +83,7 @@ curl -sS -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
   http://127.0.0.1:7650/api/v1/core/update/status
 
 curl -sS -X POST -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
-  -H "Content-Type: application/json" -d '{"target_version":"0.7.1"}' \
+  -H "Content-Type: application/json" -d '{"target_version":"0.8.0"}' \
   http://127.0.0.1:7650/api/v1/core/update/apply
 ```
 
@@ -106,7 +106,7 @@ Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:7650/api/v1/core/lifecycle
 Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v1/core/update/status" -Headers $headers
 
 Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:7650/api/v1/core/update/apply" `
-  -Headers $headers -ContentType "application/json" -Body '{"target_version":"0.7.1"}'
+  -Headers $headers -ContentType "application/json" -Body '{"target_version":"0.8.0"}'
 ```
 
 </TabItem>
@@ -124,6 +124,25 @@ Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:7650/api/v1/core/update/ap
   "unavailable_reason": ""
 }
 ```
+
+## 构建环境与存储 {#storage}
+
+| 端点 | 用法 |
+| --- | --- |
+| `GET /api/v1/core/build-environment` | 查看 `go_version`、`toolchain_bytes` 和 `cache_bytes`。`go_source` 为 `host`（本机）、`downloaded`（Core 下载）或空字符串（尚无可用工具链） |
+| `GET /api/v1/core/storage` | 从 `items` 读取每项的 `id`、`bytes`、`clearable` 以及可选的 `busy`、`item_count`、`attributes` |
+| `DELETE /api/v1/core/storage/{id}` | 清理指定项，返回 `id` 和实际释放的字节数 `freed_bytes` |
+
+先检查 `clearable` 和 `busy`，再选择 `logs`、`trace_db` 或 `build_cache`。各项清理范围见[日志与缓存](../usage/settings.md#storage)。 清理中途失败时，从错误响应的 `result.id` 和 `result.freed_bytes` 读取已清理的项目及释放的字节数，再查询剩余占用。
+
+## 组件管理
+
+| 端点 | 用法 |
+| --- | --- |
+| `GET /api/v1/packages` | 列出已安装的组件 |
+| `POST /api/v1/packages/update` | 提交 `{"id":"alonabot-plugin-todo"}` 更新组件。源码构建模式返回任务 ID |
+| `GET /api/v1/plugins/{id}/sleep-policy` | 查看 `eligible` 和 `reason`。独立进程开发组件的不可休眠原因是 `development` |
+| `POST /api/v1/plugins/{id}/wake` | 唤醒休眠组件。已运行返回 200，已停用返回 412，找不到组件返回 404 |
 
 ## 资源遥测
 
@@ -260,6 +279,28 @@ Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v1/plugins/alonabot-plugin-tod
 
 该平台已由其他组件提供时，创建返回受影响的账号。加上 `"confirm": true` 再次提交会改用新组件，**并清除原有账号配置**。
 
+## 配置文件与组件方案 {#presets}
+
+例如，给待办插件创建 `{"name":"office","overrides":{"limit":50}}`，再将返回的方案 `id` 作为 `preset_id` 写入目标 Profile 的组件绑定。修改共享方案会影响所有引用方，操作前先查看 `profile_ids`。
+
+| 端点 | 用法 |
+| --- | --- |
+| `GET /api/v1/profiles` | 每项含 `id`、`name`、`color`。颜色可留空，最长 32 个字符 |
+| `POST /api/v1/profiles` | 提交 `name`，可带 `color` 和 `copy_from`，返回 `id` |
+| `PATCH /api/v1/profiles/{id}` | 修改名称或颜色 |
+| `DELETE /api/v1/profiles/{id}` | 删除非默认 Profile |
+| `GET /api/v1/profiles/assignments` | 查询实例与会话指派 |
+| `PUT /api/v1/profiles/assignments/instances/{instance}` | 提交 `{"profile":"work"}`，传 `null` 作为 `profile` 值取消指派 |
+| `PUT /api/v1/profiles/assignments/sessions` | 另传 `session` 指定完整 SID |
+| `GET /api/v1/profiles/{id}/plugins` | 每个组件返回 `plugin_id`、`enabled`、`preset_id` |
+| `PATCH /api/v1/profiles/{id}/plugins/{plugin_id}` | 按需提交 `enabled`、`preset_id`。`preset_id` 传空字符串选择默认方案 |
+| `GET /api/v1/presets` | 列出所有已安装组件的命名方案 |
+| `GET /api/v1/plugins/{plugin_id}/presets` | 按组件查询方案，`profile_ids` 列出引用它的 Profile，`invalid` 列出失效项 |
+| `POST /api/v1/plugins/{plugin_id}/presets` | 提交 `name`，可带 `copy_from`、`overrides`。返回 `id` 和 `name` |
+| `PATCH /api/v1/plugins/{plugin_id}/presets/{preset_id}` | 修改 `name` 或 `overrides`。`{"overrides":{"limit":null}}` 删除该字段覆盖 |
+| `POST /api/v1/plugins/{plugin_id}/presets/{preset_id}/prune` | 清理失效覆盖，返回 `removed` |
+| `DELETE /api/v1/plugins/{plugin_id}/presets/{preset_id}` | 删除命名方案，引用它的 Profile 切回默认方案 |
+
 ## 命令策略
 
 `GET` / `PUT /api/v1/plugins/{id}/policies` 读取或修改插件的命令策略。每条命令分别返回组件声明的权限和应用覆盖后的权限，`all` 表示全部满足，`any` 表示满足其一：
@@ -286,7 +327,9 @@ Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v1/plugins/alonabot-plugin-tod
 
 `GET /api/v1/usage` 查询参数：
 
-- **必填**：`from`、`to`（Unix 毫秒，前闭后开 `[from, to)`）、`bucket`（`hour` 或 `day`）。
+- 只传必填的 `from`、`to`（Unix 毫秒，区间 `[from, to)`）时返回 `totals`。
+- `bucket=hour`、`day` 或 `month` 请求 `trend`。`trend=false` 可关闭趋势。
+- `group_by` 支持 `model`、`user`、`chat`、`plugin`、`key`，多个维度用逗号分隔。`group_by=model,user` 分别返回 `groups.model` 和 `groups.user`。
 - **可选**：`timezone`（IANA 时区名，默认 Core 本地时区）、精确筛选 `instance`、`user`、`chat`、`plugin`、`provider`、`model`。
 
 <Tabs groupId="shell">
@@ -319,7 +362,7 @@ curl -sS -X PUT -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
 
 # 查询模型用量汇总
 curl -sS -H "Authorization: Bearer $ALONABOT_ADMIN_TOKEN" \
-  "http://127.0.0.1:7650/api/v1/usage?from=1766188800000&to=1766275200000&bucket=hour&timezone=Asia/Shanghai"
+  "http://127.0.0.1:7650/api/v1/usage?from=1766188800000&to=1766275200000&bucket=hour&group_by=model,user&timezone=Asia/Shanghai"
 ```
 
 </TabItem>
@@ -343,7 +386,7 @@ Invoke-RestMethod -Method Put -Uri "http://127.0.0.1:7650/api/v1/logs/execution-
   -Body '{"capture_context":true,"capture_response":true,"capture_tools":true,"execution_max_age_days":30,"body_max_age_days":7,"preview_max_age_days":7}'
 
 # 查询模型用量汇总
-Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v1/usage?from=1766188800000&to=1766275200000&bucket=hour&timezone=Asia/Shanghai" -Headers $headers
+Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v1/usage?from=1766188800000&to=1766275200000&bucket=hour&group_by=model,user&timezone=Asia/Shanghai" -Headers $headers
 ```
 
 </TabItem>
@@ -365,12 +408,11 @@ Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v1/usage?from=1766188800000&to
     "duration_ms": 1850.2,
     "tokens": { "input": 128000, "output": 16400, "reasoning": 0, "cache_read": 32000, "cache_write": 0 }
   },
-  "trend": [],
-  "models": [],
-  "users": [],
-  "chats": [],
-  "plugins": [],
-  "keys": []
+  "trend": [{ "from": 1766188800000, "to": 1766192400000, "requests": 7 }],
+  "groups": {
+    "model": [{ "provider": "example", "model": "example-chat", "requests": 42 }],
+    "user": [{ "user_id": "telegram:123456789", "requests": 42 }]
+  }
 }
 ```
 

@@ -50,9 +50,9 @@ Conversation binding (specific group / DM / topic SID)
 Instance binding (specific Adapter instance, e.g. tg1)
   ↓ falls back when unset
 Global default Profile
-  ↓ falls back when unset
-Core built-in defaults
 ```
+
+Core stores Profile-to-preset bindings and field overrides separately in `state.sqlite`. Each invocation selects the component’s preset and applies its valid overrides to the base configuration. Profiles that share a preset retain independent component switches.
 
 - **Immediate effect**: Editing a Profile or reassigning a conversation takes effect on the very next invocation without restarting any component.
 - **Security separation**: Bot admin privileges always come from Core's `admins` list, independent of conversation Profile overrides.

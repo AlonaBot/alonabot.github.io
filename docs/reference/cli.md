@@ -39,7 +39,7 @@ alonabot run --data-dir ./data --console=false
 ```sh
 alonabot status
 alonabot update --wait
-alonabot update 0.7.0 --wait
+alonabot update 0.8.0 --wait
 alonabot update --status
 alonabot restart
 alonabot shutdown --yes
@@ -200,7 +200,7 @@ alonabot profile delete <ID>
 
 | 命令 | 作用 |
 | --- | --- |
-| `alonabot profile list` | 列出所有配置文件及会话计数 |
+| `alonabot profile list` | 列出配置文件的 ID、名称和颜色 |
 | `alonabot profile create <名字> [--from ID]` | 新建配置文件，可复制已有配置 |
 | `alonabot profile rename <ID> <名字>` | 重命名 |
 | `alonabot profile delete <ID>` | 删除 |
@@ -208,6 +208,8 @@ alonabot profile delete <ID>
 | `alonabot profile unassign <实例名或SID>` | 取消指派 |
 | `alonabot profile set <ID> <插件ID> <配置项> <JSON值>` | 设置字段覆盖 |
 | `alonabot profile unset <ID> <插件ID> <配置项>` | 移除覆盖并恢复基础值 |
+
+对非 `default` Profile，`set` 和 `unset` 修改绑定的[配置方案](../usage/profiles.md#presets)，共用方案的 Profile 会一起生效。对 `default`，这两条命令写入组件待生效配置，再执行 `alonabot plugin reload <ID>` 应用。
 
 ## 开发命令
 
@@ -217,6 +219,7 @@ alonabot profile delete <ID>
 
 ```sh
 alonabot init my-plugin
+alonabot init my-agent --role agent
 alonabot init my-adapter --role adapter --adapter-id demo --module github.com/acme/my-adapter
 ```
 
@@ -226,6 +229,8 @@ alonabot init my-adapter --role adapter --adapter-id demo --module github.com/ac
 | `--id` | 目录名 | 组件 ID |
 | `--adapter-id` | 组件 ID | 平台标识，仅用于 Adapter |
 | `--module` | 目录名 | Go module 路径；在已有 Go module 内创建时沿用现有 `go.mod` |
+
+`--role agent` 生成 Agent 入口 `agent.go`。
 
 通过版本标签安装的 CLI 在新建模块时自动写入自身版本作为 SDK 依赖并运行 `go mod tidy`；从未打标签源码构建的 CLI 会提示手动指定 SDK 版本。按标签安装 CLI 见[快速上手](../quick-start.md)。
 

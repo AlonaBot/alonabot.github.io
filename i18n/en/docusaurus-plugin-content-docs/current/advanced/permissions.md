@@ -50,7 +50,7 @@ Every entry point uses `.Permission(...)`, with different conditions and default
 
 | Entry point | Default | Conditions |
 | --- | --- | --- |
-| Commands, text matchers, Raw | `permission.User` | `sdk/permission` |
+| Commands, text matchers | `permission.User` | `sdk/permission` |
 | Buttons | `permission.Anyone` | `sdk/permission` |
 | RPC | `caller.Self` | `sdk/permission/caller`, optionally with user permissions; see [Plugin collaboration](services.md#access-control-and-caller-identity) |
 | AI tools | None; must be declared | `sdk/permission/caller`, optionally with user permissions; see [AI tools](tools.md#limit-who-can-call-a-tool) |
@@ -138,7 +138,7 @@ Returning `false` skips this Handler. Other plugins can still process the messag
 
 ## Processing order
 
-Core processes path commands, text matchers, Agent message events, Raw, and other message events in that order. A path command match skips text matchers and Raw. Within a stage, lower `Priority` values run first. The default is 0.
+Core checks path commands first and runs text matchers only when no path matches. If propagation continues, Agent message handlers run before other message subscribers. Within a stage, lower `Priority` values run first. The default is 0.
 
 ```go
 	p.OnMessage().Priority(-10).Handle(first)

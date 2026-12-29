@@ -97,6 +97,8 @@ Hook 在事件路由前和消息发送前后执行，用于过滤、审计或改
 
 ### 处理之前：BeforeEvent {#before-processing-beforeevent}
 
+用 `p.BeforeEvent(...)` 拦截分发前的事件。会话事件的回调接收 `*sdk.BeforeEventContext`，账号事件（如 `event.BotOnline`）的回调接收 `*sdk.AccountBeforeEventContext`。
+
 在所有 Handler 之前运行；返回非空副本可改写载荷，返回 `nil` 保持原样，调用 `c.StopPropagation()` 阻止后续路由：
 
 ```go title="before_event.go"

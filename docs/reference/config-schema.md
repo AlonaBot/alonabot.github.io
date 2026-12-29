@@ -63,7 +63,7 @@ WebUI 按浏览器时区显示并选择 `datetime`，保存时写入对应偏移
 | `items` | `object`、`list` | 子配置项声明对象 |
 | `templates` | `template`、`template_list` | 可选模板声明（每个模板含 `name`、`items`，可选 `hint`、`display_item`、`hide_hint_in_list`） |
 | `reload` | 全部 | `"hot"` 或 `"restart"`（缺省），见[热更新配置](../tutorial/config.md#热更新配置) |
-| `profile` | 非密钥项 | 为 `true` 时允许在[配置文件（Profile）](../usage/profiles.md)中按会话覆盖 |
+| `profile` | 非密钥项 | `true` 允许在组件的[配置方案](../usage/profiles.md#presets)中覆盖此字段，供一个或多个 Profile 使用 |
 | `example` | 全部 | 表单实时回复预览声明，语法详见[高级配置](../advanced/config.md) |
 
 ## 默认值

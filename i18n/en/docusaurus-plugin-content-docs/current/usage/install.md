@@ -6,15 +6,15 @@ description: Install AlonaBot, set up management, and run it as a service.
 import Tabs from "@theme/Tabs";
 import TabItem from "@theme/TabItem";
 
-This guide covers AlonaBot `v0.7.0`.
+This guide covers AlonaBot `v0.8.0`.
 
-For deployment, use **Docker Compose**: WebUI, Agent, and Builtin are preinstalled and enabled on first startup. Configure bot accounts in WebUI, then restart Core to install and enable the official Adapter automatically. For plugin development, start with [Quick start](../quick-start.md).
+For deployment, use **Docker Compose**: WebUI, Agent, Builtin, and WebSearch are preinstalled and enabled on first startup. Configure bot accounts in WebUI, then restart Core to install and enable the official Adapter automatically. For plugin development, start with [Quick start](../quick-start.md).
 
 The platform archives and installation script provide Core. Install other components as needed.
 
 | Method | Suitable for | Includes |
 | --- | --- | --- |
-| [Docker](#docker) | Existing Docker installation, browser-based management | Core, WebUI, Agent, Builtin |
+| [Docker](#docker) | Existing Docker installation, browser-based management | Core, WebUI, Agent, Builtin, WebSearch |
 | [Installation script](#installation-script) | Linux or macOS, system service | Core |
 | [Manual](#manual) | Windows or custom process management | Core |
 
@@ -47,11 +47,17 @@ Open `http://127.0.0.1:7650`, copy the displayed token, and confirm you have sav
 
 Compose uses `ghcr.io/alonabot/alonabot:latest`, supports Linux amd64 and arm64, and runs as UID/GID `10001:10001`. Data is stored in a named volume; retain the same volume when replacing the container.
 
+The image starts `/opt/alonabot/alonabot`. Use `alonabot` in custom scripts. The image includes a shell, Python, Node.js, uv, git, curl, ripgrep, jq and sqlite3 for skill scripts and stdio MCP servers. Programs installed by pip, npm and uv under `/data/.local` persist on the data volume.
+
+:::caution Shell access
+With `agent/shell` enabled, administrators can ask Agent to run commands in the container and read or write `/data`, including `/data/admin_token`. Disable `agent/shell` under **Profiles → Tools** in WebUI if you do not need shell access.
+:::
+
 The port is published only on host `127.0.0.1`. Keep it that way until you have claimed and confirmed the management token locally: before confirmation, anyone who can reach the port can claim the token and gain full management access.
 
-WebUI, Agent, and Builtin are enabled. Configure a Provider and model to use Agent. Telegram and OneBot 11 Adapters install automatically after account configuration and a Core restart.
+WebUI, Agent, Builtin, and WebSearch are enabled. Configure a Provider and model to use Agent. Telegram and OneBot 11 Adapters install automatically after account configuration and a Core restart.
 
-To supply tokens through environment variables, add `environment` to the Compose service and reference `${VARIABLE}` in settings; see [Settings](settings.md). The image includes CA certificates. For MCP stdio services requiring a shell, Node, or Python, use a custom image with those runtimes.
+To supply tokens through environment variables, add `environment` to the Compose service and reference `${VARIABLE}` in settings; see [Settings](settings.md). The image includes CA certificates.
 
 ## Installation script
 
@@ -83,7 +89,7 @@ With Core running, [install official components](#install-official-components) i
 
 ## Manual
 
-Download the archive for your system and architecture from the [`v0.7.0` release](https://github.com/AlonaBot/AlonaBot/releases/tag/v0.7.0):
+Download the archive for your system and architecture from the [`v0.8.0` release](https://github.com/AlonaBot/AlonaBot/releases/tag/v0.8.0):
 
 | System | Architecture | Format |
 | --- | --- | --- |
@@ -121,31 +127,32 @@ For continuous operation, manage the process with your system's service manager.
 ```yaml title="docker-compose.yml"
 services:
   alonabot:
-    image: ghcr.io/alonabot/alonabot:0.7.0
+    image: ghcr.io/alonabot/alonabot:0.8.0
 ```
 
 - **Installation script**: append `--version <version>` (without a leading `v`):
 
 ```sh
 # Linux
-sudo sh install.sh --version 0.7.0
+sudo sh install.sh --version 0.8.0
 
 # macOS
-sh install.sh --version 0.7.0
+sh install.sh --version 0.8.0
 ```
 
 - **Manual**: download the target archive from the [release list](https://github.com/AlonaBot/AlonaBot/releases).
 
 ## Install official components
 
-Core `v0.7.0` uses component protocol 3 and requires matching protocol 3 official component releases (components from `v0.6` and earlier do not work):
+Core `v0.8.0` uses component protocol 3. Use the following component versions.
 
 | Component | Official repository | Compatible release |
 | --- | --- | --- |
 | OneBot 11 | `AlonaBot/alonabot-adapter-onebot11` | `v0.7.0` (protocol 3) |
 | Telegram | `AlonaBot/alonabot-adapter-telegram` | `v0.7.0` (protocol 3) |
-| QQ | `AlonaBot/alonabot-adapter-qq` | Protocol 3 compatible (latest release) |
-| Builtin | `AlonaBot/alonabot-plugin-builtin` | Protocol 3 compatible (latest release) |
+| QQ | `AlonaBot/alonabot-adapter-qq` | `v0.3.1` (protocol 3) |
+| Builtin | `AlonaBot/alonabot-plugin-builtin` | `v0.4.0` (protocol 3) |
+| WebSearch | `AlonaBot/alonabot-plugin-websearch` | `v0.3.0` (protocol 3) |
 | WebUI | `AlonaBot/alonabot-webui` | `v0.7.0` (protocol 3) |
 | Agent | `AlonaBot/alonabot-agent` | `v0.7.0` (protocol 3) |
 

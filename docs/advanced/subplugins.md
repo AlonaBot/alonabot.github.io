@@ -125,12 +125,12 @@ func AddItem(ctx context.Context, owner, body string) error {
 ```go title="internal/items/items.go"
 func Register(s *sdk.SubPlugin) {
 	s.Command("limit").Handle(func(c *sdk.CommandContext) error {
-		return c.Reply(fmt.Sprint(s.Config().Int("limit")))
+		return c.Reply(fmt.Sprint(s.Config(c).Int("limit")))
 	})
 }
 ```
 
-`s.Config()` 只能看到 `items` 下面的配置，看不到 `remind` 的。
+`s.Config(c)` 读取当前调用中 `items` 子对象的快照，`s.Config()` 读取基础配置下的 `items`，`s.Config(presetID)` 读取指定组件方案下的 `items`。
 
 ## 给整个子插件设权限
 
@@ -140,4 +140,4 @@ admin.OnButton(clear).Handle(clearItems)
 admin.OnButton(help).Permission(permission.Anyone).Handle(showHelp)
 ```
 
-缺省权限适用于子插件的命令、文本匹配、Raw、按钮及对应的延续。路由上的显式权限优先。示例中的清除按钮只允许管理员点击，帮助按钮允许所有人点击。
+缺省权限适用于子插件的命令、文本匹配、按钮及对应的延续。路由上的显式权限优先。示例中的清除按钮只允许管理员点击，帮助按钮允许所有人点击。

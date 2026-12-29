@@ -66,6 +66,8 @@ alonabot plugin uninstall alonabot-plugin-todo --purge --yes
 
 `update` 接受组件的名称或 ID。Builtin 不能用这条命令更新自己，请在 WebUI 或 CLI 中更新。管理员也可以直接让 Agent 安装或更新组件，但 Agent 和 Builtin 同样要在 WebUI 或 CLI 中更新。
 
+聊天更新从组件来源仓库获取最新 GitHub Release。版本相同时保持运行。最新发布版本较低、目标正在处理这次调用，或更新会影响依赖它的组件时，Core 会拒绝更新。插件开发示例见[管理组件](../advanced/packages.md)。
+
 ## 机器人管理员
 
 ```sh

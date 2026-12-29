@@ -3,7 +3,7 @@ title: 配置文件（Profile）
 description: 按机器人账号或会话覆盖插件设置、会话访问与工具策略。
 ---
 
-**配置文件**（Profile）保存一组配置覆盖值，可分配给 Adapter 实例或单个聊天会话。未分配时使用 `default`。
+**配置文件（Profile）**决定一个会话的访问规则、回复方式、工具策略和组件开关。每个 Profile 可以为各个组件选择**配置方案（Preset）**。例如，两个群可以共用 Agent 的模型与人格，同时保留各自的工具策略。
 
 ## 创建与分配
 
@@ -31,6 +31,14 @@ alonabot profile unassign "main:group:-100123456"
 alonabot profile unset <ID> alonabot-plugin-todo limit
 ```
 
+## 共用或拆分配置方案 {#presets}
+
+1. 在 WebUI 的**插件**页打开组件配置，选择**配置方案 → 新建方案**，或复制已有方案。填写名称，修改标有「可覆盖」的字段并保存。全局字段在默认方案中修改。
+2. 在**配置文件**页选择目标 Profile，为该组件选中已保存的方案。要让其他 Profile 共用设置，给它们选择同一方案。
+3. 编辑前查看共用这个方案的 Profile。只想改一个 Profile 时，先复制方案并把该 Profile 切换到副本。删除命名方案后，所有引用它的 Profile 都改用默认方案。
+
+对非 `default` Profile 执行 `profile set` 会修改已绑定的方案。尚未绑定时，Core 会创建并绑定一个方案。`profile unset` 移除字段覆盖，让该项继承基础值。
+
 ## 解析优先级
 
 事件到达或主动发送时，Core 按从高到低的顺序解析当前会话生效的 Profile，修改后从下一次调用立即生效，无需重启组件：
@@ -38,7 +46,8 @@ alonabot profile unset <ID> alonabot-plugin-todo limit
 1. 单独指派给该聊天会话 SID 的 Profile。
 2. 指派给该 Adapter 实例的 Profile。
 3. 全局 `default` Profile。
-4. Core 与组件的内置缺省值。
+
+Core 选中一个 Profile 后，按组件读取绑定的方案。默认方案使用组件基础配置，命名方案只覆盖 Schema 标有 `"profile": true` 的字段，其余字段继承基础配置。
 
 完整的存储归属与配置解析说明见[状态归属、存储与配置解析](../internals/storage-and-state.md)。
 
