@@ -37,7 +37,6 @@ Restart Core after manual edits.
 | `proxy` | Empty | Proxy for outbound requests |
 | `adapters` | Empty | Platform accounts; see below |
 | `reply` | See below | Reply behavior |
-| `direct_secret_reveal` | `false` | Skip re-entering the management token when viewing secret values in WebUI. When on, anyone signed in to the management interface can read every secret |
 | `render.enabled` | `false` | Enable the HTML rendering service; see below |
 | `render.endpoint` | Empty | HTTP(S) base URL of the rendering service |
 | `render.token` | Empty | Bearer token for the rendering service; supports `${VARIABLE}` |
@@ -67,7 +66,7 @@ Restart Core after manual edits.
 
 Entries use `platform:user-ID` format. Send `/whoami` to the bot to get your ID.
 
-Administrators can use administrator-only plugin commands. WebUI access uses a separate management token.
+`admins` grants access to administrator-only plugin commands. WebUI sign-in uses a separate management token. Anyone signed in to WebUI can [view saved secrets](webui.md#saved-secrets).
 
 ## Command prefixes
 

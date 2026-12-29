@@ -254,6 +254,23 @@ Invoke-RestMethod -Uri "http://127.0.0.1:7650/api/v1/plugins/alonabot-plugin-tod
 }
 ```
 
+## 读取已保存的密钥 {#reveal}
+
+使用 `GET` 读取配置时，Core 用 `{"$secret_set":true}` 表示已设置的密钥。要获取原值，请向对应接口发送经过管理认证的 `POST` 请求。每次读取一个密钥，成功时返回 `{"value":"…"}`。
+
+浏览器使用登录 Cookie，需携带与 `base_url` 一致的 `Origin` 和会话的 `X-Alonabot-CSRF` 请求头。脚本使用 Bearer 认证。请求体可留空，无需再次提交管理令牌。
+
+| 位置 | 接口 |
+| --- | --- |
+| 组件配置（含 Agent 模型提供商） | `POST /api/v1/secrets/{plugin}/{path}/reveal` |
+| Adapter 实例配置 | `POST /api/v1/instances/{id}/secrets/{path}/reveal` |
+| GitHub 令牌 | `POST /api/v1/core/github/token/reveal` |
+| 渲染服务令牌 | `POST /api/v1/core/render/token/reveal` |
+
+`{path}` 各段用点连接，列表下标从 0 开始，单独占一段。[Agent 配置示例](../usage/agent.md#示例接入-openai-兼容服务)中的第一个 API 密钥路径为 `providers.0.openai.api_keys.0.key`。键名里的 `~` 和 `.` 分别写成 `~0` 和 `~1`。
+
+实例配置、GitHub 令牌和渲染服务令牌中的环境变量引用（如 `${NAME}`）按原文返回。宿主代码提供的密钥无法通过这些接口读取。
+
 ## 机器人账号
 
 账号 ID 在所有 Adapter 中唯一，路径中直接使用账号 ID：

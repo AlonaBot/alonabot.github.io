@@ -37,7 +37,6 @@ Core 的设置都在数据目录下的 `core_config.json` 里。第一次启动�
 | `proxy` | 空 | 访问外网用的代理 |
 | `adapters` | 空 | 平台账号，见下 |
 | `reply` | 见下 | 回复的方式 |
-| `direct_secret_reveal` | `false` | 在 WebUI 查看密钥原值时，是否省去再次输入管理 token。开启后，任何已登录管理界面的人都能看到全部密钥 |
 | `render.enabled` | `false` | 是否启用 HTML 渲染服务，见下 |
 | `render.endpoint` | 空 | 渲染服务 HTTP(S) 基址 |
 | `render.token` | 空 | 渲染服务 Bearer 令牌，支持 `${变量名}` |
@@ -67,7 +66,7 @@ Core 的设置都在数据目录下的 `core_config.json` 里。第一次启动�
 
 每一项是「平台:用户 ID」。不知道自己的 ID 时，给机器人发 `/whoami`，把它回复的内容填进来。
 
-管理员能使用插件里限定管理员的命令。这和登录 WebUI 用的管理 token 是两回事。
+`admins` 中的用户可以使用插件里限定管理员的命令。登录 WebUI 需要单独的管理令牌。任何已登录 WebUI 的人都可以[查看已保存的密钥](webui.md#saved-secrets)。
 
 ## 命令前缀
 

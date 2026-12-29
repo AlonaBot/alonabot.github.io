@@ -59,7 +59,7 @@ This page defines AlonaBot's canonical domain terms and disambiguates commonly c
 | **Suspended Hydration** | Core verifying packages and committed route snapshots on restart to restore copy, operation catalogs, and timers while keeping components `SUSPENDED` until needed |
 | **Profile** | Access, reply and tool policies, component switches and preset selections assigned to an instance or conversation |
 | **Preset** | Overrides for one component, shareable across Profiles. The default preset uses the component’s base configuration |
-| **Config field / Secret** | Settings declared in `plugin_config_schema.json`; `secret` fields are masked in UI |
+| **Config field / Secret** | Settings declared in `plugin_config_schema.json`; WebUI [masks `secret` fields by default](../usage/webui.md#saved-secrets) |
 
 ## Collaboration, Agent, and observability
 

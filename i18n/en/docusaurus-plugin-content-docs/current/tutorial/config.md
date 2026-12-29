@@ -118,7 +118,7 @@ Mark sensitive fields such as API keys with `"secret": true`:
 }
 ```
 
-Read them normally: `c.Config().String("api_key")` returns the original value. The management interface hides it, and diagnostic exports redact it. Secret fields cannot declare a `default`.
+`c.Config().String("api_key")` returns the original value. WebUI masks it by default. Signed-in users can [show it in the form](../usage/webui.md#saved-secrets). Diagnostic exports redact secrets by default. Secret fields cannot declare a `default`.
 
 Keep secrets out of logs and error messages.
 

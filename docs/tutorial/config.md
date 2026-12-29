@@ -118,7 +118,7 @@ API 密钥这类不能泄露的值，加上 `"secret": true`：
 }
 ```
 
-读取方法不变，`c.Config().String("api_key")` 拿到的就是原值。区别在于管理界面不会把它显示出来，导出诊断信息时也会被遮盖。密钥项不能写 `default`。
+`c.Config().String("api_key")` 读取原值。WebUI 默认遮挡密钥，已登录的用户可以[在表单中查看原值](../usage/webui.md#saved-secrets)。诊断信息导出时默认遮盖密钥。密钥项不能写 `default`。
 
 不要把密钥写进日志或错误信息。
 

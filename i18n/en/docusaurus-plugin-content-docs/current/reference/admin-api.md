@@ -254,6 +254,23 @@ Sample operation result:
 }
 ```
 
+## Read saved secrets {#reveal}
+
+Configuration `GET` requests return `{"$secret_set":true}` for a saved secret. To read one value, send an authenticated `POST` to the corresponding endpoint. Core returns `{"value":"…"}` on success.
+
+Browser requests require the sign-in cookie, an `Origin` matching `base_url`, and the session’s `X-Alonabot-CSRF` header. Scripts use Bearer authentication. Leave the request body empty. There is no need to resubmit the management token.
+
+| Secret | Endpoint |
+| --- | --- |
+| Component configuration, including Agent providers | `POST /api/v1/secrets/{plugin}/{path}/reveal` |
+| Adapter instance configuration | `POST /api/v1/instances/{id}/secrets/{path}/reveal` |
+| GitHub token | `POST /api/v1/core/github/token/reveal` |
+| Render service token | `POST /api/v1/core/render/token/reveal` |
+
+Join the segments of `{path}` with dots. Each zero-based list index takes one segment. In the [Agent example](../usage/agent.md#example-connect-an-openai-compatible-service), the first API key is at `providers.0.openai.api_keys.0.key`. Escape literal `~` and `.` in keys as `~0` and `~1`, respectively.
+
+For instance settings and the GitHub and render service tokens, Core returns environment references such as `${NAME}` verbatim. Secrets supplied by host code are unavailable through these endpoints.
+
 ## Bot accounts
 
 Account IDs are unique across all Adapters, so paths use the account ID directly:

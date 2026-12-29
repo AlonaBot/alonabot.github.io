@@ -48,7 +48,13 @@ Click **Save** at the bottom after editing, and the settings are applied right a
 
 Core applies changes in place or restarts the component automatically according to field policy. Check the status in the form. If a change fails, the form retains your input so you can correct it and retry.
 
-Saved secrets display as set without revealing the value. Enter a new value to replace one.
+## View saved secrets {#saved-secrets}
+
+When you open a configuration form after signing in, WebUI automatically [fetches the saved secrets](../reference/admin-api.md#reveal) for that form. Values are masked by default. You can view them without entering the management token again.
+
+Each secret field has its own eye icon. Click it to show the value and click again to hide it. To replace a key, enter a new value and save.
+
+For example, open the **WebSearch** plugin settings, turn on **Enable web search**, and set **Web search provider** to **Firecrawl**. In the **Firecrawl API keys** list, clicking the eye icon in the second row shows or hides only that key. The other rows stay as they are. The same controls work for each key in a model provider’s API key list.
 
 ## Replace the interface
 

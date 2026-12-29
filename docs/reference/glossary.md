@@ -59,7 +59,7 @@ description: AlonaBot v0.8.0 文档中使用的核心领域术语，与主仓库
 | **休眠水合（Suspended Hydration）** | Core 重启时校验安装包与已提交路由快照，恢复文案、操作目录与定时器并保持组件 `SUSPENDED`，待请求到来时按需唤醒 |
 | **配置文件（Profile）** | 分配给实例或会话，管理访问、回复方式、工具策略、组件开关及每个组件选用的方案 |
 | **配置方案（Preset）** | 单个组件的一组字段覆盖值，可供多个 Profile 共用。默认方案使用组件基础配置 |
-| **配置项 / 密钥** | 在 `plugin_config_schema.json` 声明的配置字段；标记 `secret` 的字段在界面脱敏 |
+| **配置项 / 密钥** | 在 `plugin_config_schema.json` 声明的配置字段；WebUI [默认遮挡标记为 `secret` 的字段](../usage/webui.md#saved-secrets) |
 
 ## 协作、Agent 与可观测性
 
