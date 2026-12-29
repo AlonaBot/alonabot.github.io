@@ -170,4 +170,6 @@ p.OnConfigChanged(func(ctx context.Context, change config.Change) error {
 
 字段默认策略为 `restart`。在 WebUI 点击保存后立即应用。一次提交的字段全为 `hot` 时执行一次热更新回调；混合变化通过重启共同生效。显式 `alonabot plugin reload` 仍走候选代次流程。
 
+要让插件自己保存配置，例如通过命令修改上限，见[在代码中保存配置](../advanced/config.md#update-config)。
+
 下一页：[存储数据](storage.md)。
