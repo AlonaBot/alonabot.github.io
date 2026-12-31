@@ -7,7 +7,7 @@ A **Profile** controls conversation access, reply settings, tool policies and co
 
 ## Create and assign
 
-New accounts inherit the system default. Open **Accounts → Session profiles** or the scope dialog under **Profiles**. Search for an account, then a conversation by title or SID. Pick a profile or restore account inheritance. Enter a full SID manually for a conversation missing from the list.
+New accounts inherit the system default. Select **Session profiles** on an account card to manage its conversations. Switch to **Account settings** in the same window. To manage multiple accounts, use the scope dialog under **Profiles** and select an account. Search for a conversation by title or SID. Pick a profile or restore account inheritance. Enter a full SID manually for a conversation missing from the list.
 
 Manage Profiles in WebUI under **Profiles**, or use the CLI:
 
