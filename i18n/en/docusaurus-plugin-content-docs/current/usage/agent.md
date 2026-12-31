@@ -81,7 +81,7 @@ Once applied and enabled, verify by sending `/ask Explain a to-do list in one se
 
 The Agent Skills page shows the source, supported adapters and global switch. Use **Profiles → AI → Skills** to adjust a profile. Bundled files are read-only and follow the active component version. Disabling the component hides its skills. Sleeping components retain their skills.
 
-The model sees a table of applicable names and summaries. A user skill keeps its original name when names collide. Other entries receive short aliases such as `recap-2`. Follow a sufficient summary directly. For details use `Skill({"name":"recap-2"})` with the name shown in this turn. Scripts run under the existing approval policy in a temporary copy of the bundled skill. Review the source, version, path and arguments before approving.
+The model sees a table of applicable names and summaries. A user skill keeps its original name when names collide. Other entries receive short aliases such as `recap-2`. Follow a sufficient summary directly. For details use `load_skill({"name":"recap-2"})` with the name shown in this turn. Scripts run under the existing approval policy in a temporary copy of the bundled skill. Review the source, version, path and arguments before approving.
 
 ## Conversation triggers
 

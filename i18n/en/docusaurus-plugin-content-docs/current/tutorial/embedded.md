@@ -164,6 +164,8 @@ Once the proxy is ready, open WebUI at `https://example.com/`. Read the manageme
 
 ## Component resources in ordinary Go builds
 
+Use `alonabot build` on the host package to include project resources automatically with `sdk.NewPlugin()`. The options below apply to plain Go builds.
+
 Choose how to supply component resources.
 
 - `sdk.NewPlugin()`: Use the default ID, name, and version. The plugin ID uses the last part of its package path, or the main module path for a `main` package. Set an explicit ID when running Go files by name.
