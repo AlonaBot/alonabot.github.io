@@ -63,6 +63,8 @@ role: plugin
 
 前四项必填。页面、图标、运行平台和依赖等其他字段见 [plugin.yaml 参考](../reference/plugin-manifest.md)。
 
+在 `skills/` 中添加[组件自带技能](../reference/plugin-manifest.md#skills)。使用 `component.FromFS` 时，也要在 `//go:embed` 中包含技能目录。
+
 ## New 函数
 
 把 `plugin.go` 改成下面这样：

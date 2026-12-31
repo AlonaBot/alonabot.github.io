@@ -63,6 +63,8 @@ role: plugin
 
 The first four are required. For pages, icons, platforms, dependencies, and other fields, see the [plugin.yaml reference](../reference/plugin-manifest.md).
 
+Add [bundled skills](../reference/plugin-manifest.md#skills) under `skills/`. For `component.FromFS`, include the skill directory in `//go:embed` as well.
+
 ## The New function
 
 Replace `plugin.go` with:
