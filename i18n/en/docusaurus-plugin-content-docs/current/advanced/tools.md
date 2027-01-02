@@ -83,7 +83,7 @@ func registerTools(p *sdk.Plugin) {
 
 ## Control tool visibility
 
-When Agent tool search is enabled, tools that omit `.Visible(...)` are deferred by default: the model discovers them on demand via `ToolSearch`.
+When Agent tool search is enabled, tools that omit `.Visible(...)` are deferred by default: the model discovers them on demand via `search_tool`.
 
 - Omit `.Visible(...)`: deferred loading (default).
 - `.Visible()` (no arguments): **Always-visible Tool** shown to the model immediately.

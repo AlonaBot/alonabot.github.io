@@ -164,6 +164,8 @@ func startWithWebUI(ctx context.Context, plugin *sdk.Plugin) (*embedded.Core, er
 
 ## 普通 Go 构建的组件资源
 
+用 `alonabot build` 构建宿主包时，`sdk.NewPlugin()` 自动使用工程资源。以下方式适用于普通 Go 构建。
+
 选择一种方式提供组件资源：
 
 - `sdk.NewPlugin()`：使用缺省 ID、名称和版本。插件 ID 取包路径末段，按包构建的 `main` 取主 module 路径末段；按文件名运行时显式填写 ID。

@@ -43,6 +43,27 @@ Published components use a fixed prefix per role: `alonabot-plugin-`, `alonabot-
 
 The ID also owns the component's configuration and data, so keep it unchanged after publishing.
 
+## Bundled skills {#skills}
+
+Plugins, adapters and Agents automatically package `skills/<folder>/SKILL.md` and accompanying files. To replace the default directory, set a relative path in `plugin.yaml`. The directory must exist inside the project. Keep secrets, symbolic links and unrelated files out of the tree.
+
+```yaml
+skills: resources/skills
+```
+
+`resources/skills/recap/SKILL.md`
+
+```markdown
+---
+name: recap
+description: Summarize decisions and owners from the conversation.
+adapters: [onebot11, my-custom-adapter]
+---
+List each decision with its owner. Mark missing owners as unknown.
+```
+
+Omit `adapters` to allow all platforms. Otherwise supply a non-empty list of adapter IDs, including third-party IDs. The current adapter must match one entry. These rules also apply to user-installed skills.
+
 ## Pages
 
 `pages` declares pages shown in WebUI. It applies to plugins, Adapters, and Agents:

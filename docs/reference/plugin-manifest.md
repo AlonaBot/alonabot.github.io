@@ -43,6 +43,27 @@ WebUI 直接显示这里的名称和介绍。聊天中的命令列表可以按�
 
 ID 也是配置和数据的归属标识，发布后不要修改。
 
+## 组件自带技能 {#skills}
+
+插件、适配器和 Agent 会自动打包 `skills/<目录>/SKILL.md` 及配套文件。要改用其他目录，在 `plugin.yaml` 中声明相对于工程根目录的路径。该目录必须存在。请将密钥、符号链接和无关文件移出技能目录。
+
+```yaml
+skills: resources/skills
+```
+
+`resources/skills/recap/SKILL.md`
+
+```markdown
+---
+name: recap
+description: Summarize decisions and owners from the conversation.
+adapters: [onebot11, my-custom-adapter]
+---
+List each decision with its owner. Mark missing owners as unknown.
+```
+
+省略 `adapters` 时适用于所有平台。填写时使用非空的适配器 ID 列表，支持第三方 ID。当前适配器匹配其中任意一项即可。用户自行安装的技能同样遵循这套规则。
+
 ## 页面
 
 `pages` 声明显示在 WebUI 中的页面，适用于插件、Adapter 和 Agent：

@@ -63,6 +63,8 @@ role: plugin
 
 The first four are required. For pages, icons, platforms, dependencies, and other fields, see the [plugin.yaml reference](../reference/plugin-manifest.md).
 
+Add [bundled skills](../reference/plugin-manifest.md#skills) under `skills/`. The matching CLI collects skill files automatically. No Go declarations are needed.
+
 ## The New function
 
 Replace `plugin.go` with:

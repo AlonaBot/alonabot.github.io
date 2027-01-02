@@ -83,7 +83,7 @@ func registerTools(p *sdk.Plugin) {
 
 ## 控制工具可见性
 
-Agent 启用工具搜索后，未调用 `.Visible(...)` 的工具默认延后加载，模型先通过 `ToolSearch` 按需检索再加载完整定义。
+Agent 启用工具搜索后，未调用 `.Visible(...)` 的工具默认延后加载，模型先通过 `search_tool` 按需检索再加载完整定义。
 
 - 省略 `.Visible(...)`：延后可见（缺省）。
 - `.Visible()`（无参）：常驻可见（**Always-visible Tool**），模型开场即看到完整定义。
